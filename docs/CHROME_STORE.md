@@ -115,12 +115,16 @@ script is packaged, and the injected collector is a file in the extension.
 > the popup when it loses focus, so without a scheduled task a sign-in started
 > in the popup could never finish.
 
-**Host permission: `https://syla-nine.vercel.app/*` and `https://*.syla.app/*`**
+**Host permission: `https://syla-nine.vercel.app/*`**
 
-> Syla's own backend. The extension sends collected course data to these
-> origins and reads the student's account status from them. Both are HTTPS.
-> No Canvas host permission is granted at install; Canvas is reached through
-> activeTab.
+> Syla's own backend. The extension sends collected course data to this origin
+> and reads the student's account status from it. No Canvas host permission is
+> granted at install; Canvas is reached through activeTab.
+>
+> One origin only. If Syla moves to a custom domain, add it here and to the
+> manifest at that point: requesting permission for a domain that is not yet
+> in use is an over-broad permission, and requesting one you do not control is
+> worse.
 
 **Optional host permission: `https://*/*`**
 
