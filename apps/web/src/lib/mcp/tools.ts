@@ -36,12 +36,27 @@ async function resolveCourses(
     return { ids: null, label: "all courses" };
   }
 
+  // PostgREST `or()` takes a filter expression as a string, so anything
+  // interpolated into it is parsed as syntax. user_id is applied separately and
+  // ANDed, so this was never a data-leak path, but unescaped input still breaks
+  // the filter: a real course called "MATH 3A, Section 2" would fail to
+  // resolve, and `*` is a PostgREST wildcard alias that quietly matched every
+  // course the student has.
+  const safe = course
+    .replace(/[,()]/g, " ")
+    .replace(/[*%_\\]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 80);
+
+  if (!safe) return { ids: [], label: course, notFound: true };
+
   const admin = createAdminClient();
   const { data } = await admin
     .from("courses")
     .select("id, code, name")
     .eq("user_id", userId)
-    .or(`code.ilike.%${course}%,name.ilike.%${course}%`);
+    .or(`code.ilike.%${safe}%,name.ilike.%${safe}%`);
 
   if (!data?.length) return { ids: [], label: course, notFound: true };
   return { ids: data.map((c) => c.id), label: data.map((c) => c.code ?? c.name).join(", ") };
