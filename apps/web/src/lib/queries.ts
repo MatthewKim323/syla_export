@@ -77,12 +77,13 @@ export async function getCourses(): Promise<CourseRow[]> {
 
   const ids = courses.map((c) => c.id);
 
-  // Counts and next-due come from separate queries rather than a nested select,
-  // because PostgREST cannot aggregate a nested relation and we would otherwise
-  // be pulling every artifact row just to length it.
-  const [{ data: artifacts }, { data: chunks }, { data: upcoming }] = await Promise.all([
-    supabase.from("artifacts").select("course_id").in("course_id", ids),
-    supabase.from("chunks").select("course_id").in("course_id", ids),
+  // Counts come from the course_stats view rather than being tallied here.
+  // Fetching rows and counting them in JavaScript silently saturated at
+  // PostgREST's 1000-row cap, so a 4,027-chunk corpus rendered as "1,000
+  // indexed" with no error. A count that quietly stops going up is worse than
+  // one that is missing, because it still looks authoritative.
+  const [{ data: stats }, { data: upcoming }] = await Promise.all([
+    supabase.from("course_stats").select("course_id, materials, chunks").in("course_id", ids),
     supabase
       .from("assignments")
       .select("course_id, title, due_at")
@@ -91,14 +92,9 @@ export async function getCourses(): Promise<CourseRow[]> {
       .order("due_at", { ascending: true }),
   ]);
 
-  const tally = (rows: { course_id: string }[] | null) => {
-    const map = new Map<string, number>();
-    for (const row of rows ?? []) map.set(row.course_id, (map.get(row.course_id) ?? 0) + 1);
-    return map;
-  };
-
-  const artifactCounts = tally(artifacts);
-  const chunkCounts = tally(chunks);
+  const statsByCourse = new Map(
+    (stats ?? []).map((s) => [s.course_id as string, s as { materials: number; chunks: number }])
+  );
 
   const nextDue = new Map<string, { title: string; dueAt: string }>();
   for (const row of upcoming ?? []) {
@@ -116,8 +112,11 @@ export async function getCourses(): Promise<CourseRow[]> {
     canvasUrl: c.canvas_url,
     brainStatus: c.brain_status,
     lastSyncedAt: c.last_synced_at,
-    artifactCount: artifactCounts.get(c.id) ?? 0,
-    chunkCount: chunkCounts.get(c.id) ?? 0,
+    // Parsed artifacts only, matching what list_courses reports over MCP. The
+    // two surfaces used to disagree, because the dashboard also counted skipped
+    // datasets and pending downloads.
+    artifactCount: statsByCourse.get(c.id)?.materials ?? 0,
+    chunkCount: statsByCourse.get(c.id)?.chunks ?? 0,
     nextDue: nextDue.get(c.id) ?? null,
   }));
 }
