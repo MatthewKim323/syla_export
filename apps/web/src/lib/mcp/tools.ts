@@ -1,0 +1,326 @@
+import "server-only";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { retrieve } from "@/lib/retrieval";
+
+/**
+ * Syla's tool surface.
+ *
+ * The tool boundary is where the structured-versus-semantic rule is actually
+ * enforced. A classifier can be wrong; a tool that only reads the assignments
+ * table cannot invent a due date no matter what any model decides to call.
+ * That is why deadlines and material search are separate tools rather than one
+ * clever `ask` tool, and it is the single most important design decision here.
+ *
+ * Descriptions are part of the product, not documentation. They are the only
+ * instructions the model reads before choosing, so they actively steer away
+ * from the wrong tool.
+ */
+
+export interface ToolContext {
+  userId: string;
+}
+
+export interface ToolDefinition {
+  name: string;
+  description: string;
+  inputSchema: Record<string, unknown>;
+  handler: (args: Record<string, unknown>, ctx: ToolContext) => Promise<unknown>;
+}
+
+/** Resolve a human course reference ("ECON 10A") to ids. Scope is a filter, never a hint. */
+async function resolveCourses(
+  userId: string,
+  course: unknown
+): Promise<{ ids: string[] | null; label: string; notFound?: boolean }> {
+  if (typeof course !== "string" || !course.trim() || course.toLowerCase() === "all") {
+    return { ids: null, label: "all courses" };
+  }
+
+  const admin = createAdminClient();
+  const { data } = await admin
+    .from("courses")
+    .select("id, code, name")
+    .eq("user_id", userId)
+    .or(`code.ilike.%${course}%,name.ilike.%${course}%`);
+
+  if (!data?.length) return { ids: [], label: course, notFound: true };
+  return { ids: data.map((c) => c.id), label: data.map((c) => c.code ?? c.name).join(", ") };
+}
+
+const COURSE_ARG = {
+  type: "string",
+  description:
+    "Course code or name, for example 'ECON 10A'. Omit or pass 'all' to search every course.",
+};
+
+export const TOOLS: ToolDefinition[] = [
+  {
+    name: "list_courses",
+    description:
+      "List the student's connected courses with their codes, professors, and how much material Syla has indexed for each. Call this first when you do not know which course the student means, rather than guessing.",
+    inputSchema: { type: "object", properties: {} },
+    async handler(_args, { userId }) {
+      const admin = createAdminClient();
+      const { data } = await admin
+        .from("courses")
+        .select("id, code, name, professor, term, brain_status, last_synced_at")
+        .eq("user_id", userId)
+        .order("code");
+
+      const courses = await Promise.all(
+        (data ?? []).map(async (c) => {
+          const [{ count: materials }, { count: assignments }] = await Promise.all([
+            admin
+              .from("artifacts")
+              .select("id", { count: "exact", head: true })
+              .eq("course_id", c.id)
+              .eq("parse_status", "parsed"),
+            admin.from("assignments").select("id", { count: "exact", head: true }).eq("course_id", c.id),
+          ]);
+          return {
+            code: c.code,
+            name: c.name,
+            professor: c.professor,
+            term: c.term,
+            materialsIndexed: materials ?? 0,
+            assignments: assignments ?? 0,
+            lastSyncedAt: c.last_synced_at,
+          };
+        })
+      );
+
+      return { courses };
+    },
+  },
+
+  {
+    name: "get_upcoming_assignments",
+    description:
+      "Get assignments and their due dates from the student's real Canvas data. ALWAYS use this for any question about deadlines, what is due, or what is coming up. Never answer a due-date question from search_course_materials: due dates live in structured records here, and a date inferred from lecture slides will be wrong.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        course: COURSE_ARG,
+        days_ahead: {
+          type: "number",
+          description: "How many days forward to look. Defaults to 21.",
+        },
+        include_past_due: {
+          type: "boolean",
+          description: "Include overdue work that was never submitted. Defaults to false.",
+        },
+      },
+    },
+    async handler(args, { userId }) {
+      const { ids, label, notFound } = await resolveCourses(userId, args.course);
+      if (notFound) return { error: `No connected course matches "${args.course}".`, assignments: [] };
+
+      const days = typeof args.days_ahead === "number" ? args.days_ahead : 21;
+      const horizon = new Date(Date.now() + days * 86_400_000).toISOString();
+
+      const admin = createAdminClient();
+      let q = admin
+        .from("assignments")
+        .select("title, due_at, points_possible, submission_types, html_url, submitted_at, grade, courses(code)")
+        .eq("user_id", userId)
+        .not("due_at", "is", null)
+        .lte("due_at", horizon)
+        .order("due_at");
+
+      // include_past_due means all past work, not a rolling window. An earlier
+      // version floored it at thirty days, which returned nothing at all for a
+      // term that had already ended and made "what did I miss this quarter"
+      // unanswerable.
+      if (!args.include_past_due) q = q.gte("due_at", new Date().toISOString());
+      if (ids?.length) q = q.in("course_id", ids);
+
+      const { data } = await q;
+
+      // When nothing matches, say what the data actually looks like. Silence
+      // invites the model to fill the gap; "the most recent deadline was in
+      // June" lets it tell the student the term is simply over.
+      let note: string | null = null;
+      if (!data?.length) {
+        let probe = admin
+          .from("assignments")
+          .select("title, due_at")
+          .eq("user_id", userId)
+          .not("due_at", "is", null)
+          .order("due_at", { ascending: false })
+          .limit(1);
+        if (ids?.length) probe = probe.in("course_id", ids);
+        const { data: last } = await probe;
+        note = last?.length
+          ? `No assignments due in this window. The most recent deadline on record is "${last[0]!.title}" on ${String(last[0]!.due_at).slice(0, 10)}, so this term may already be over.`
+          : "Syla has no assignments with due dates for this scope yet.";
+      }
+
+      return {
+        scope: label,
+        window: `${days} days`,
+        note,
+        assignments: (data ?? []).map((a) => {
+          const c = a.courses as unknown;
+          const code = Array.isArray(c)
+            ? (c[0] as { code?: string })?.code
+            : (c as { code?: string } | null)?.code;
+          return {
+            course: code ?? null,
+            title: a.title,
+            dueAt: a.due_at,
+            points: a.points_possible,
+            submitted: Boolean(a.submitted_at),
+            grade: a.grade,
+            url: a.html_url,
+          };
+        }),
+      };
+    },
+  },
+
+  {
+    name: "search_course_materials",
+    description:
+      "Search the student's actual lecture slides, readings, announcements, and course pages. Use this for conceptual questions, explanations, and 'where did the professor cover X'. Every passage comes back with a citation naming the file and page, so quote the page number in your answer. Do NOT use this for due dates or grades.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        query: {
+          type: "string",
+          description: "What to look for, phrased as the student would ask it.",
+        },
+        course: COURSE_ARG,
+        limit: { type: "number", description: "Maximum passages to return. Defaults to 8." },
+      },
+      required: ["query"],
+    },
+    async handler(args, { userId }) {
+      const { ids, label, notFound } = await resolveCourses(userId, args.course);
+      if (notFound) return { error: `No connected course matches "${args.course}".`, passages: [] };
+
+      const result = await retrieve({
+        userId,
+        query: String(args.query ?? ""),
+        courseIds: ids,
+        limit: Math.min(typeof args.limit === "number" ? args.limit : 8, 20),
+      });
+
+      return {
+        scope: label,
+        passages: result.passages,
+        // Tells the model what Syla actually holds, so it can say "your ECON
+        // brain has no exam study guide" instead of inventing one.
+        coverage: result.coverage,
+      };
+    },
+  },
+
+  {
+    name: "get_recent_announcements",
+    description:
+      "Get what the professor has announced recently, newest first. Use this for 'what changed', 'did I miss anything', or when a student mentions hearing about a change. Announcements frequently override the syllabus and are the most time-sensitive source in a course.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        course: COURSE_ARG,
+        limit: { type: "number", description: "How many to return. Defaults to 10." },
+      },
+    },
+    async handler(args, { userId }) {
+      const { ids, label, notFound } = await resolveCourses(userId, args.course);
+      if (notFound) return { error: `No connected course matches "${args.course}".`, announcements: [] };
+
+      const admin = createAdminClient();
+      let q = admin
+        .from("announcements")
+        .select("title, body_html, author, posted_at, html_url, courses(code)")
+        .eq("user_id", userId)
+        .order("posted_at", { ascending: false })
+        .limit(Math.min(typeof args.limit === "number" ? args.limit : 10, 25));
+      if (ids?.length) q = q.in("course_id", ids);
+
+      const { data } = await q;
+      const strip = (html: string | null) =>
+        html
+          ? html.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim()
+          : null;
+
+      return {
+        scope: label,
+        announcements: (data ?? []).map((a) => {
+          const c = a.courses as unknown;
+          const code = Array.isArray(c)
+            ? (c[0] as { code?: string })?.code
+            : (c as { code?: string } | null)?.code;
+          return {
+            course: code ?? null,
+            title: a.title,
+            body: strip(a.body_html)?.slice(0, 1500) ?? null,
+            author: a.author,
+            postedAt: a.posted_at,
+            url: a.html_url,
+          };
+        }),
+      };
+    },
+  },
+
+  {
+    name: "get_course_overview",
+    description:
+      "Get a course's identity and current state: professor, term, how much material is indexed, what is due next, and when Syla last synced. Useful for orienting before answering, and for telling the student when Syla's picture of a course is stale or thin.",
+    inputSchema: {
+      type: "object",
+      properties: { course: COURSE_ARG },
+      required: ["course"],
+    },
+    async handler(args, { userId }) {
+      const { ids, label, notFound } = await resolveCourses(userId, args.course);
+      if (notFound || !ids?.length) {
+        return { error: `No connected course matches "${args.course}".` };
+      }
+
+      const admin = createAdminClient();
+      const courseId = ids[0]!;
+
+      const [{ data: course }, { data: byKind }, { data: next }] = await Promise.all([
+        admin
+          .from("courses")
+          .select("code, name, professor, term, canvas_url, brain_status, last_synced_at")
+          .eq("id", courseId)
+          .single(),
+        admin.from("artifacts").select("kind").eq("course_id", courseId).eq("parse_status", "parsed"),
+        admin
+          .from("assignments")
+          .select("title, due_at")
+          .eq("course_id", courseId)
+          .gte("due_at", new Date().toISOString())
+          .order("due_at")
+          .limit(3),
+      ]);
+
+      const materials: Record<string, number> = {};
+      for (const row of byKind ?? []) {
+        materials[row.kind as string] = (materials[row.kind as string] ?? 0) + 1;
+      }
+
+      return {
+        scope: label,
+        course: course
+          ? {
+              code: course.code,
+              name: course.name,
+              professor: course.professor,
+              term: course.term,
+              url: course.canvas_url,
+              lastSyncedAt: course.last_synced_at,
+            }
+          : null,
+        materialsByKind: materials,
+        nextDue: (next ?? []).map((a) => ({ title: a.title, dueAt: a.due_at })),
+      };
+    },
+  },
+];
+
+export const TOOLS_BY_NAME = new Map(TOOLS.map((t) => [t.name, t]));
