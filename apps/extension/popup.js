@@ -319,10 +319,41 @@ codeEl.pair.addEventListener("click", async () => {
 });
 
 el.signout.addEventListener("click", async () => {
+  el.signout.disabled = true;
+  const { device } = await chrome.storage.local.get("device");
+
+  // Revoke server-side first. Clearing local storage alone only hid the token
+  // from this popup and left its hash valid in the database forever, so a
+  // student signing out on a shared or stolen laptop was still connected. The
+  // privacy policy promises otherwise, and so does the word "sign out".
+  let revoked = false;
+  if (device?.token) {
+    try {
+      const res = await fetch(`${globalThis.SYLA_API}/api/devices/me`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${device.token}` },
+      });
+      // 401 means the token is already dead, which is the desired end state.
+      revoked = res.ok || res.status === 401;
+    } catch {
+      revoked = false;
+    }
+  } else {
+    revoked = true;
+  }
+
+  // Local state is cleared either way. Refusing to sign out because the network
+  // is down would leave the token sitting in this browser, which is worse.
   await chrome.storage.local.remove("device");
   el.out.innerHTML = "";
   await render();
-  setStatus("Signed out. This browser no longer syncs to Syla.");
+  el.signout.disabled = false;
+  setStatus(
+    revoked
+      ? "Signed out. This browser no longer syncs to Syla."
+      : "Signed out on this device, but Syla could not be reached to revoke it. " +
+          "Disconnect it from Connections on the Syla site."
+  );
 });
 
 // --- course picker ----------------------------------------------------------

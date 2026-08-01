@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Check, Laptop, Link2, Plug, ShieldCheck } from "lucide-react";
 import { getAccount, getDevices, getGrants, timeAgo } from "@/lib/queries";
+import { DisconnectDevice } from "@/components/DisconnectDevice";
+import { DeleteAccount } from "@/components/DeleteAccount";
 
 export const dynamic = "force-dynamic";
 
@@ -58,7 +60,7 @@ export default async function ConnectionsPage() {
                   </div>
                 </div>
               </div>
-              <span className="label-mono">Connected</span>
+              <DisconnectDevice deviceId={d.id} label={d.label ?? "Browser"} />
             </div>
           ))}
         </div>
@@ -108,6 +110,11 @@ export default async function ConnectionsPage() {
           time, and deleting a course removes everything derived from it.
         </p>
       </div>
+
+      {/* Last on the page, and unstyled until opened. Every control the privacy
+          policy promises now exists somewhere a student can actually reach. */}
+      <div className="label-mono mb-3 mt-9">Danger zone</div>
+      {account && <DeleteAccount email={account.email} />}
     </div>
   );
 }
