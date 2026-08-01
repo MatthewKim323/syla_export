@@ -40,9 +40,28 @@ export interface ContextResult {
   error?: string;
 }
 
+/**
+ * Truncate without splitting a surrogate pair.
+ *
+ * PDF extraction of mathematical notation produces astral-plane characters
+ * (mathematical italic small q, for instance) which JavaScript stores as
+ * surrogate pairs. Slicing by character index can cut one in half, and the
+ * resulting lone surrogate makes JSON.stringify emit a string the API rejects
+ * with "failed to parse JSON value".
+ *
+ * This is why the maths-heavy economics slides failed while every other
+ * document succeeded: 728 chunks stalled with an unexplained HTTP 400.
+ */
+function safeSlice(text: string, max: number): string {
+  const cut = text.slice(0, max);
+  // Drop any unpaired surrogate: a high surrogate not followed by a low one,
+  // or a low surrogate not preceded by a high one.
+  return cut.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "");
+}
+
 function body(text: string): string {
   const split = text.indexOf("\n\n");
-  return (split > 0 && split < 200 ? text.slice(split + 2) : text).slice(0, CHUNK_CHARS);
+  return safeSlice(split > 0 && split < 200 ? text.slice(split + 2) : text, CHUNK_CHARS);
 }
 
 /**
@@ -70,7 +89,7 @@ export async function contextualizeBatch(
   const prompt =
     `Course: ${courseCode ?? "unknown"}\n` +
     `Document: ${documentTitle}\n\n` +
-    `<document>\n${documentText.slice(0, DOC_CHARS)}\n</document>\n\n` +
+    `<document>\n${safeSlice(documentText, DOC_CHARS)}\n</document>\n\n` +
     `Below are excerpts from that document. For each, write ONE short sentence ` +
     `(under 25 words) that situates it within the document so it can be found ` +
     `by search.\n\n` +
@@ -132,7 +151,15 @@ export async function contextualizeBatch(
     });
 
     if (!res.ok) {
-      return { contexts, costUsd: 0, error: `HTTP ${res.status}` };
+      // Include the provider's message. A bare status code has now cost three
+      // debugging cycles in this codebase; the body is where the actual reason
+      // lives and it is never large enough to justify discarding.
+      const detail = await res.text().catch(() => "");
+      return {
+        contexts,
+        costUsd: 0,
+        error: `HTTP ${res.status}: ${detail.slice(0, 300)}`,
+      };
     }
 
     const json = await res.json();
