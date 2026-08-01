@@ -1,6 +1,14 @@
 import { createHash } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
-import { buildChunks, CHUNKER_VERSION, detectMath, estimateTokens, isBoilerplateChunk } from "@syla/core";
+import {
+  buildChunks,
+  CHUNKER_VERSION,
+  detectMath,
+  estimateTokens,
+  isBoilerplateChunk,
+  maxFileBytes,
+  type Tier,
+} from "@syla/core";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authenticateDevice, DEVICE_CORS } from "@/lib/device-auth";
 import { parseArtifact } from "@/lib/parse";
@@ -51,9 +59,46 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "artifact_not_found" }, { status: 404, headers: DEVICE_CORS });
   }
 
+  /**
+   * File size ceiling.
+   *
+   * This is the only place size can actually be enforced. The sync-time check
+   * uses the size Canvas reported in its file listing, and Canvas frequently
+   * reports nothing at all: a null size passes that check, so a file of unknown
+   * and unbounded size reaches this endpoint, gets stored, parsed, and embedded.
+   * Storage, parse time, and embedding tokens are all billed.
+   *
+   * Tier is read live rather than trusted from the device token, matching
+   * /api/ingest, so a downgrade applies to the next file rather than the next
+   * pairing.
+   */
+  const { data: user } = await admin.from("users").select("tier").eq("id", userId).single();
+  const limit = maxFileBytes((user?.tier ?? "free") as Tier);
+
+  // Reject on the declared length before buffering the body. Content-Length can
+  // be absent or a lie, so this is an optimisation to avoid holding hundreds of
+  // megabytes in memory, never the actual guarantee.
+  const declared = Number(request.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > limit) {
+    return NextResponse.json(
+      { error: "file_too_large", limitBytes: limit, byteSize: declared },
+      { status: 413, headers: DEVICE_CORS }
+    );
+  }
+
   const bytes = new Uint8Array(await request.arrayBuffer());
   if (!bytes.length) {
     return NextResponse.json({ error: "empty_body" }, { status: 400, headers: DEVICE_CORS });
+  }
+
+  // The guarantee. Measured from what arrived, so it holds whatever the headers
+  // claimed. Checked before the upload to storage, so an oversized file never
+  // occupies a bucket we pay for.
+  if (bytes.length > limit) {
+    return NextResponse.json(
+      { error: "file_too_large", limitBytes: limit, byteSize: bytes.length },
+      { status: 413, headers: DEVICE_CORS }
+    );
   }
 
   // Read the size now, not later. pdf.js takes ownership of the underlying

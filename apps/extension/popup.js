@@ -698,7 +698,14 @@ async function uploadFiles(tabId, token, label, needFiles) {
         parsed += 1;
       } else {
         failed += 1;
-        note(body.status ?? body.error ?? `upload HTTP ${res.status}`);
+        // "file_too_large" on its own tells a student nothing actionable. Say
+        // the ceiling, since it is the plan's and they can do something about
+        // it, and the server sends it precisely so we do not hardcode it here.
+        if (body.error === "file_too_large") {
+          note(`too large for your plan (over ${Math.round(body.limitBytes / (1024 * 1024))}MB)`);
+        } else {
+          note(body.status ?? body.error ?? `upload HTTP ${res.status}`);
+        }
       }
     } catch (e) {
       failed += 1;

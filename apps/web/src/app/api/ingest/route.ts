@@ -3,6 +3,7 @@ import {
   IngestPayload,
   courseSyncAllowed,
   limitsFor,
+  maxFileBytes,
   shouldExtractContent,
   type Tier,
 } from "@syla/core";
@@ -271,7 +272,9 @@ export async function POST(request: NextRequest) {
           // Datasets and archives are catalogued but never downloaded. The row
           // still exists so an assistant can tell a student the file is there;
           // it just never enters the extraction and embedding pipeline.
-          const extractable = shouldExtractContent(f.mime, f.byteSize);
+          // Tier-aware, so we do not list a file as needed and then reject its
+          // bytes at upload. The extension would have paid for the download.
+          const extractable = shouldExtractContent(f.mime, f.byteSize, maxFileBytes(tier));
           return {
             user_id: userId,
             course_id: courseId,

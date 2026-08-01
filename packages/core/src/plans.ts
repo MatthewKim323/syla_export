@@ -97,17 +97,44 @@ const INGESTIBLE_MIME_PATTERNS = [
 ];
 
 /**
+ * Nothing gets extracted above this, on any plan.
+ *
+ * A document this large is a scanned textbook or a corrupted export, not a
+ * lecture. This is a judgement about content, separate from what a plan
+ * entitles you to, which is why Pro's 200MB does not override it.
+ */
+export const ABSOLUTE_MAX_FILE_BYTES = 60 * 1024 * 1024;
+
+/**
+ * The largest file a tier may actually put through the pipeline.
+ *
+ * The stricter of the plan entitlement and the absolute ceiling. Every place
+ * that decides whether to download, store, parse, or embed a file has to agree
+ * on one number, or the extension downloads bytes the server then refuses.
+ */
+export function maxFileBytes(tier: Tier): number {
+  return Math.min(limitsFor(tier).maxFileMb * 1024 * 1024, ABSOLUTE_MAX_FILE_BYTES);
+}
+
+/**
  * Datasets, archives, and media. We still record that these exist, so an
  * assistant can say "this course ships a dataset called baby_names.csv", but we
  * never download or embed them.
+ *
+ * `byteSize` is what Canvas reported, and Canvas does not always report it.
+ * A null size passes this check, which is correct (refusing every file of
+ * unknown size would skip real lectures) but means size cannot be enforced
+ * here alone. The upload endpoint measures the bytes it actually received and
+ * is the authority.
  */
-export function shouldExtractContent(mime: string | null, byteSize: number | null): boolean {
+export function shouldExtractContent(
+  mime: string | null,
+  byteSize: number | null,
+  maxBytes: number = ABSOLUTE_MAX_FILE_BYTES
+): boolean {
   if (!mime) return false;
   if (!INGESTIBLE_MIME_PATTERNS.some((p) => p.test(mime))) return false;
-
-  // A document this large is a scanned textbook or a corrupted export, not a
-  // lecture. Either way it belongs behind an explicit request, not a bulk sync.
-  if (byteSize && byteSize > 60 * 1024 * 1024) return false;
+  if (byteSize && byteSize > maxBytes) return false;
 
   return true;
 }
