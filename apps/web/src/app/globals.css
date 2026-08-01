@@ -208,9 +208,50 @@ body {
   animation: syla-glow-text 1.55s ease-in-out infinite;
 }
 
+@keyframes syla-shimmer {
+  0% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+/* Ghost shell.
+ *
+ * Every route has a loading.tsx built from these, so clicking a tab lands on
+ * the destination immediately instead of leaving the old page on screen while
+ * the server thinks. The shimmer is slow and low-contrast on purpose: a fast,
+ * high-contrast pulse reads as an error state.
+ *
+ * Declared in @layer components, not unlayered and not in utilities. Unlayered
+ * CSS outranks everything Tailwind emits, so the border-radius here would beat
+ * a `rounded-full` on the same element and every pill-shaped ghost would come
+ * out a rectangle. Components sits below utilities, so Tailwind wins as
+ * intended.
+ */
+@layer components {
+  .skeleton {
+    background:
+      linear-gradient(
+        90deg,
+        rgba(13, 30, 62, 0.055) 25%,
+        rgba(13, 30, 62, 0.028) 37%,
+        rgba(13, 30, 62, 0.055) 63%
+      );
+    background-size: 400% 100%;
+    animation: syla-shimmer 1.5s ease-in-out infinite;
+    border-radius: 7px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .syla-unfurl,
   .syla-glow-text {
     animation: none;
+  }
+  .skeleton {
+    animation: none;
+    background: rgba(13, 30, 62, 0.05);
   }
 }

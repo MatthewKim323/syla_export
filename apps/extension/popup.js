@@ -436,7 +436,21 @@ async function openPicker() {
   showPicker(true);
 }
 
-pick.open.addEventListener("click", openPicker);
+// Reading the course list injects a script and waits on Canvas, which is long
+// enough to feel broken. The status line alone sits at the bottom of the popup
+// and is easy to miss, so the button says what it is doing and stops accepting
+// clicks while it does it.
+pick.open.addEventListener("click", async () => {
+  const label = pick.open.textContent;
+  pick.open.disabled = true;
+  pick.open.textContent = "Finding your classes...";
+  try {
+    await openPicker();
+  } finally {
+    pick.open.disabled = false;
+    pick.open.textContent = label;
+  }
+});
 
 pick.cancel.addEventListener("click", async () => {
   showPicker(false);

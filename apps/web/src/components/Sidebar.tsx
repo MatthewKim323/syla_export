@@ -1,14 +1,15 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { LayoutGroup, motion } from "motion/react";
 import {
   BookOpen,
   ChevronLeft,
   LayoutGrid,
   LogOut,
+  Loader2,
   Plug,
   Sparkles,
 } from "lucide-react";
@@ -46,15 +47,59 @@ const HIDE = {
   width: { duration: 0.3, ease: EASE },
 };
 
+/**
+ * Reports its Link's pending state to the sidebar.
+ *
+ * `useLinkStatus` only works inside a Link descendant, so this renders nothing
+ * and exists purely to lift the signal out. It self-clears when the navigation
+ * commits or gets interrupted, which hand-rolled click state does not: a
+ * navigation the user abandons by clicking elsewhere would otherwise leave the
+ * highlight stranded on a tab they never landed on.
+ *
+ * Pending stays false when the route was already prefetched. That is correct.
+ * The transition commits in a frame or two and pathname keeps up on its own.
+ */
+function NavPending({
+  href,
+  onChange,
+}: {
+  href: string;
+  onChange: (href: string, pending: boolean) => void;
+}) {
+  const { pending } = useLinkStatus();
+  useEffect(() => {
+    onChange(href, pending);
+  }, [href, pending, onChange]);
+  return null;
+}
+
 export function Sidebar({ email, tier }: { email: string; tier: Tier }) {
   const pathname = usePathname();
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
   const [hovered, setHovered] = useState<string | null>(null);
+  const [pendingHref, setPendingHref] = useState<string | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
 
   const contentTransition = collapsed ? HIDE : REVEAL;
 
+  // Stable, or NavPending's effect would re-fire every render and loop.
+  const handlePending = useCallback((href: string, pending: boolean) => {
+    setPendingHref((prev) => (pending ? href : prev === href ? null : prev));
+  }, []);
+
+  // The tab the URL says we are on. Course detail pages live under /courses,
+  // so a prefix match keeps Courses lit while reading one.
+  const settled =
+    NAV.find((i) => (i.exact ? pathname === i.href : pathname.startsWith(i.href)))?.href ?? null;
+
+  // Move the highlight the moment a tab is clicked rather than when the server
+  // answers. On a slow connection the old behaviour left the highlight on the
+  // previous tab for the whole round trip, so the click read as ignored.
+  const activeHref = pendingHref ?? settled;
+
   async function signOut() {
+    setSigningOut(true);
     await createClient().auth.signOut();
     router.push("/login");
     router.refresh();
@@ -124,7 +169,7 @@ export function Sidebar({ email, tier }: { email: string; tier: Tier }) {
           onMouseLeave={() => setHovered(null)}
         >
           {NAV.map((item) => {
-            const active = item.exact ? pathname === item.href : pathname.startsWith(item.href);
+            const active = activeHref === item.href;
             const isHovered = hovered === item.href;
             return (
               <Link
@@ -171,6 +216,7 @@ export function Sidebar({ email, tier }: { email: string; tier: Tier }) {
                 >
                   {item.label}
                 </motion.span>
+                <NavPending href={item.href} onChange={handlePending} />
               </Link>
             );
           })}
@@ -212,12 +258,20 @@ export function Sidebar({ email, tier }: { email: string; tier: Tier }) {
 
         <button
           onClick={signOut}
+          disabled={signingOut}
           title="Sign out"
-          className={`mt-1 flex h-[36px] w-full items-center rounded-[14px] text-[13px] font-medium text-ink-soft transition hover:bg-[color:rgba(13,30,62,0.04)] hover:text-ink ${
+          className={`mt-1 flex h-[36px] w-full items-center rounded-[14px] text-[13px] font-medium text-ink-soft transition hover:bg-[color:rgba(13,30,62,0.04)] hover:text-ink disabled:cursor-default disabled:text-ink-faint ${
             collapsed ? "justify-center px-0" : "gap-3 px-3.5"
           }`}
         >
-          <LogOut size={16} strokeWidth={1.85} className="shrink-0" />
+          {/* Signing out is a network round trip followed by a redirect. Without
+              a state change the button looked inert for the whole thing and
+              invited a second click. */}
+          {signingOut ? (
+            <Loader2 size={16} strokeWidth={1.85} className="shrink-0 animate-spin" />
+          ) : (
+            <LogOut size={16} strokeWidth={1.85} className="shrink-0" />
+          )}
           <motion.span
             initial={false}
             animate={{
@@ -229,7 +283,7 @@ export function Sidebar({ email, tier }: { email: string; tier: Tier }) {
             className="inline-block overflow-hidden whitespace-nowrap text-left"
             aria-hidden={collapsed}
           >
-            Sign out
+            {signingOut ? "Signing out..." : "Sign out"}
           </motion.span>
         </button>
       </motion.div>
