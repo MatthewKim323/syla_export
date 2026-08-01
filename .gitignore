@@ -17,6 +17,9 @@ tsconfig.tsbuildinfo
 .gstack/
 .vercel
 .env*
+# The example carries shapes, not secrets, and is the only record of what
+# must be set for the app to run.
+!.env.example
 
 # supabase cli scratch
 supabase/.temp/

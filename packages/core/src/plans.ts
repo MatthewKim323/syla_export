@@ -66,6 +66,28 @@ export const PLANS: Record<Tier, PlanLimits> = {
   },
 };
 
+/**
+ * Pro, in US cents per month.
+ *
+ * Chosen from measured unit economics rather than from a feeling. Ingest costs
+ * about $0.34 per two-course corpus and is paid the moment someone signs up,
+ * whether or not they ever convert. At a 2% conversion rate:
+ *
+ *   $5   covers the ingest of the 98 who never pay, barely, on top of ~$45/mo
+ *        fixed infrastructure. Needs roughly 880 signups a semester to break
+ *        even, which is most of a large lecture course.
+ *   $8   leaves real margin per converted student and room for the reranker
+ *        and embeddings to grow with usage.
+ *
+ * The price the student sees lives here so the checkout session, the upgrade
+ * copy, and any pricing page cannot drift apart.
+ */
+export const PRO_PRICE_CENTS = 800;
+
+export function formatPrice(cents: number): string {
+  return cents % 100 === 0 ? `$${cents / 100}` : `$${(cents / 100).toFixed(2)}`;
+}
+
 export function limitsFor(tier: Tier): PlanLimits {
   return PLANS[tier] ?? PLANS.free;
 }

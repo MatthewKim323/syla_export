@@ -3,6 +3,7 @@ import { Check, Laptop, Link2, Plug, ShieldCheck } from "lucide-react";
 import { getAccount, getDevices, getGrants, timeAgo } from "@/lib/queries";
 import { DisconnectDevice } from "@/components/DisconnectDevice";
 import { DeleteAccount } from "@/components/DeleteAccount";
+import { Billing } from "@/components/Billing";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +31,9 @@ export default async function ConnectionsPage() {
         Syla only sends the specific course context an assistant asks for, on the request it asks
         for it.
       </p>
+
+      <div className="label-mono mb-3 mt-9">Plan</div>
+      {account && <Billing tier={account.tier} status={account.subscriptionStatus} />}
 
       <div className="label-mono mb-3 mt-9">Browsers</div>
       {devices.length === 0 ? (

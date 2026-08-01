@@ -16,6 +16,8 @@ export interface Account {
   email: string;
   tier: Tier;
   limits: PlanLimits;
+  /** Drives the billing card: past_due still entitles Pro but says so. */
+  subscriptionStatus: string;
   /** Authentication proves identity; this is the separate question of entitlement. */
   accessStatus: "pending" | "approved" | "denied";
 }
@@ -50,7 +52,7 @@ export async function getAccount(): Promise<Account | null> {
 
   const { data } = await supabase
     .from("users")
-    .select("id, email, tier, access_status")
+    .select("id, email, tier, subscription_status, access_status")
     .eq("auth_user_id", user.id)
     .single();
 
@@ -61,6 +63,7 @@ export async function getAccount(): Promise<Account | null> {
     email: data.email,
     tier,
     limits: limitsFor(tier),
+    subscriptionStatus: data.subscription_status ?? "none",
     accessStatus: data.access_status,
   };
 }
