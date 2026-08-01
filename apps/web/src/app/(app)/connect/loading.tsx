@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, Puzzle } from "lucide-react";
+import { ArrowLeft, BookOpen, MousePointerClick, Puzzle } from "lucide-react";
 import { LoadingShell, Skeleton } from "@/components/Skeleton";
 
 /**
@@ -12,9 +12,20 @@ import { LoadingShell, Skeleton } from "@/components/Skeleton";
  * ghost at all.
  *
  * The page is a Client Component with no server data, so this only shows while
- * its JavaScript chunk loads. Almost all of the content is fixed copy, so
- * almost all of it renders for real.
+ * its JavaScript chunk loads. Nearly all of it is fixed copy and renders for
+ * real; only the install card, whose contents depend on whether an install URL
+ * is configured, is ghosted.
+ *
+ * Keep the steps here in step with page.tsx. A shell that describes an older
+ * version of the page is a worse lie than a grey box.
  */
+
+const STEPS = [
+  { n: 1, title: "Add the extension to Chrome", icon: Puzzle },
+  { n: 2, title: "Sign in from the extension", icon: MousePointerClick },
+  { n: 3, title: "Pick your classes", icon: BookOpen },
+];
+
 export default function Loading() {
   return (
     <LoadingShell>
@@ -27,43 +38,33 @@ export default function Loading() {
             <ArrowLeft size={14} /> Back
           </Link>
 
-          <div className="label-mono mb-3 mt-6">Step 1 of 2</div>
+          <div className="label-mono mb-3 mt-6">Set up</div>
           <h1 className="text-[32px] font-medium leading-tight tracking-[-0.02em]">
-            Connect this browser
+            Connect your classes
           </h1>
           <p className="mt-2 text-[15px] leading-relaxed text-ink-soft">
             Syla reads Canvas through the session you already have, in your own browser. That is why
-            it needs an extension, and why it never asks for your Canvas password.
+            it needs an extension, why it works at any school, and why it never asks for your Canvas
+            password.
           </p>
 
-          <div className="card mt-7 p-6">
-            <div className="flex items-center gap-2 text-ink-soft">
-              <Puzzle size={15} />
-              <span className="label-mono">Pairing code</span>
-            </div>
-            {/* Matches the 38px code display it is replaced by, so the card
-                does not resize when the code arrives. */}
-            <Skeleton className="mt-4 h-[38px] w-56 rounded-[10px]" />
-            <Skeleton className="mt-3.5 h-[13px] w-48" />
-            <Skeleton className="mt-4 h-[31px] w-28 rounded-full" />
-          </div>
-
-          <div className="label-mono mb-3 mt-9">In Chrome</div>
-          <ol className="card divide-y divide-[var(--color-line-soft)] p-1">
-            {[
-              "Open chrome://extensions and turn on Developer mode",
-              "Click Load unpacked and select the apps/extension folder",
-              "Click the Syla icon and enter the code above",
-              "Open a tab where you are signed in to Canvas",
-            ].map((step, i) => (
-              <li key={i} className="flex items-start gap-3 px-4 py-3.5">
-                <span className="mt-px grid h-5 w-5 shrink-0 place-items-center rounded-full bg-accent-soft text-[11px] font-semibold text-accent-ink">
-                  {i + 1}
+          {STEPS.map((s) => (
+            <section key={s.n} className="mt-6">
+              <div className="flex items-center gap-2.5">
+                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent text-[12px] font-semibold text-white">
+                  {s.n}
                 </span>
-                <span className="text-[14px] leading-relaxed text-ink-soft">{step}</span>
-              </li>
-            ))}
-          </ol>
+                <h2 className="flex items-center gap-2 text-[17px] font-medium tracking-[-0.01em] text-ink">
+                  <s.icon size={15} />
+                  {s.title}
+                </h2>
+              </div>
+              <div className="mt-3 pl-[34px]">
+                <Skeleton className="h-[14px] w-full" />
+                <Skeleton className="mt-2 h-[14px] w-4/5" />
+              </div>
+            </section>
+          ))}
         </main>
       </div>
     </LoadingShell>

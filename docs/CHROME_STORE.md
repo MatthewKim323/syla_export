@@ -188,6 +188,20 @@ why the design requires the permissions it asks for.
 - [ ] Choose visibility. **Unlisted** fits a private beta: installable by link,
       not surfaced in search, and still fully reviewed.
 
+## 6. AFTER APPROVAL
+
+Set `NEXT_PUBLIC_EXTENSION_URL` to the store listing URL and redeploy.
+
+`/connect` reads it at build time. While it is unset the page tells students
+the listing is in review and that an install link is coming by email, and
+keeps the sideload steps in a collapsed block for whoever is running it early.
+Once set, step 1 becomes a single **Add Syla to Chrome** button. Nothing else
+about onboarding changes, so this is the only switch to flip.
+
+```bash
+vercel env add NEXT_PUBLIC_EXTENSION_URL production
+```
+
 Expect extra scrutiny. An extension that reads educational records and
 transmits them off-device is exactly the profile reviewers slow down on, and
 the honest answer to every question is already written above.
