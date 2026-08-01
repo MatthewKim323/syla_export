@@ -1,0 +1,216 @@
+@import "tailwindcss";
+
+/*
+  Syla design tokens.
+
+  Same architecture as the Kali console (Hanken body face, Inter for small-caps
+  labels and technical metadata, hairline cards, calm motion), with the palette
+  moved from warm paper to cool white and blue.
+
+  Three depth layers, used deliberately:
+    1. canvas - the aurora field, soft blue light over near-white
+    2. card   - opaque white, hairline border, the default surface for content
+    3. glass  - translucent and blurred, only for things that float
+                (nav, popovers, sheets, sticky headers)
+
+  Glass is a garnish, not a default. It only reads as glass when there is
+  something behind it worth blurring, so it lives over the aurora field or over
+  scrolling content. Never glass on glass.
+*/
+
+@theme {
+  --font-sans: var(--font-hanken), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  /* "mono" token is a clean sans (Inter) for uppercase labels and numerics, not monospace */
+  --font-mono: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  /* surfaces: cool near-white world */
+  --color-canvas: #f5f8fd;
+  --color-sidebar: #eef3fb;
+  --color-surface-2: #e4ecf8;
+  --color-card: #ffffff;
+
+  /* ink: near-black carrying a blue cast so it never looks warm against the canvas */
+  --color-ink: #0d1421;
+  --color-ink-soft: #47546b;
+  --color-ink-faint: #8593ab;
+  --color-mute: #5f6c82;
+
+  --color-line: rgba(13, 30, 62, 0.1);
+  --color-line-soft: rgba(13, 30, 62, 0.06);
+
+  /* brand accent: a confident, saturated blue */
+  --color-accent: #2563eb;
+  --color-accent-ink: #1d4ed8;
+  --color-accent-soft: #dbe8fe;
+
+  /* the supporting trio, all in the blue family so the aurora stays coherent */
+  --color-sky: #bfdbfe;
+  --color-azure: #c7d9fd;
+  --color-cyan: #bae6fd;
+  --color-sky-deep: #93c0fb;
+  --color-azure-deep: #a5bdf9;
+  --color-cyan-deep: #8fd6f7;
+
+  /* glass */
+  --glass-bg: rgba(255, 255, 255, 0.62);
+  --glass-bg-strong: rgba(255, 255, 255, 0.78);
+  --glass-line: rgba(255, 255, 255, 0.75);
+  --glass-blur: saturate(180%) blur(20px);
+
+  /* shadows: cool tinted, low and wide. Nothing should look stamped on. */
+  --shadow-card: 0 1px 2px rgba(13, 30, 62, 0.04), 0 16px 38px -28px rgba(13, 30, 62, 0.24);
+  --shadow-lift: 0 1px 2px rgba(13, 30, 62, 0.05), 0 26px 52px -32px rgba(13, 30, 62, 0.28);
+  --shadow-glass: 0 1px 0 rgba(255, 255, 255, 0.6) inset, 0 18px 44px -26px rgba(13, 30, 62, 0.32);
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: var(--color-sky);
+  color: var(--color-ink);
+}
+
+/* thin, quiet scrollbars */
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-thumb {
+  background: #cfdcef;
+  border-radius: 999px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@layer utilities {
+  /* small uppercase eyebrow label and technical metadata (counts, timestamps) */
+  .label-mono {
+    font-family: var(--font-mono);
+    font-weight: 500;
+    font-size: 0.7rem;
+    line-height: 1;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--color-mute);
+  }
+
+  /* default content surface: opaque, hairline, quietly lifted */
+  .card {
+    background: var(--color-card);
+    border: 1px solid var(--color-line);
+    border-radius: 16px;
+    box-shadow: var(--shadow-card);
+  }
+
+  /* floating surfaces only: nav bars, popovers, sheets, sticky headers */
+  .glass {
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--glass-line);
+    box-shadow: var(--shadow-glass);
+  }
+
+  .glass-strong {
+    background: var(--glass-bg-strong);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--glass-line);
+    box-shadow: var(--shadow-glass);
+  }
+
+  .hairline {
+    border-color: var(--color-line);
+  }
+
+  /* the field glass sits on: three soft blue lights over near-white */
+  .aurora {
+    position: relative;
+    isolation: isolate;
+  }
+  .aurora::before {
+    content: "";
+    position: absolute;
+    inset: -20% -10% auto -10%;
+    height: 130%;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(42% 46% at 14% 8%, rgba(147, 192, 251, 0.42) 0%, transparent 62%),
+      radial-gradient(38% 42% at 86% 4%, rgba(143, 214, 247, 0.36) 0%, transparent 60%),
+      radial-gradient(46% 50% at 52% 42%, rgba(165, 189, 249, 0.3) 0%, transparent 66%);
+    filter: blur(12px);
+  }
+
+  .dot-field {
+    background-image: radial-gradient(circle, rgba(13, 30, 62, 0.09) 1px, transparent 1px);
+    background-size: 13px 13px;
+  }
+
+  /* hairline gradient rule, separates sections without a hard line */
+  .rule-fade {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(13, 30, 62, 0.12), transparent);
+  }
+}
+
+@keyframes syla-unfurl {
+  0% {
+    opacity: 0;
+    transform: translateY(-5px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.syla-unfurl {
+  animation: syla-unfurl 135ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: top center;
+  will-change: opacity, transform;
+}
+
+@keyframes syla-glow-text {
+  0% {
+    background-position: 0% 50%;
+    opacity: 0.64;
+  }
+  50% {
+    background-position: 100% 50%;
+    opacity: 1;
+  }
+  100% {
+    background-position: 0% 50%;
+    opacity: 0.7;
+  }
+}
+
+/* used while a Classroom Brain is syncing or thinking */
+.syla-glow-text {
+  background: linear-gradient(90deg, #8fd6f7 0%, #2563eb 42%, #a5bdf9 72%, #8fd6f7 100%);
+  background-size: 240% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  animation: syla-glow-text 1.55s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .syla-unfurl,
+  .syla-glow-text {
+    animation: none;
+  }
+}
