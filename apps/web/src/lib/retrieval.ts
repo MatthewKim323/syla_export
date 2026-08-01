@@ -17,6 +17,7 @@ import {
 } from "@syla/core";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { embedBatch } from "@/lib/embed";
+import { rerank } from "@/lib/rerank";
 
 /**
  * The retrieval pipeline.
@@ -72,6 +73,7 @@ export interface RetrievalDebug {
   latencyMs: number;
   /** True cosine of the best candidate, before any boost. Drives the floor. */
   topCosine?: number;
+  rerankCostUsd?: number;
   /**
    * Why a stage produced nothing. Every stage here is allowed to fail without
    * failing the request, which is correct behaviour and also a perfect way to
@@ -269,6 +271,20 @@ export async function retrieve(options: RetrievalOptions): Promise<RetrievalOutc
       // Cannot measure, so do not gate. Returning something imperfect beats
       // returning nothing because a lookup failed.
     }
+  }
+
+  // --- rerank ---------------------------------------------------------------
+  // Runs after the boosts and before dedup, so the judge sees candidates in
+  // their boosted order and dedup then operates on the final ranking. Optional
+  // by construction: any failure leaves the order untouched.
+  try {
+    const outcome = await rerank(query, fused, limit);
+    fused = outcome.candidates;
+    debug.rerankApplied = outcome.applied;
+    debug.rerankCostUsd = Number(outcome.costUsd.toFixed(6));
+    if (!outcome.applied && outcome.reason) debug.stageErrors.rerank = outcome.reason;
+  } catch (e) {
+    debug.stageErrors.rerank = (e as Error).message;
   }
 
   // --- dedup --------------------------------------------------------------
