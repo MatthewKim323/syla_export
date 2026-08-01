@@ -1,0 +1,108 @@
+/**
+ * Query intent.
+ *
+ * The first stage of retrieval is not retrieval. It is a decision about whether
+ * to retrieve at all.
+ *
+ * "When is Problem Set 4 due" has a correct answer sitting in a row of the
+ * assignments table. Answering it from a vector search over lecture PDFs
+ * produces a confident, plausible, wrong date, and a student who misses a
+ * deadline because of Syla never comes back. Some questions must never reach
+ * the embedding index.
+ *
+ * This classifier is a single regex pass, deliberately. It is a hint, not an
+ * authority: the MCP tool boundary is the real enforcement, because a tool that
+ * only reads `assignments` cannot hallucinate a due date no matter what any
+ * classifier decided. Callers always override.
+ */
+
+export type Intent =
+  /** Deadlines, grades, submission status. Answer from rows, never embeddings. */
+  | "structured"
+  /** Concepts, explanations, "where did she cover X". Answer from chunks. */
+  | "material"
+  /** Needs both, structured half first. */
+  | "mixed";
+
+export type Axis = "off" | "on" | "strong";
+
+export interface QueryIntent {
+  intent: Intent;
+  recency: Axis;
+  /** Whether to prefer authoritative sources harder than usual. */
+  authority: Axis;
+}
+
+/** Deadlines, grades, status. Facts with exact answers. */
+const STRUCTURED = [
+  /\b(when|what time|what date)\b.*\b(due|deadline|exam|midterm|final|quiz|submit)/i,
+  /\b(due|deadline)s?\b/i,
+  /\bwhat('s| is| do i have)?\s*(due|coming up|left|next)\b/i,
+  /\b(my )?(grade|score|mark)s?\b/i,
+  /\b(did i|have i)\s+(submit|turn in|hand in)/i,
+  /\bhow many points\b/i,
+  /\b(overdue|late|missing)\s+(work|assignment)/i,
+];
+
+/** Explanation and location. Answers live in the material. */
+const MATERIAL = [
+  /\b(explain|what is|what are|define|meaning of|how does|why does|why is)\b/i,
+  /\b(where|which lecture|which slide|which reading)\b.*\b(cover|explain|discuss|mention|say)/i,
+  /\b(summarize|summarise|walk me through|help me understand)\b/i,
+  /\b(quiz me|test me|practice)\b/i,
+  /\b(example|derivation|proof|formula|equation)\b/i,
+];
+
+/** "What changed", "recently", "this week": time-bounded questions. */
+const RECENCY_ON = [
+  /\b(recent|recently|latest|new|update[ds]?|change[ds]?|announce)/i,
+  /\b(this|next|last)\s+(week|class|lecture|monday|tuesday|wednesday|thursday|friday)\b/i,
+  /\b(today|tomorrow|tonight|right now)\b/i,
+];
+
+const RECENCY_STRONG = [/\b(today|tonight|right now|just now|this morning)\b/i];
+
+/** Definitional questions should not be skewed by how recent a slide is. */
+const CANONICAL = [/\b(what is|what are|define|definition of|meaning of)\b/i];
+
+const any = (patterns: RegExp[], text: string) => patterns.some((p) => p.test(text));
+
+export function classifyQuery(query: string): QueryIntent {
+  const structured = any(STRUCTURED, query);
+  const material = any(MATERIAL, query);
+
+  const intent: Intent =
+    structured && material ? "mixed" : structured ? "structured" : "material";
+
+  // Canonical wins over recency, unless an explicit time bound also appears.
+  // "What is elasticity" is timeless; "what is elasticity, and what did we
+  // cover today" is not.
+  const explicitlyTemporal = any(RECENCY_ON, query);
+  const canonical = any(CANONICAL, query) && !explicitlyTemporal;
+
+  const recency: Axis = canonical
+    ? "off"
+    : any(RECENCY_STRONG, query)
+      ? "strong"
+      : explicitlyTemporal
+        ? "on"
+        : "on";
+
+  // Grading and requirement questions should lean harder on the syllabus and
+  // rubric than an ordinary conceptual question would.
+  const authority: Axis = /\b(rubric|grading|graded|worth|weight|requirement|policy|syllabus)\b/i.test(
+    query
+  )
+    ? "strong"
+    : "on";
+
+  return { intent, recency, authority };
+}
+
+/**
+ * Material intent still reaches the index; structured intent must not. Kept as
+ * its own function so the check reads the same everywhere it appears.
+ */
+export function shouldSearchMaterial(intent: Intent): boolean {
+  return intent !== "structured";
+}
