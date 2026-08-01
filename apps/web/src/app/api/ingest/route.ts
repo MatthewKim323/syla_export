@@ -1,0 +1,360 @@
+import { NextResponse, type NextRequest } from "next/server";
+import {
+  IngestPayload,
+  courseSyncAllowed,
+  limitsFor,
+  shouldExtractContent,
+  type Tier,
+} from "@syla/core";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { authenticateDevice, DEVICE_CORS } from "@/lib/device-auth";
+import { diffRecord, htmlToText, recordChanges, type Change } from "@/lib/ingest";
+
+/**
+ * Receive one course's worth of Canvas data from the extension.
+ *
+ * Authenticated by device token, which means this runs on the service-role
+ * client with RLS bypassed. Every single query below therefore filters by
+ * userId explicitly. That is not defensive style, it is the only thing standing
+ * between two students' data.
+ */
+
+export async function OPTIONS() {
+  return new NextResponse(null, { status: 204, headers: DEVICE_CORS });
+}
+
+export async function POST(request: NextRequest) {
+  const identity = await authenticateDevice(request);
+  if (!identity) {
+    return NextResponse.json({ error: "invalid_device" }, { status: 401, headers: DEVICE_CORS });
+  }
+  const { userId, deviceId } = identity;
+
+  const parsed = IngestPayload.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "invalid_payload", detail: parsed.error.issues.slice(0, 5) },
+      { status: 400, headers: DEVICE_CORS }
+    );
+  }
+  const payload = parsed.data;
+  const admin = createAdminClient();
+
+  // --- entitlement -------------------------------------------------------
+  // Tier is read live rather than trusted from the token, so a downgrade takes
+  // effect on the next sync instead of the next pairing.
+  const { data: user } = await admin.from("users").select("tier").eq("id", userId).single();
+  const tier = (user?.tier ?? "free") as Tier;
+  const limits = limitsFor(tier);
+
+  const { data: existingCourse } = await admin
+    .from("courses")
+    .select("id")
+    .eq("user_id", userId)
+    .eq("canvas_course_id", payload.course.canvasCourseId)
+    .maybeSingle();
+
+  if (!existingCourse) {
+    const { count } = await admin
+      .from("courses")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId);
+
+    // Over the limit, the course is refused rather than silently half-synced.
+    // The dashboard shows it as paused; nothing already stored is deleted.
+    if (!courseSyncAllowed(tier, count ?? 0)) {
+      return NextResponse.json(
+        { error: "course_limit_reached", limit: limits.activeCourses, tier },
+        { status: 402, headers: DEVICE_CORS }
+      );
+    }
+  }
+
+  // --- sync run ----------------------------------------------------------
+  const { data: run } = await admin
+    .from("sync_runs")
+    .insert({ user_id: userId, device_id: deviceId, status: "running" })
+    .select("id")
+    .single();
+
+  const changes: Change[] = [];
+  const counts = { assignments: 0, announcements: 0, artifacts: 0, pages: 0 };
+
+  try {
+    // --- course ----------------------------------------------------------
+    const { data: course, error: courseError } = await admin
+      .from("courses")
+      .upsert(
+        {
+          user_id: userId,
+          canvas_course_id: payload.course.canvasCourseId,
+          code: payload.course.code,
+          name: payload.course.name,
+          professor: payload.course.professor,
+          term: payload.course.term,
+          canvas_url: payload.course.canvasUrl,
+          brain_status: "syncing",
+          last_synced_at: new Date().toISOString(),
+        },
+        { onConflict: "user_id,canvas_course_id" }
+      )
+      .select("id")
+      .single();
+
+    if (courseError || !course) throw new Error(courseError?.message ?? "course upsert failed");
+    const courseId = course.id;
+
+    if (run) await admin.from("sync_runs").update({ course_id: courseId }).eq("id", run.id);
+
+    // --- assignments -----------------------------------------------------
+    if (payload.assignments.length) {
+      // `id` is selected because changes.entity_id is a uuid referencing our
+      // row, not the Canvas id.
+      const { data: before } = await admin
+        .from("assignments")
+        .select("id, canvas_id, title, due_at, lock_at, points_possible, workflow_state, score, grade, rubric_json")
+        .eq("user_id", userId)
+        .eq("course_id", courseId);
+
+      const priorByCanvasId = new Map((before ?? []).map((r) => [r.canvas_id, r]));
+
+      const rows = payload.assignments.map((a) => ({
+        user_id: userId,
+        course_id: courseId,
+        canvas_id: a.canvasId,
+        title: a.title,
+        description_html: a.descriptionHtml,
+        due_at: a.dueAt,
+        unlock_at: a.unlockAt,
+        lock_at: a.lockAt,
+        points_possible: a.pointsPossible,
+        submission_types: a.submissionTypes,
+        html_url: a.htmlUrl,
+        workflow_state: a.workflowState,
+        submitted_at: a.submittedAt,
+        score: a.score,
+        grade: a.grade,
+        rubric_json: a.rubric ?? null,
+        updated_at_source: a.updatedAtSource,
+        synced_at: new Date().toISOString(),
+      }));
+
+      for (const row of rows) {
+        const prior = priorByCanvasId.get(row.canvas_id) ?? null;
+        changes.push(
+          ...diffRecord("assignment", prior?.id ?? row.canvas_id, prior, row, [
+            "title",
+            "due_at",
+            "lock_at",
+            "points_possible",
+            "workflow_state",
+            "score",
+            "grade",
+            "rubric_json",
+          ])
+        );
+      }
+
+      const { error } = await admin.from("assignments").upsert(rows, {
+        onConflict: "course_id,canvas_id",
+      });
+      if (error) throw new Error(`assignments: ${error.message}`);
+      counts.assignments = rows.length;
+    }
+
+    // --- announcements ---------------------------------------------------
+    if (payload.announcements.length) {
+      const rows = payload.announcements.map((n) => ({
+        user_id: userId,
+        course_id: courseId,
+        canvas_id: n.canvasId,
+        title: n.title,
+        body_html: n.bodyHtml,
+        author: n.author,
+        posted_at: n.postedAt,
+        html_url: n.htmlUrl,
+        synced_at: new Date().toISOString(),
+      }));
+
+      const { error } = await admin
+        .from("announcements")
+        .upsert(rows, { onConflict: "course_id,canvas_id" });
+      if (error) throw new Error(`announcements: ${error.message}`);
+      counts.announcements = rows.length;
+
+      // Announcements are also retrievable material, not just a feed. Storing
+      // them as artifacts means "the professor said X on the 14th" is findable
+      // by the same search that finds lecture slides.
+      const artifacts = payload.announcements.map((n) => ({
+        user_id: userId,
+        course_id: courseId,
+        canvas_id: `announcement:${n.canvasId}`,
+        kind: "announcement" as const,
+        title: n.title,
+        source_url: n.htmlUrl,
+        raw_content: htmlToText(n.bodyHtml),
+        parse_status: "parsed" as const,
+        effective_date: n.postedAt,
+        effective_date_source: "announcement.posted_at",
+      }));
+      await admin.from("artifacts").upsert(artifacts, { onConflict: "course_id,canvas_id" });
+      counts.artifacts += artifacts.length;
+    }
+
+    // --- pages -----------------------------------------------------------
+    if (payload.pages.length) {
+      const rows = payload.pages.map((p) => ({
+        user_id: userId,
+        course_id: courseId,
+        canvas_id: `page:${p.canvasId}`,
+        kind: "page" as const,
+        title: p.title,
+        source_url: p.htmlUrl,
+        raw_content: htmlToText(p.bodyHtml),
+        // Text-native: nothing to download, nothing to parse.
+        parse_status: (p.bodyHtml ? "parsed" : "pending") as "parsed" | "pending",
+        updated_at_source: p.updatedAtSource,
+        effective_date: p.updatedAtSource,
+        effective_date_source: "page.updated_at",
+      }));
+
+      const { error } = await admin
+        .from("artifacts")
+        .upsert(rows, { onConflict: "course_id,canvas_id" });
+      if (error) throw new Error(`pages: ${error.message}`);
+      counts.pages = rows.length;
+      counts.artifacts += rows.length;
+    }
+
+    // --- files -----------------------------------------------------------
+    // Rows are created now with parse_status 'pending'; the bytes are fetched
+    // and hashed in a second pass so a slow download cannot stall the sync.
+    const needFiles: {
+      artifactId: string;
+      canvasId: string;
+      title: string;
+      sourceUrl: string | null;
+    }[] = [];
+    if (payload.files.length) {
+      const capacity = limits.maxArtifactsPerCourse - counts.artifacts;
+      const accepted = payload.files.slice(0, Math.max(capacity, 0));
+
+      if (accepted.length) {
+        // Preserve the state of files we have already fetched and parsed.
+        // Canvas re-lists every file on every sync, and blindly upserting
+        // parse_status would flip a parsed artifact back to 'pending' forever:
+        // it keeps its content_hash so it is never re-downloaded, but the
+        // dashboard reports it as unindexed and the counts never settle.
+        const { data: existing } = await admin
+          .from("artifacts")
+          .select("canvas_id, parse_status, content_hash")
+          .eq("user_id", userId)
+          .eq("course_id", courseId)
+          .in("canvas_id", accepted.map((f) => f.canvasId));
+
+        const settled = new Map(
+          (existing ?? [])
+            .filter((r) => r.content_hash)
+            .map((r) => [r.canvas_id as string, r.parse_status as string])
+        );
+
+        const rows = accepted.map((f) => {
+          // Datasets and archives are catalogued but never downloaded. The row
+          // still exists so an assistant can tell a student the file is there;
+          // it just never enters the extraction and embedding pipeline.
+          const extractable = shouldExtractContent(f.mime, f.byteSize);
+          return {
+            user_id: userId,
+            course_id: courseId,
+            canvas_id: f.canvasId,
+            kind: f.kind,
+            title: f.title,
+            source_url: f.sourceUrl,
+            mime: f.mime,
+            byte_size: f.byteSize,
+            parse_status: (settled.get(f.canvasId) ??
+              (extractable ? "pending" : "skipped")) as "pending" | "skipped" | "parsed" | "failed",
+            updated_at_source: f.updatedAtSource,
+            effective_date: f.updatedAtSource,
+            effective_date_source: "file.updated_at",
+          };
+        });
+
+        const { error } = await admin
+          .from("artifacts")
+          .upsert(rows, { onConflict: "course_id,canvas_id" });
+        if (error) throw new Error(`files: ${error.message}`);
+        counts.artifacts += rows.length;
+
+        // Hand back our artifact ids, not Canvas ids: the extension downloads
+        // the bytes and posts them straight to /api/artifacts/upload, which
+        // addresses artifacts by our own primary key.
+        const { data: unfetched } = await admin
+          .from("artifacts")
+          .select("id, canvas_id, title, source_url")
+          .eq("user_id", userId)
+          .eq("course_id", courseId)
+          .is("content_hash", null)
+          .eq("parse_status", "pending")
+          .in("canvas_id", accepted.map((f) => f.canvasId));
+
+        needFiles.push(
+          ...(unfetched ?? []).map((r) => ({
+            artifactId: r.id as string,
+            canvasId: r.canvas_id as string,
+            title: r.title as string,
+            sourceUrl: r.source_url as string | null,
+          }))
+        );
+      }
+
+      if (accepted.length < payload.files.length) {
+        payload.warnings.push(
+          `${payload.files.length - accepted.length} files skipped: ${tier} plan indexes ` +
+            `${limits.maxArtifactsPerCourse} per course`
+        );
+      }
+    }
+
+    const changesDetected = await recordChanges(admin, userId, courseId, changes);
+
+    await admin
+      .from("courses")
+      .update({ brain_status: counts.artifacts > 0 ? "ready" : "attention" })
+      .eq("id", courseId)
+      .eq("user_id", userId);
+
+    if (run) {
+      await admin
+        .from("sync_runs")
+        .update({
+          status: payload.warnings.length ? "partial" : "success",
+          counts_json: counts,
+          files_via: payload.warnings.some((w) => w.includes("modules")) ? "modules" : "files",
+          finished_at: new Date().toISOString(),
+        })
+        .eq("id", run.id);
+    }
+
+    return NextResponse.json(
+      {
+        courseId,
+        syncRunId: run?.id ?? null,
+        needFiles,
+        changesDetected,
+        counts,
+        warnings: payload.warnings,
+      },
+      { headers: DEVICE_CORS }
+    );
+  } catch (e) {
+    const message = (e as Error).message;
+    if (run) {
+      await admin
+        .from("sync_runs")
+        .update({ status: "failed", error: message, finished_at: new Date().toISOString() })
+        .eq("id", run.id);
+    }
+    return NextResponse.json({ error: "ingest_failed", detail: message }, { status: 500, headers: DEVICE_CORS });
+  }
+}
