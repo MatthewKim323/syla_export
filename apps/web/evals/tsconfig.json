@@ -1,0 +1,19 @@
+{
+  "$comment": [
+    "The evals are run directly by tsx as ESM, which requires explicit .ts",
+    "import extensions. Next's tsconfig forbids those, so the evals are",
+    "excluded from the app build and typechecked here instead of not at all.",
+    "",
+    "Run: pnpm eval:types"
+  ],
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "types": ["node"]
+  },
+  "include": ["**/*.ts", "**/*.mts", "../src/**/*.ts"],
+  "exclude": []
+}

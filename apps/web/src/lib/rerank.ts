@@ -161,6 +161,13 @@ export async function rerank(
           },
         },
         temperature: 0,
+        // Temperature 0 is not determinism. Measured across three identical
+        // eval runs, recall@10 moved 0.034 with no code change, which is more
+        // than a regression gate can tolerate: the gate would fail on noise
+        // and get ignored. A fixed seed is best-effort on OpenAI's side, not a
+        // guarantee, so the harness also measures the residual spread rather
+        // than assuming this fixed it.
+        seed: 7,
       }),
     });
 

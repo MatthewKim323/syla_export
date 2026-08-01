@@ -1,0 +1,117 @@
+# Retrieval evals
+
+```bash
+pnpm eval:all              # metrics self-check, router cases, then the full run
+pnpm eval                  # score against the real corpus, compare to baseline
+pnpm eval --update         # accept this run as the new baseline
+pnpm eval --only=econ-mrs  # one question, with the full stage trace
+pnpm eval --verbose        # stage trace for every failure
+```
+
+`pnpm eval` exits non-zero on a regression, so it works as a pre-deploy gate.
+Run it before any change to `intent.ts`, `rank.ts`, `retrieval.ts`, `rerank.ts`,
+`chunk.ts`, or `contextualize.ts`.
+
+## What is here
+
+| file | |
+|---|---|
+| `qrels.json` | 35 questions with hand-marked relevant sources |
+| `run.mts` | runner, scoring, stage attribution, baseline gate |
+| `metrics.ts` | nDCG, recall, MRR, P@k |
+| `metrics.test.mts` | hand-computed checks on the metrics themselves |
+| `router.test.mts` | 26 routing cases, offline and instant |
+| `baseline.json` | the committed reference run |
+
+## The three rules this depends on
+
+**1. Labels never come from the ranker.** Every gold passage was found by
+literal text search over the chunks table, the way a person would Ctrl-F the
+PDF. Labels derived from the system under test grade it against its own
+opinion, and always look excellent.
+
+**2. Judgments are matched by title and page, not chunk id.** Chunk ids change
+whenever the chunker changes, which is exactly when the eval matters most.
+Title and page survive re-chunking, and are what a citation shows a student.
+
+**3. Scoring happens at artifact granularity.** Retrieval returns chunks; the
+judgments are about sources. Scoring chunks directly against source-level
+judgments produced nDCG of 2.29, because six chunks of the same correct lecture
+each collected that lecture's full gain while the ideal ranking counted it
+once. `collapseByArtifact` fixes the unit. `metrics.test.mts` pins it.
+
+## Reading the output
+
+`nDCG` and `recall` answer different questions, and the pair is the diagnosis:
+
+- **high recall, low nDCG** means the right document came back but the wrong
+  pages of it. `pstat-lasso-vs-ridge` scores recall 1.00 and nDCG 0.14: it
+  finds the regularization lecture and returns the ridge derivation instead of
+  the comparison table on page 39.
+- **low recall** means the source never surfaced. The runner then prints which
+  stage lost it, for example `gold reached rank 14 then was dropped by dedup`
+  versus `gold never entered the candidate set`. The first is a ranking bug,
+  the second is an indexing or embedding one.
+
+## Tolerances, and why they differ
+
+The ranking metrics run through an LLM reranker. Measured across three
+identical runs with no code change:
+
+| | nDCG | recall | P@3 |
+|---|---|---|---|
+| unseeded | 0.018 | **0.034** | 0.012 |
+| `seed: 7` | 0.003 | 0.017 | 0.023 |
+
+The seed was worth adding and did not make anything deterministic. The gate
+allows **0.03** on ranking metrics: tighter fails on noise, and a gate that
+cries wolf gets switched off.
+
+Routing metrics come from `classifyQuery`, which is regular expressions over
+the query string and nothing else. They are exactly reproducible, so their
+tolerance is **0**.
+
+That split does real work. A deliberately reverted router fix moved mean nDCG
+by only -0.0028 and would have passed on ranking metrics alone; the exact
+tolerance and the per-question flip check caught it and named the query.
+
+## Per-question flips
+
+A flat mean can hide one question breaking while another improves. The gate
+separately fails when any question goes from finding its gold source to
+finding nothing, from correctly-empty to returning noise, or from correctly
+routed to misrouted.
+
+## What the numbers do not say
+
+**P@3 around 0.48 is not a 52% error rate.** The judgments are sparse: they
+list what was verified, not everything relevant. An unjudged result counts as
+irrelevant, so precision is a lower bound. Watch it for movement, not level.
+
+**The corpus is one student's two courses.** Good scores here mean the
+pipeline works on 3,900 chunks of economics and statistics. They are not
+evidence about a chemistry course with scanned handwritten notes.
+
+**Six questions are unscored by design.** Three out-of-scope and three
+structured questions have no gold ranking to judge; they are pass/fail on
+whether retrieval correctly returns nothing. Folding a forced 0 or 1 into the
+means would drown the signal from the questions that do have gold.
+
+## Adding a question
+
+1. Find the passage that answers it by searching the chunk text directly. Do
+   not run the ranker and copy what it returns.
+2. Add an entry to `qrels.json` with grades 3/2/1 and a `why` for anything
+   above 1.
+3. Run `pnpm eval --only=<id>` and read the stage trace.
+4. `pnpm eval --update` once the result is understood, and commit the baseline
+   alongside the change that caused it.
+
+The runner refuses to score if any judgment names an artifact or course that
+is not in the corpus. A mistyped title silently matches nothing, scores the
+question zero, and reads as a retrieval failure.
+
+## Cost
+
+About $0.0002 per query, all of it the reranker, so a full 35-question run is
+under a cent. Cheap enough to run on every change.

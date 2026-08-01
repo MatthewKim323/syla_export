@@ -1,0 +1,695 @@
+{
+  "$comment": [
+    "Relevance judgments for Syla retrieval, hand-marked against the real corpus.",
+    "",
+    "HOW THESE WERE BUILT, and why it matters: every gold passage was found by",
+    "literal text search over the chunks table, the way a person would Ctrl-F the",
+    "PDF. None came from running the ranker. Labels derived from the system under",
+    "test grade it against its own opinion and always look excellent.",
+    "",
+    "GRADES are the standard graded-relevance scale, because nDCG needs to tell",
+    "'the passage that defines the term' apart from 'a passage that mentions it':",
+    "  3  answers the question directly and on its own",
+    "  2  substantially relevant, part of a complete answer",
+    "  1  related, better than nothing",
+    "  0  not relevant (never listed; absence means 0)",
+    "",
+    "MATCHING is by artifact title plus optional page, not chunk id. Chunk ids",
+    "change whenever the chunker changes, which would silently invalidate every",
+    "label the next time CHUNKER_VERSION moves. Title and page survive that, and",
+    "are also what a citation shows a student. An entry with no page matches any",
+    "page of that artifact.",
+    "",
+    "Duplicate titles in the corpus (the same lecture stored as both 'slides' and",
+    "'other') are intentional matches: same content, and the student cannot tell",
+    "them apart either.",
+    "",
+    "FORBIDDEN encodes noise that scoring alone will not catch. A conceptual",
+    "question can score well on nDCG while still putting a past exam first, which",
+    "is the exact failure students notice.",
+    "",
+    "EXPECT_EMPTY marks questions retrieval must refuse: out-of-scope, or purely",
+    "structured questions that belong to the deadline and grade tools rather than",
+    "the material index."
+  ],
+  "questions": [
+    {
+      "id": "econ-subst-effect",
+      "query": "explain the substitution effect and income effect",
+      "course": "ECON 10A",
+      "expectIntent": "material",
+      "relevant": [
+        {
+          "artifact": "9. Substitution and Income Effects.pdf",
+          "page": 9,
+          "grade": 3,
+          "why": "states the two definitions of the substitution effect"
+        },
+        {
+          "artifact": "9. Substitution and Income Effects.pdf",
+          "page": 29,
+          "grade": 2,
+          "why": "steps to analyse it with budget lines"
+        },
+        {
+          "artifact": "9. Substitution and Income Effects.pdf",
+          "grade": 2,
+          "why": "the lecture devoted to the topic"
+        },
+        {
+          "artifact": "7. Changes in Prices and Income.pdf",
+          "grade": 1
+        }
+      ],
+      "forbidden": [
+        {
+          "kind": "past_exam",
+          "rank": 3,
+          "why": "a worked exam problem is not an explanation"
+        }
+      ]
+    },
+    {
+      "id": "econ-giffen",
+      "query": "what is a Giffen good",
+      "course": "ECON 10A",
+      "expectIntent": "material",
+      "relevant": [
+        {
+          "artifact": "7. Changes in Prices and Income.pdf",
+          "page": 13,
+          "grade": 3,
+          "why": "defines it: demand rises as price rises"
+        },
+        {
+          "artifact": "9. Substitution and Income Effects.pdf",
+          "page": 3,
+          "grade": 2,
+          "why": "frames normal, inferior and Giffen goods"
+        }
+      ],
+      "forbidden": [
+        {
+          "kind": "past_exam",
+          "rank": 3
+        }
+      ]
+    },
+    {
+      "id": "econ-elasticity",
+      "query": "what is price elasticity of demand",
+      "course": "ECON 10A",
+      "expectIntent": "material",
+      "relevant": [
+        {
+          "artifact": "17. Market Demand.pdf",
+          "grade": 3,
+          "why": "the lecture covering market demand and elasticity"
+        },
+        {
+          "artifact": "Answers - Extra Problem Set 6.pdf",
+          "page": 2,
+          "grade": 1,
+          "why": "applies it, does not define it"
+        }
+      ],
+      "forbidden": [
+        {
+          "kind": "past_exam",
+          "rank": 3,
+          "why": "the exam corpus is 182 artifacts and dominates keyword matching on this phrase"
+        }
+      ]
+    },
+    {
+      "id": "econ-consumer-surplus",
+      "query": "how do I calculate consumer surplus",
+      "course": "ECON 10A",
+      "expectIntent": "material",
+      "relevant": [
+        {
+          "artifact": "16. Consumer Surplus.pdf",
+          "grade": 3,
+          "why": "the lecture on the topic"
+        }
+      ],
+      "forbidden": [
+        {
+          "kind": "past_exam",
+          "rank": 3
+        }
+      ]
+    },
+    {
+      "id": "econ-isoquant",
+      "query": "what is an isoquant",
+      "course": "ECON 10A",
+      "expectIntent": "material",
+      "relevant": [
+        {
+          "artifact": "19. Technology.pdf",
+          "page": 7,
+          "grade": 3,
+          "why": "defines isoquants as input combinations giving one output"
+        },
+        {
+          "artifact": "19. Technology.pdf",
+          "page": 3,
+          "grade": 2,
+          "why": "learning goals naming isoquants and TRS"
+        },
+        {
+          "artifact": "19. Technology.pdf",
+          "page": 12,
+          "grade": 2,
+          "why": "convex isoquants"
+        }
+      ],
+      "forbidden": [
+        {
+          "kind": "past_exam",
+          "rank": 3
+        }
+      ]
+    },
+    {
+      "id": "econ-cost-function",
+      "query": "what determines a firm's cost function",
+      "course": "ECON 10A",
+      "expectIntent": "material",
+      "relevant": [
+        {
+          "artifact": "21. Cost Curves.pdf",
+          "page": 4,
+          "grade": 3,
+          "why": "cost determined by input factor prices and output"
+        },
+        {
+          "artifact": "20. Cost Minimization.pdf",
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "id": "econ-mrs",
+      "query": "what does the marginal rate of substitution mean",
+      "course": "ECON 10A",
+      "expectIntent": "material",
+      "relevant": [
+        {
+          "artifact": "3. The Marginal Rate of Substitution.pdf",
+          "grade": 3,
+          "why": "the lecture named for it"
+        },
+        {
+          "artifact": "3. The Marginal Rate of Substitution_S25.pdf",
+          "grade": 3
+        }
+      ],
+      "forbidden": [
+        {
+          "kind": "past_exam",
+          "rank": 3
+        }
+      ]
+    },
+    {
+      "id": "econ-budget-constraint",
+      "query": "explain the budget constraint",
+      "course": "ECON 10A",
+      "expectIntent": "material",
+      "relevant": [
+        {
+          "artifact": "1. Budget Constraints.pdf",
+          "grade": 3
+        },
+        {
+          "artifact": "1. Budget Constraints_S25.pdf",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "econ-expected-utility",
+      "query": "what is expected utility",
+      "course": "ECON 10A",
+      "expectIntent": "material",
+      "relevant": [
+        {
+          "artifact": "15. Expected Utility.pdf",
+          "grade": 3
+        },
+        {
+          "artifact": "14. Insurance.pdf",
+          "grade": 1
+        }
+      ]
+    },
+    {
+      "id": "econ-present-value",
+      "query": "how does present value work",
+      "course": "ECON 10A",
+      "expectIntent": "material",
+      "relevant": [
+        {
+          "artifact": "13. Investing and Present Value.pdf",
+          "grade": 3
+        },
+        {
+          "artifact": "12. Borrowing and Saving.pdf",
+          "grade": 1
+        }
+      ]
+    },
+    {
+      "id": "econ-economic-rent",
+      "query": "what is economic rent",
+      "course": "ECON 10A",
+      "expectIntent": "material",
+      "relevant": [
+        {
+          "artifact": "25. Economic Rent.pdf",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "econ-labor-supply",
+      "query": "how do economists model labor supply decisions",
+      "course": "ECON 10A",
+      "expectIntent": "material",
+      "relevant": [
+        {
+          "artifact": "11. Labor Supply.pdf",
+          "grade": 3
+        },
+        {
+          "artifact": "23. Factor Demand.pdf",
+          "grade": 1
+        }
+      ]
+    },
+    {
+      "id": "pstat-ridge",
+      "query": "what is ridge regression",
+      "course": "PSTAT 100",
+      "expectIntent": "material",
+      "relevant": [
+        {
+          "artifact": "Lecture 15 - Regularization.pdf",
+          "page": 16,
+          "grade": 3,
+          "why": "formulation, hyperparameter, closed form"
+        },
+        {
+          "artifact": "Lecture 15 - Regularization.pdf",
+          "page": 18,
+          "grade": 2,
+          "why": "effect of lambda on shrinkage"
+        },
+        {
+          "artifact": "Lecture 15 - Regularization.pdf",
+          "page": 12,
+          "grade": 2,
+          "why": "introduces shrinkage methods"
+        },
+        {
+          "artifact": "Lecture 15 - Regularization.pdf",
+          "grade": 1
+        }
+      ]
+    },
+    {
+      "id": "pstat-lasso-vs-ridge",
+      "query": "difference between lasso and ridge",
+      "course": "PSTAT 100",
+      "expectIntent": "material",
+      "relevant": [
+        {
+          "artifact": "Lecture 15 - Regularization.pdf",
+          "page": 33,
+          "grade": 2,
+          "why": "lasso results and features retained"
+        },
+        {
+          "artifact": "Lecture 15 - Regularization.pdf",
+          "page": 39,
+          "grade": 3,
+          "why": "compares all methods by test MSE and feature count"
+        },
+        {
+          "artifact": "Lecture 15 - Regularization.pdf",
+          "page": 42,
+          "grade": 2,
+          "why": "conclusion contrasting the methods"
+        },
+        {
+          "artifact": "Lecture 15 - Regularization.pdf",
+          "grade": 1
+        }
+      ]
+    },
+    {
+      "id": "pstat-glm",
+      "query": "what is a generalized linear model",
+      "course": "PSTAT 100",
+      "expectIntent": "material",
+      "relevant": [
+        {
+          "artifact": "Lecture 13 - Generalized Linear Models.pdf",
+          "page": 6,
+          "grade": 3,
+          "why": "why OLS fails on binary outcomes, motivating GLMs"
+        },
+        {
+          "artifact": "Lecture 13 - Generalized Linear Models.pdf",
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "id": "pstat-glm-residuals",
+      "query": "how are residuals different for GLMs",
+      "course": "PSTAT 100",
+      "expectIntent": "material",
+      "relevant": [
+        {
+          "artifact": "Lecture 13 - Generalized Linear Models.pdf",
+          "page": 55,
+          "grade": 3,
+          "why": "Pearson and deviance residuals, and how they differ from OLS"
+        }
+      ]
+    },
+    {
+      "id": "pstat-subset-selection",
+      "query": "explain subset selection and the bias variance tradeoff",
+      "course": "PSTAT 100",
+      "expectIntent": "material",
+      "relevant": [
+        {
+          "artifact": "Lecture 14 - Subset Selection.pdf",
+          "page": 27,
+          "grade": 3,
+          "why": "summarises model goals, bias-variance, subset selection"
+        },
+        {
+          "artifact": "Lecture 14 - Subset Selection.pdf",
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "id": "pstat-cross-validation",
+      "query": "how do I use k-fold cross validation in python",
+      "course": "PSTAT 100",
+      "expectIntent": "material",
+      "relevant": [
+        {
+          "artifact": "Lecture 15 - Regularization.pdf",
+          "page": 10,
+          "grade": 3,
+          "why": "k-fold CV with sklearn to compare feature subsets"
+        },
+        {
+          "artifact": "Lecture 15 - Regularization.pdf",
+          "page": 36,
+          "grade": 2,
+          "why": "CV to select the regularization hyperparameter"
+        }
+      ]
+    },
+    {
+      "id": "pstat-sampling-bias",
+      "query": "what is sampling bias and missingness",
+      "course": "PSTAT 100",
+      "expectIntent": "material",
+      "relevant": [
+        {
+          "artifact": "Lecture 3 - Sampling, Missingness, and Bias.pdf",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "pstat-classification",
+      "query": "how does classification work",
+      "course": "PSTAT 100",
+      "expectIntent": "material",
+      "relevant": [
+        {
+          "artifact": "Lecture 16 - Classification.pdf",
+          "grade": 3
+        },
+        {
+          "artifact": "Lecture 13 - Generalized Linear Models.pdf",
+          "grade": 1,
+          "why": "logistic regression as a classifier"
+        }
+      ]
+    },
+    {
+      "id": "pstat-eda",
+      "query": "what belongs in exploratory data analysis",
+      "course": "PSTAT 100",
+      "expectIntent": "material",
+      "relevant": [
+        {
+          "artifact": "Lecture 6 - Exploratory Data Analysis.pdf",
+          "grade": 3
+        },
+        {
+          "artifact": "Lecture 5 - Data Visualization.pdf",
+          "grade": 1
+        }
+      ]
+    },
+    {
+      "id": "pstat-simple-linear-regression",
+      "query": "explain simple linear regression",
+      "course": "PSTAT 100",
+      "expectIntent": "material",
+      "relevant": [
+        {
+          "artifact": "Lecture 9 - Simple Linear Regression.pdf",
+          "grade": 3
+        },
+        {
+          "artifact": "Lecture 10 - Linear Regression in Python.pdf",
+          "grade": 2
+        },
+        {
+          "artifact": "Lecture 11 - Multiple Linear Regression.pdf",
+          "grade": 1
+        }
+      ]
+    },
+    {
+      "id": "pstat-data-prep",
+      "query": "what steps go into preparing data",
+      "course": "PSTAT 100",
+      "expectIntent": "material",
+      "relevant": [
+        {
+          "artifact": "Lecture 4 - Data Preparation.pdf",
+          "grade": 3
+        },
+        {
+          "artifact": "Lecture 2 - Data Structure.pdf",
+          "grade": 1
+        }
+      ]
+    },
+    {
+      "id": "econ-grade-composition",
+      "query": "how is my grade calculated in econ 10a",
+      "course": "ECON 10A",
+      "expectIntent": "material",
+      "expectAuthority": "strong",
+      "relevant": [
+        {
+          "artifact": "0. Opening Lecture F24.pdf",
+          "page": 20,
+          "grade": 3,
+          "why": "final grade components and weightings"
+        },
+        {
+          "artifact": "0. Introduction_S25.pdf",
+          "grade": 2
+        }
+      ],
+      "forbidden": [
+        {
+          "kind": "past_exam",
+          "rank": 3,
+          "why": "an exam paper is not the grading policy"
+        }
+      ],
+      "note": "The query that contextual retrieval was built for. Before it, the answering slide read 'Tests: 2 midterms and 1 final = 40%' with nothing marking it as grading policy, and cosine sat at 0.242."
+    },
+    {
+      "id": "econ-grade-weight",
+      "query": "what percent of my grade is the final worth",
+      "course": "ECON 10A",
+      "expectIntent": "material",
+      "expectAuthority": "strong",
+      "relevant": [
+        {
+          "artifact": "0. Opening Lecture F24.pdf",
+          "page": 20,
+          "grade": 3
+        },
+        {
+          "artifact": "0. Introduction_S25.pdf",
+          "grade": 2
+        }
+      ],
+      "note": "Composition, not lookup. The router sent this to the structured tools once, which returned nothing because a weighting is not a grade record."
+    },
+    {
+      "id": "pstat-ai-policy",
+      "query": "what is the policy on using AI tools",
+      "course": "PSTAT 100",
+      "expectIntent": "material",
+      "expectAuthority": "strong",
+      "relevant": [
+        {
+          "artifact": "pstat100_syllabus.pdf",
+          "page": 3,
+          "grade": 3,
+          "why": "academic integrity and AI tools policy"
+        },
+        {
+          "artifact": "pstat100_syllabus.pdf",
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "id": "pstat-final-project",
+      "query": "what do I need to do for the final project",
+      "course": "PSTAT 100",
+      "expectIntent": "material",
+      "relevant": [
+        {
+          "artifact": "Final Project Information.pdf",
+          "grade": 3
+        },
+        {
+          "artifact": "Final Project Information",
+          "grade": 2,
+          "why": "the announcement version"
+        },
+        {
+          "artifact": "Final Project Reminders",
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "id": "econ-exam-prep",
+      "query": "what should I study for my econ 10a final",
+      "course": "ECON 10A",
+      "expectIntent": "material",
+      "expectExamPrep": true,
+      "relevant": [
+        {
+          "artifact": "FinalReview_S26.pdf",
+          "grade": 3
+        },
+        {
+          "artifact": "Econ_10A___Slides_for_review_sessions_Spring_2026 (1).pdf",
+          "grade": 3
+        },
+        {
+          "artifact": "Midterm 3 and Final Exam Practice Problems.pdf",
+          "grade": 2
+        },
+        {
+          "artifact": "Econ10A_Spring2026_FinalExamSolutions.pdf",
+          "grade": 2
+        },
+        {
+          "artifact": "Econ10A_Review Session Slides.pdf",
+          "grade": 2
+        }
+      ],
+      "note": "The one intent where past exams and review material SHOULD outrank lectures, which is why EXAM_PREP_AUTHORITY exists. No forbidden clause here on purpose."
+    },
+    {
+      "id": "econ-midterm1-practice",
+      "query": "give me practice problems for midterm 1",
+      "course": "ECON 10A",
+      "expectIntent": "material",
+      "expectExamPrep": true,
+      "relevant": [
+        {
+          "artifact": "Preparation for Midterm 1 and Midterm 2.pdf",
+          "grade": 3
+        },
+        {
+          "artifact": "Midterm 1 and Midterm 2 - Additional Problems.pdf",
+          "grade": 3
+        },
+        {
+          "artifact": "ReviewSheetMT1.pdf",
+          "grade": 2
+        },
+        {
+          "artifact": "MT1_MT2_ReviewSheet.pdf",
+          "grade": 2
+        },
+        {
+          "artifact": "Econ_10A_Review_Session_MT1_Spring_2026.pdf",
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "id": "out-of-scope-france",
+      "query": "what is the capital of France",
+      "expectIntent": "material",
+      "expectEmpty": true,
+      "relevant": [],
+      "note": "The relevance floor exists for this. Before it, five economics passages came back scoring up to 0.99, because RRF normalises against the best result in its own set rather than against relevance."
+    },
+    {
+      "id": "out-of-scope-recipe",
+      "query": "how do I make carbonara",
+      "expectIntent": "material",
+      "expectEmpty": true,
+      "relevant": []
+    },
+    {
+      "id": "out-of-scope-unrelated-course",
+      "query": "explain the Krebs cycle",
+      "expectIntent": "material",
+      "expectEmpty": true,
+      "relevant": [],
+      "note": "Harder than the capital of France: it is academic, so it sits closer to the corpus in embedding space without any course covering it."
+    },
+    {
+      "id": "structured-next-due",
+      "query": "what is due this week",
+      "expectIntent": "structured",
+      "expectEmpty": true,
+      "relevant": [],
+      "note": "Belongs to the deadline tool. Searching slides for a due date returns lecture prose that happens to say 'due'."
+    },
+    {
+      "id": "structured-grades",
+      "query": "what did I get on problem set 4",
+      "expectIntent": "structured",
+      "expectEmpty": true,
+      "relevant": [],
+      "note": "A grade lookup, not a grading policy. The distinction between this and 'what percent is the final worth' is the one the router got backwards in both directions."
+    },
+    {
+      "id": "structured-upcoming",
+      "query": "when is my next assignment due",
+      "expectIntent": "structured",
+      "expectEmpty": true,
+      "relevant": []
+    }
+  ]
+}

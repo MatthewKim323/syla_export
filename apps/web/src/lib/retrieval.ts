@@ -61,6 +61,25 @@ export interface RetrievalOptions {
   query: string;
   courseIds?: string[] | null;
   limit?: number;
+  /**
+   * Record the candidate ordering after every stage.
+   *
+   * Off in production. The eval harness turns it on because "nDCG fell" is not
+   * a diagnosis: the useful fact is that the passage answering the question was
+   * ranked 14th after fusion and then dropped by dedup, which points at one
+   * stage instead of the whole pipeline.
+   */
+  trace?: boolean;
+}
+
+/** One candidate as seen at a stage boundary. */
+export interface TracedCandidate {
+  chunkId: string;
+  artifactId: string;
+  artifactTitle: string;
+  page: number | null;
+  kind: string;
+  score: number;
 }
 
 export interface RetrievalDebug {
@@ -81,6 +100,8 @@ export interface RetrievalDebug {
    * degradation debuggable instead of invisible.
    */
   stageErrors: Record<string, string>;
+  /** Present only when RetrievalOptions.trace is set. Ordered per stage. */
+  trace?: Record<string, TracedCandidate[]>;
 }
 
 export interface RetrievalOutcome {
@@ -134,7 +155,7 @@ function stripBreadcrumb(text: string): string {
 
 export async function retrieve(options: RetrievalOptions): Promise<RetrievalOutcome> {
   const started = Date.now();
-  const { userId, query, courseIds = null, limit = 8 } = options;
+  const { userId, query, courseIds = null, limit = 8, trace = false } = options;
   const intent = classifyQuery(query);
   const admin = createAdminClient();
 
@@ -147,6 +168,20 @@ export async function retrieve(options: RetrievalOptions): Promise<RetrievalOutc
     rerankApplied: false,
     latencyMs: 0,
     stageErrors: {},
+  };
+  if (trace) debug.trace = {};
+
+  /** No-op unless tracing. Kept cheap so production pays nothing for it. */
+  const mark = (stage: string, list: Candidate[]) => {
+    if (!debug.trace) return;
+    debug.trace[stage] = list.map((c) => ({
+      chunkId: c.chunkId,
+      artifactId: c.artifactId,
+      artifactTitle: c.artifactTitle,
+      page: c.page,
+      kind: c.kind,
+      score: Number(c.score.toFixed(5)),
+    }));
   };
 
   const coverage = await getCoverage(userId, courseIds);
@@ -173,6 +208,7 @@ export async function retrieve(options: RetrievalOptions): Promise<RetrievalOutc
     if (error) debug.stageErrors.keyword = error.message;
     keyword = ((data ?? []) as Row[]).map(toCandidate);
     debug.keywordHits = keyword.length;
+    mark("keyword", keyword);
   } catch (e) {
     // Degrade to vector-only rather than failing the request.
     debug.stageErrors.keyword = (e as Error).message;
@@ -195,6 +231,7 @@ export async function retrieve(options: RetrievalOptions): Promise<RetrievalOutc
       vector = ((data ?? []) as Row[]).map(toCandidate);
       debug.vectorHits = vector.length;
       debug.vectorEnabled = true;
+      mark("vector", vector);
     }
   } catch (e) {
     // No embedding provider, or it is down. Keyword results still answer.
@@ -209,6 +246,7 @@ export async function retrieve(options: RetrievalOptions): Promise<RetrievalOutc
   // --- fuse ---------------------------------------------------------------
   let fused = rrfFusion([vector, keyword].filter((l) => l.length));
   debug.fusedHits = fused.length;
+  mark("fused", fused);
 
   // --- cosine re-score ----------------------------------------------------
   // Gives keyword-only winners a semantic check they never had.
@@ -220,6 +258,7 @@ export async function retrieve(options: RetrievalOptions): Promise<RetrievalOutc
         fused.slice(0, innerLimit).map((c) => c.chunkId)
       );
       fused = cosineReScore(fused, queryEmbedding, embeddings);
+      mark("rescored", fused);
     } catch {
       // Keep fusion order.
     }
@@ -237,6 +276,7 @@ export async function retrieve(options: RetrievalOptions): Promise<RetrievalOutc
     /* ranking degrades, request does not */
   }
   fused.sort((a, b) => b.score - a.score);
+  mark("boosted", fused);
 
   // --- relevance floor ------------------------------------------------------
   // Without one, every query returns something. "What is the capital of France"
@@ -280,6 +320,7 @@ export async function retrieve(options: RetrievalOptions): Promise<RetrievalOutc
   try {
     const outcome = await rerank(query, fused, limit);
     fused = outcome.candidates;
+    mark("reranked", fused);
     debug.rerankApplied = outcome.applied;
     debug.rerankCostUsd = Number(outcome.costUsd.toFixed(6));
     if (!outcome.applied && outcome.reason) debug.stageErrors.rerank = outcome.reason;
@@ -296,6 +337,8 @@ export async function retrieve(options: RetrievalOptions): Promise<RetrievalOutc
   const base = dedup(fused, limit);
   const deduped =
     intent.authority === "strong" ? guaranteeAuthoritative(base, fused, limit) : base;
+
+  mark("deduped", deduped);
 
   debug.latencyMs = Date.now() - started;
   return { passages: deduped.map(toPassage), coverage, debug };

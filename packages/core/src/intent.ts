@@ -60,9 +60,33 @@ const STRUCTURED = [
   /\b(overdue|late|missing)\s+(work|assignment)/i,
 ];
 
-/** Explanation and location. Answers live in the material. */
+/**
+ * Verbs that only ever introduce a request for explanation.
+ *
+ * Strong enough to stand alone: no deadline or grade question is phrased
+ * "explain..." or "why is...". A question can therefore be both structured and
+ * material at once, which is what "mixed" is for.
+ */
+const MATERIAL_VERB =
+  /\b(explain|define|meaning of|how does|why does|why is|summari[sz]e|walk me through|help me understand)\b/i;
+
+/**
+ * An opener that merely looks definitional.
+ *
+ * Weak on purpose. "What is due this week" opens exactly like "what is price
+ * elasticity", and treating the opener as proof of a definition routed it to
+ * mixed, which searched the slides and returned ten lecture passages that
+ * happened to contain the word "due".
+ */
+const WEAK_OPENER = /\b(what is|what are)\b/i;
+
+/**
+ * Explanation and location. Answers live in the material.
+ *
+ * These are unambiguous: no deadline or grade question phrases itself as
+ * "walk me through" or "which lecture covers".
+ */
 const MATERIAL = [
-  /\b(explain|what is|what are|define|meaning of|how does|why does|why is)\b/i,
   /\b(where|which lecture|which slide|which reading)\b.*\b(cover|explain|discuss|mention|say)/i,
   /\b(summarize|summarise|walk me through|help me understand)\b/i,
   /\b(quiz me|test me|practice)\b/i,
@@ -95,7 +119,7 @@ const any = (patterns: RegExp[], text: string) => patterns.some((p) => p.test(te
 export function classifyQuery(query: string): QueryIntent {
   const examPrep = any(EXAM_PREP, query);
   let structured = any(STRUCTURED, query);
-  const material = any(MATERIAL, query);
+  const materialUnambiguous = any(MATERIAL, query);
 
   // Grade composition is a policy question, answered by the syllabus or the
   // course-information slides, not by any structured record. Measured: routing
@@ -113,7 +137,20 @@ export function classifyQuery(query: string): QueryIntent {
     /\b(weighted|weighting)\b/i,
     /\bworth\b.*\b(percent|%|of (my|the) grade)/i,
   ];
-  if (any(COMPOSITION, query)) structured = false;
+  const composition = any(COMPOSITION, query);
+  if (composition) structured = false;
+
+  // A bare "what is" only counts as a material signal when nothing structured
+  // is being asked for. "What is due this week" is a deadline question wearing
+  // a definition's clothes. An explicit material verb always counts, so "what
+  // is due this week and explain what it covers" stays mixed rather than
+  // losing its second half.
+  //
+  // Ordering matters: this runs after COMPOSITION has already cleared the
+  // structured flag, so "how is my grade calculated" still reaches the
+  // material index where the grading slide lives.
+  const material =
+    materialUnambiguous || MATERIAL_VERB.test(query) || (WEAK_OPENER.test(query) && !structured);
 
   const intent: Intent =
     structured && material ? "mixed" : structured ? "structured" : "material";
@@ -134,11 +171,17 @@ export function classifyQuery(query: string): QueryIntent {
 
   // Grading and requirement questions should lean harder on the syllabus and
   // rubric than an ordinary conceptual question would.
-  const authority: Axis = /\b(rubric|grading|graded|worth|weight|requirement|policy|syllabus)\b/i.test(
-    query
-  )
-    ? "strong"
-    : "on";
+  //
+  // Composition counts on its own. The word list has "grading" and "graded"
+  // but not bare "grade", so "what is the grading breakdown" leaned on the
+  // syllabus while "how is my grade calculated" did not, despite being the
+  // same question. A composition question is a grading-policy question by
+  // definition, which is a sounder rule than adding another word.
+  const authority: Axis =
+    composition ||
+    /\b(rubric|grading|graded|worth|weight|requirement|policy|syllabus)\b/i.test(query)
+      ? "strong"
+      : "on";
 
   return { intent, recency, authority, examPrep };
 }
