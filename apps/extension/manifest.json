@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Syla for Canvas",
+  "version": "0.0.1",
+  "description": "Connects your Canvas courses to the AI you already use.",
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Syla"
+  },
+  "permissions": ["activeTab", "scripting", "storage", "alarms"],
+  "host_permissions": ["http://localhost:3000/*", "https://*.syla.app/*"],
+  "background": {
+    "service_worker": "background.js"
+  }
+}

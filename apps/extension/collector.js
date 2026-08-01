@@ -1,0 +1,324 @@
+/**
+ * Syla Canvas collector.
+ *
+ * Injected into the tab the student is already viewing, so every request below
+ * is a first-party, same-origin call carrying the session cookie Canvas already
+ * issued them. That is the whole trick: no developer key, no personal access
+ * token, no institutional approval, no password.
+ *
+ * Returns payloads shaped like @syla/core's IngestPayload. The popup posts them
+ * to /api/ingest. This file deliberately holds no credentials and does no
+ * uploading; it reads Canvas and hands back structured data.
+ */
+
+(() => {
+  const PER_PAGE = 100;
+  const THROTTLE_MS = 260; // ~4 req/s, polite enough not to look abusive
+  const MAX_PAGES = 20;
+
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  function nextPageUrl(linkHeader) {
+    if (!linkHeader) return null;
+    for (const part of linkHeader.split(",")) {
+      const m = part.match(/<([^>]+)>\s*;\s*rel="next"/);
+      if (m) return m[1];
+    }
+    return null;
+  }
+
+  /** Follows Canvas's RFC 5988 Link pagination. A first page is not a course. */
+  async function getAll(path, { cap = MAX_PAGES } = {}) {
+    let url = path.startsWith("http") ? path : `${location.origin}${path}`;
+    const out = [];
+    let pages = 0;
+
+    while (url && pages < cap) {
+      const res = await fetch(url, {
+        credentials: "include",
+        headers: { Accept: "application/json+canvas-string-ids, application/json" },
+      });
+      if (!res.ok) {
+        throw Object.assign(new Error(`HTTP ${res.status} on ${url}`), { status: res.status });
+      }
+
+      const body = await res.json();
+      if (Array.isArray(body)) out.push(...body);
+      else out.push(body);
+
+      url = nextPageUrl(res.headers.get("Link"));
+      pages += 1;
+      if (url) await sleep(THROTTLE_MS);
+    }
+
+    return out;
+  }
+
+  /** Never let one blocked endpoint kill a whole course sync. */
+  async function tryGetAll(path, warnings, label, opts) {
+    try {
+      return await getAll(path, opts);
+    } catch (e) {
+      warnings.push(`${label}: ${e.status ? `HTTP ${e.status}` : e.message}`);
+      return null;
+    }
+  }
+
+  // --- classification ------------------------------------------------------
+
+  /**
+   * Best-effort kind from a filename. Weak signal, only has to beat "other";
+   * a content-based classifier runs server-side and may overwrite this.
+   * Mirrors classifyArtifact in @syla/core.
+   */
+  function classifyArtifact(title) {
+    const t = (title || "").toLowerCase();
+    if (/syllabus|course\s*info|greensheet/.test(t)) return "syllabus";
+    if (/rubric|grading\s*criteria/.test(t)) return "rubric";
+    if (/lecture|slide|deck|lec\d|week\s*\d|chapter\s*\d|ch\d+/.test(t)) return "slides";
+    if (/reading|article|paper|textbook|excerpt/.test(t)) return "reading";
+    if (/homework|hw\d|problem\s*set|ps\d|assignment|lab\d|worksheet|exam|midterm|final|quiz|practice/.test(t))
+      return "assignment";
+    if (/transcript|recording|captions?/.test(t)) return "transcript";
+    if (/notes?/.test(t)) return "note";
+    return "other";
+  }
+
+  function normalizeFile(raw) {
+    if (raw.locked_for_user) return null;
+    if (!raw.url) return null;
+    const title = raw.display_name ?? raw.filename ?? `File ${raw.id}`;
+    return {
+      canvasId: String(raw.id),
+      title,
+      kind: classifyArtifact(title),
+      sourceUrl: raw.url,
+      mime: raw["content-type"] ?? raw.content_type ?? null,
+      byteSize: raw.size ?? null,
+      contentHash: null, // computed after download, in a later pass
+      updatedAtSource: raw.updated_at ?? null,
+    };
+  }
+
+  // --- files, with the module-items fallback -------------------------------
+
+  /**
+   * Course files, by whichever route this school allows.
+   *
+   * Many institutions restrict the Files tab while leaving Modules readable,
+   * so a 403 on /files is common and not fatal. In that case we walk module
+   * items and resolve each File item individually. Real measurement on three
+   * courses: one served /files directly, two required this fallback.
+   */
+  async function collectFiles(courseId, warnings) {
+    const direct = await tryGetAll(
+      `/api/v1/courses/${courseId}/files?per_page=${PER_PAGE}&sort=updated_at`,
+      warnings,
+      "files"
+    );
+
+    if (direct) {
+      return { files: direct.map(normalizeFile).filter(Boolean), via: "files" };
+    }
+
+    // Fallback: modules -> items of type File -> resolve each file by id.
+    const modules = await tryGetAll(
+      `/api/v1/courses/${courseId}/modules?per_page=${PER_PAGE}&include[]=items`,
+      warnings,
+      "modules"
+    );
+    if (!modules?.length) return { files: [], via: "none" };
+
+    const fileIds = new Set();
+    for (const mod of modules) {
+      for (const item of mod.items ?? []) {
+        if (item.type === "File" && item.content_id != null) {
+          fileIds.add(String(item.content_id));
+        }
+      }
+    }
+
+    if (!fileIds.size) return { files: [], via: "modules" };
+
+    const files = [];
+    let blocked = 0;
+    for (const fileId of fileIds) {
+      try {
+        const res = await fetch(`${location.origin}/api/v1/files/${fileId}`, {
+          credentials: "include",
+          headers: { Accept: "application/json" },
+        });
+        if (!res.ok) {
+          blocked += 1;
+          continue;
+        }
+        const normalized = normalizeFile(await res.json());
+        if (normalized) files.push(normalized);
+      } catch {
+        blocked += 1;
+      }
+      await sleep(THROTTLE_MS);
+    }
+
+    if (blocked) warnings.push(`${blocked} module file(s) could not be resolved`);
+    return { files, via: "modules" };
+  }
+
+  // --- per course ----------------------------------------------------------
+
+  async function collectCourse(raw) {
+    const courseId = String(raw.id);
+    const warnings = [];
+
+    const [assignments, announcements, pages] = await Promise.all([
+      tryGetAll(
+        `/api/v1/courses/${courseId}/assignments?per_page=${PER_PAGE}&include[]=submission`,
+        warnings,
+        "assignments"
+      ),
+      tryGetAll(
+        `/api/v1/courses/${courseId}/discussion_topics?only_announcements=true&per_page=${PER_PAGE}`,
+        warnings,
+        "announcements"
+      ),
+      tryGetAll(`/api/v1/courses/${courseId}/pages?per_page=${PER_PAGE}`, warnings, "pages"),
+    ]);
+
+    await sleep(THROTTLE_MS);
+    const { files, via } = await collectFiles(courseId, warnings);
+    if (via === "modules") warnings.push("files reached through modules (Files tab restricted)");
+
+    return {
+      schemaVersion: 1,
+      canvasBaseUrl: location.origin,
+      collectedAt: new Date().toISOString(),
+      course: {
+        canvasCourseId: courseId,
+        code: raw.course_code ?? null,
+        name: raw.name ?? raw.course_code ?? `Course ${courseId}`,
+        professor: raw.teachers?.[0]?.display_name ?? null,
+        term: raw.term?.name ?? null,
+        canvasUrl: `${location.origin}/courses/${courseId}`,
+      },
+      assignments: (assignments ?? []).map((a) => ({
+        canvasId: String(a.id),
+        title: a.name ?? `Assignment ${a.id}`,
+        descriptionHtml: a.description ?? null,
+        dueAt: a.due_at ?? null,
+        unlockAt: a.unlock_at ?? null,
+        lockAt: a.lock_at ?? null,
+        pointsPossible: a.points_possible ?? null,
+        submissionTypes: a.submission_types ?? [],
+        htmlUrl: a.html_url ?? null,
+        workflowState: a.workflow_state ?? null,
+        submittedAt: a.submission?.submitted_at ?? null,
+        score: a.submission?.score ?? null,
+        grade: a.submission?.grade ?? null,
+        rubric: a.rubric ?? null,
+        updatedAtSource: a.updated_at ?? null,
+      })),
+      announcements: (announcements ?? []).map((n) => ({
+        canvasId: String(n.id),
+        title: n.title ?? "Announcement",
+        bodyHtml: n.message ?? null,
+        author: n.author?.display_name ?? n.user_name ?? null,
+        postedAt: n.posted_at ?? n.created_at ?? null,
+        htmlUrl: n.html_url ?? null,
+      })),
+      files,
+      pages: (pages ?? [])
+        .map((p) => {
+          const canvasId = p.page_id ?? p.url;
+          if (!canvasId) return null;
+          return {
+            canvasId: String(canvasId),
+            title: p.title ?? "Page",
+            bodyHtml: p.body ?? null,
+            htmlUrl: p.html_url ?? null,
+            updatedAtSource: p.updated_at ?? null,
+          };
+        })
+        .filter(Boolean),
+      warnings,
+    };
+  }
+
+  // --- entry point ---------------------------------------------------------
+
+  async function collect() {
+    const result = { origin: location.origin, user: null, payloads: [], errors: [] };
+
+    try {
+      const res = await fetch(`${location.origin}/api/v1/users/self`, {
+        credentials: "include",
+        headers: { Accept: "application/json" },
+      });
+      if (!res.ok) {
+        result.errors.push(
+          res.status === 401
+            ? "Not signed in to Canvas on this tab."
+            : `users/self returned HTTP ${res.status}.`
+        );
+        return result;
+      }
+      const me = await res.json();
+      result.user = { id: String(me.id), name: me.name ?? null };
+    } catch (e) {
+      result.errors.push(`Not a Canvas host, or it is unreachable: ${e.message}`);
+      return result;
+    }
+
+    let courses;
+    try {
+      courses = (
+        await getAll(
+          `/api/v1/courses?enrollment_state=active&per_page=${PER_PAGE}` +
+            `&include[]=teachers&include[]=term`
+        )
+      ).filter((c) => c && !c.access_restricted_by_date);
+    } catch (e) {
+      result.errors.push(`Could not list courses: ${e.message}`);
+      return result;
+    }
+
+    // The popup writes the student's chosen course ids into this global before
+    // injecting the collector. Both injections share one isolated world, so the
+    // value survives. Without a selection we collect nothing rather than
+    // everything: syncing a student's entire Canvas history by accident is a
+    // much worse failure than syncing none of it.
+    const selected = globalThis.__SYLA_SELECTED_COURSES;
+    if (!Array.isArray(selected)) {
+      result.errors.push("No course selection was provided.");
+      return result;
+    }
+
+    const availableIds = courses.map((c) => String(c.id));
+    courses = courses.filter((c) => selected.includes(String(c.id)));
+
+    // A selected course that Canvas no longer lists must say so. Silently
+    // dropping it looks exactly like the sync being broken, because from the
+    // student's side they picked a class and nothing happened.
+    const missing = selected.filter((id) => !availableIds.includes(String(id)));
+    if (missing.length) {
+      result.errors.push(
+        `Selected but not returned by Canvas: ${missing.join(", ")}. ` +
+          `Canvas listed: ${availableIds.join(", ")}. ` +
+          `Re-pick your classes to clear this.`
+      );
+    }
+    result.selectionDebug = { selected, availableIds, matched: courses.length };
+
+    for (const course of courses) {
+      try {
+        result.payloads.push(await collectCourse(course));
+      } catch (e) {
+        result.errors.push(`${course.course_code ?? course.id}: ${e.message}`);
+      }
+      await sleep(THROTTLE_MS);
+    }
+
+    return result;
+  }
+
+  return collect();
+})();
