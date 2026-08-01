@@ -1,0 +1,16 @@
+{
+  "name": "syla",
+  "version": "0.0.1",
+  "private": true,
+  "description": "The academic context layer for AI. Connect your classes once, then talk to ChatGPT or Claude like they already understand your semester.",
+  "scripts": {
+    "dev": "pnpm --filter web dev",
+    "build": "pnpm --filter web build",
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r exec tsc --noEmit"
+  },
+  "packageManager": "pnpm@9.0.0",
+  "engines": {
+    "node": ">=22"
+  }
+}

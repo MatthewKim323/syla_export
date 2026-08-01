@@ -1,0 +1,17 @@
+node_modules/
+.next/
+out/
+dist/
+build/
+
+.env
+.env.*
+!.env.example
+
+.DS_Store
+*.log
+.turbo/
+.vercel/
+next-env.d.ts
+tsconfig.tsbuildinfo
+.gstack/
