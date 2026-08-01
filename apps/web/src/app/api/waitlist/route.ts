@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { LIMITS, rateLimit } from "@/lib/rate-limit";
 
 /**
  * Public waitlist signup.
@@ -12,6 +13,18 @@ import { createAdminClient } from "@/lib/supabase/admin";
  * the public should be able to add themselves and never read who else signed up.
  */
 export async function POST(request: NextRequest) {
+  const ip =
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+    request.headers.get("x-real-ip") ??
+    "unknown";
+  const gate = rateLimit(`waitlist:${ip}`, LIMITS.waitlist.limit, LIMITS.waitlist.windowMs);
+  if (!gate.allowed) {
+    return NextResponse.json(
+      { error: "rate_limited" },
+      { status: 429, headers: { "Retry-After": String(gate.retryAfterSeconds) } }
+    );
+  }
+
   let body: { email?: string; school?: string; referral?: string; note?: string };
   try {
     body = await request.json();

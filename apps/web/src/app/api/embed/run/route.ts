@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { buildChunks, detectMath, estimateTokens } from "@syla/core";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authenticateDevice, DEVICE_CORS } from "@/lib/device-auth";
+import { LIMITS, rateLimit } from "@/lib/rate-limit";
 import { embedBatch, toVectorLiteral } from "@/lib/embed";
 
 /**
@@ -34,6 +35,14 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "invalid_device" }, { status: 401, headers: DEVICE_CORS });
   }
   const { userId } = identity;
+
+  const gate = rateLimit(`embed:${identity.deviceId}`, LIMITS.embed.limit, LIMITS.embed.windowMs);
+  if (!gate.allowed) {
+    return NextResponse.json(
+      { error: "rate_limited", retryAfterSeconds: gate.retryAfterSeconds },
+      { status: 429, headers: { ...DEVICE_CORS, "Retry-After": String(gate.retryAfterSeconds) } }
+    );
+  }
   const admin = createAdminClient();
 
   let chunksCreated = 0;

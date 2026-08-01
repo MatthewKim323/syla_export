@@ -8,6 +8,7 @@ import {
 } from "@syla/core";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authenticateDevice, DEVICE_CORS } from "@/lib/device-auth";
+import { LIMITS, rateLimit } from "@/lib/rate-limit";
 import { diffRecord, htmlToText, recordChanges, type Change } from "@/lib/ingest";
 
 /**
@@ -29,6 +30,14 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "invalid_device" }, { status: 401, headers: DEVICE_CORS });
   }
   const { userId, deviceId } = identity;
+
+  const gate = rateLimit(`ingest:${deviceId}`, LIMITS.ingest.limit, LIMITS.ingest.windowMs);
+  if (!gate.allowed) {
+    return NextResponse.json(
+      { error: "rate_limited", retryAfterSeconds: gate.retryAfterSeconds },
+      { status: 429, headers: { ...DEVICE_CORS, "Retry-After": String(gate.retryAfterSeconds) } }
+    );
+  }
 
   const parsed = IngestPayload.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {

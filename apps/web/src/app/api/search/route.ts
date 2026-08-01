@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { authenticateDevice, DEVICE_CORS } from "@/lib/device-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { retrieve } from "@/lib/retrieval";
+import { LIMITS, rateLimit } from "@/lib/rate-limit";
 
 /**
  * Search over a student's course material.
@@ -47,6 +48,15 @@ export async function POST(request: NextRequest) {
     body = await request.json();
   } catch {
     return NextResponse.json({ error: "invalid_json" }, { status: 400, headers: DEVICE_CORS });
+  }
+
+  // Metered because every call embeds the query, which costs money.
+  const gate = rateLimit(`search:${userId}`, LIMITS.search.limit, LIMITS.search.windowMs);
+  if (!gate.allowed) {
+    return NextResponse.json(
+      { error: "rate_limited", retryAfterSeconds: gate.retryAfterSeconds },
+      { status: 429, headers: { ...DEVICE_CORS, "Retry-After": String(gate.retryAfterSeconds) } }
+    );
   }
 
   const query = (body.query ?? "").trim();
