@@ -8,7 +8,11 @@
     "default_title": "Syla"
   },
   "permissions": ["activeTab", "scripting", "storage", "alarms"],
-  "host_permissions": ["http://localhost:3000/*", "https://*.syla.app/*"],
+  "host_permissions": [
+    "http://localhost:3000/*",
+    "https://syla-nine.vercel.app/*",
+    "https://*.syla.app/*"
+  ],
   "background": {
     "service_worker": "background.js"
   }
