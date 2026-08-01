@@ -1,0 +1,205 @@
+import "server-only";
+import { limitsFor, type PlanLimits, type Tier } from "@syla/core";
+import { createClient } from "@/lib/supabase/server";
+
+/**
+ * Server-side reads for the control plane.
+ *
+ * All of these run on the user-scoped client, so RLS is doing the isolation.
+ * Nothing here filters by user_id by hand, and nothing here should: if a query
+ * in this file ever needs an explicit user filter, that means it is on the
+ * admin client and belongs somewhere else.
+ */
+
+export interface Account {
+  id: string;
+  email: string;
+  tier: Tier;
+  limits: PlanLimits;
+}
+
+export interface CourseRow {
+  id: string;
+  code: string | null;
+  name: string;
+  professor: string | null;
+  term: string | null;
+  canvasUrl: string | null;
+  brainStatus: "empty" | "syncing" | "ready" | "attention" | "error";
+  lastSyncedAt: string | null;
+  artifactCount: number;
+  chunkCount: number;
+  nextDue: { title: string; dueAt: string } | null;
+}
+
+export interface DeviceRow {
+  id: string;
+  label: string | null;
+  lastSeenAt: string | null;
+  createdAt: string;
+}
+
+export async function getAccount(): Promise<Account | null> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  const { data } = await supabase
+    .from("users")
+    .select("id, email, tier")
+    .eq("auth_user_id", user.id)
+    .single();
+
+  if (!data) return null;
+  const tier = data.tier as Tier;
+  return { id: data.id, email: data.email, tier, limits: limitsFor(tier) };
+}
+
+export async function getCourses(): Promise<CourseRow[]> {
+  const supabase = await createClient();
+
+  const { data: courses } = await supabase
+    .from("courses")
+    .select("id, code, name, professor, term, canvas_url, brain_status, last_synced_at")
+    .order("code", { ascending: true });
+
+  if (!courses?.length) return [];
+
+  const ids = courses.map((c) => c.id);
+
+  // Counts and next-due come from separate queries rather than a nested select,
+  // because PostgREST cannot aggregate a nested relation and we would otherwise
+  // be pulling every artifact row just to length it.
+  const [{ data: artifacts }, { data: chunks }, { data: upcoming }] = await Promise.all([
+    supabase.from("artifacts").select("course_id").in("course_id", ids),
+    supabase.from("chunks").select("course_id").in("course_id", ids),
+    supabase
+      .from("assignments")
+      .select("course_id, title, due_at")
+      .in("course_id", ids)
+      .gte("due_at", new Date().toISOString())
+      .order("due_at", { ascending: true }),
+  ]);
+
+  const tally = (rows: { course_id: string }[] | null) => {
+    const map = new Map<string, number>();
+    for (const row of rows ?? []) map.set(row.course_id, (map.get(row.course_id) ?? 0) + 1);
+    return map;
+  };
+
+  const artifactCounts = tally(artifacts);
+  const chunkCounts = tally(chunks);
+
+  const nextDue = new Map<string, { title: string; dueAt: string }>();
+  for (const row of upcoming ?? []) {
+    if (!nextDue.has(row.course_id) && row.due_at) {
+      nextDue.set(row.course_id, { title: row.title, dueAt: row.due_at });
+    }
+  }
+
+  return courses.map((c) => ({
+    id: c.id,
+    code: c.code,
+    name: c.name,
+    professor: c.professor,
+    term: c.term,
+    canvasUrl: c.canvas_url,
+    brainStatus: c.brain_status,
+    lastSyncedAt: c.last_synced_at,
+    artifactCount: artifactCounts.get(c.id) ?? 0,
+    chunkCount: chunkCounts.get(c.id) ?? 0,
+    nextDue: nextDue.get(c.id) ?? null,
+  }));
+}
+
+export interface CourseDetail extends CourseRow {
+  artifacts: {
+    id: string;
+    title: string;
+    kind: string;
+    parseStatus: string;
+    sourceUrl: string | null;
+    ingestedAt: string;
+  }[];
+  assignments: { id: string; title: string; dueAt: string | null; htmlUrl: string | null }[];
+}
+
+export async function getCourseDetail(courseId: string): Promise<CourseDetail | null> {
+  const courses = await getCourses();
+  const course = courses.find((c) => c.id === courseId);
+  if (!course) return null;
+
+  const supabase = await createClient();
+  const [{ data: artifacts }, { data: assignments }] = await Promise.all([
+    supabase
+      .from("artifacts")
+      .select("id, title, kind, parse_status, source_url, ingested_at")
+      .eq("course_id", courseId)
+      .order("ingested_at", { ascending: false })
+      .limit(200),
+    supabase
+      .from("assignments")
+      .select("id, title, due_at, html_url")
+      .eq("course_id", courseId)
+      .order("due_at", { ascending: true, nullsFirst: false })
+      .limit(50),
+  ]);
+
+  return {
+    ...course,
+    artifacts: (artifacts ?? []).map((a) => ({
+      id: a.id,
+      title: a.title,
+      kind: a.kind,
+      parseStatus: a.parse_status,
+      sourceUrl: a.source_url,
+      ingestedAt: a.ingested_at,
+    })),
+    assignments: (assignments ?? []).map((a) => ({
+      id: a.id,
+      title: a.title,
+      dueAt: a.due_at,
+      htmlUrl: a.html_url,
+    })),
+  };
+}
+
+export async function getDevices(): Promise<DeviceRow[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("devices")
+    .select("id, label, last_seen_at, created_at")
+    .order("created_at", { ascending: false });
+
+  return (data ?? []).map((d) => ({
+    id: d.id,
+    label: d.label,
+    lastSeenAt: d.last_seen_at,
+    createdAt: d.created_at,
+  }));
+}
+
+export async function getGrants() {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("mcp_grants")
+    .select("id, platform, created_at, last_used_at")
+    .is("revoked_at", null)
+    .order("created_at", { ascending: false });
+  return data ?? [];
+}
+
+/** Relative time that stays honest about "never". */
+export function timeAgo(iso: string | null): string {
+  if (!iso) return "never";
+  const ms = Date.now() - new Date(iso).getTime();
+  if (ms < 60_000) return "just now";
+  const minutes = Math.floor(ms / 60_000);
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  return days === 1 ? "yesterday" : `${days}d ago`;
+}
