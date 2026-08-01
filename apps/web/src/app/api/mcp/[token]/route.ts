@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { hashToken } from "@/lib/tokens";
 import { TOOLS, TOOLS_BY_NAME } from "@/lib/mcp/tools";
 import { OPENAI_TOOLS, isStructured } from "@/lib/mcp/openai-tools";
+import { WIDGET_HTML, WIDGET_MIME, WIDGET_URI } from "@/lib/mcp/widget";
 import { LIMITS, rateLimit } from "@/lib/rate-limit";
 
 /**
@@ -127,7 +128,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     case "initialize":
       return ok(id, {
         protocolVersion: PROTOCOL_VERSION,
-        capabilities: { tools: { listChanged: false } },
+        capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
         serverInfo: { name: "syla", version: "0.1.0" },
         // OpenAI truncates guidance attention to roughly the first 512
         // characters, so the routing rule and the citation rule lead. The
@@ -152,6 +153,26 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     case "ping":
       return ok(id, {});
 
+    case "resources/list":
+      return ok(id, {
+        resources: [
+          {
+            uri: WIDGET_URI,
+            name: "Syla search results",
+            description: "Inline card listing the course documents Syla matched.",
+            mimeType: WIDGET_MIME,
+          },
+        ],
+      });
+
+    case "resources/read": {
+      const uri = String(body.params?.uri ?? "");
+      if (uri !== WIDGET_URI) return fail(id, -32602, `Unknown resource: ${uri}`);
+      return ok(id, {
+        contents: [{ uri: WIDGET_URI, mimeType: WIDGET_MIME, text: WIDGET_HTML }],
+      });
+    }
+
     case "tools/list":
       return ok(id, {
         tools: [
@@ -165,6 +186,23 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
             inputSchema: t.inputSchema,
             outputSchema: t.outputSchema,
             annotations: t.annotations,
+            // Only search renders a card. fetch returns a whole document, which
+            // belongs in the model's reply rather than in a widget.
+            ...(t.name === "search"
+              ? {
+                  _meta: {
+                    "openai/outputTemplate": WIDGET_URI,
+                    ui: {
+                      resourceUri: WIDGET_URI,
+                      // No outbound requests: the component is fully inlined,
+                      // so nothing needs allowing and nothing can break when a
+                      // third-party host changes.
+                      connectDomains: [],
+                      resourceDomains: [],
+                    },
+                  },
+                }
+              : {}),
           })),
           ...TOOLS.map((t) => ({
             name: t.name,
@@ -196,6 +234,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           return ok(id, {
             structuredContent: result.structuredContent,
             content: [{ type: "text", text: JSON.stringify(result.structuredContent) }],
+            // Repeated on the result as well as the tool definition: clients
+            // differ on which one they read, and an unread template renders
+            // nothing with no error to explain why.
+            ...(name === "search"
+              ? { _meta: { "openai/outputTemplate": WIDGET_URI } }
+              : {}),
           });
         }
 
