@@ -20,7 +20,11 @@ mkdir -p "$OUT"
 STAGE=$(mktemp -d)
 trap 'rm -rf "$STAGE"' EXIT
 
-cp manifest.json popup.html popup.js background.js collector.js courses.js config.js "$STAGE/"
+# Copy by pattern, not by an explicit list. The list version silently omitted
+# sync.js the day it was added, producing a package that installs and then fails
+# at runtime, which is the worst kind of packaging bug: the build passes.
+cp manifest.json "$STAGE/"
+cp ./*.js ./*.html "$STAGE/"
 cp -r icons "$STAGE/"
 
 fail() { echo "  BLOCKED: $1" >&2; exit 1; }
@@ -46,6 +50,36 @@ m["host_permissions"] = kept
 json.dump(m, open(p, "w"), indent=2)
 for h in dropped:
     print(f"  stripped insecure host permission: {h}")
+PY
+
+# Every script the extension actually loads must be in the package. Checked by
+# reading the manifest and the HTML rather than by keeping a list in sync.
+python3 - "$STAGE" <<'PY' || fail "a referenced script is missing from the package"
+import json, os, re, sys
+stage = sys.argv[1]
+m = json.load(open(os.path.join(stage, "manifest.json")))
+
+needed = set()
+sw = m.get("background", {}).get("service_worker")
+if sw:
+    needed.add(sw)
+for html in [f for f in os.listdir(stage) if f.endswith(".html")]:
+    src = open(os.path.join(stage, html)).read()
+    needed.update(re.findall(r'<script src="([^"]+)"', src))
+    for f in re.findall(r'importScripts\(([^)]*)\)', src):
+        needed.update(re.findall(r'"([^"]+)"', f))
+# The service worker's own importScripts, and any file injected by name.
+for js in [f for f in os.listdir(stage) if f.endswith(".js")]:
+    src = open(os.path.join(stage, js)).read()
+    for call in re.findall(r'importScripts\(([^)]*)\)', src):
+        needed.update(re.findall(r'"([^"]+)"', call))
+    needed.update(re.findall(r'files:\s*\["([^"]+)"\]', src))
+
+missing = sorted(n for n in needed if not os.path.exists(os.path.join(stage, n)))
+if missing:
+    print("  missing:", ", ".join(missing))
+    raise SystemExit(1)
+print(f"  script references ok: {len(needed)} loaded files all present")
 PY
 
 # Verify the result rather than trusting the rewrite. Written as `if !` so a

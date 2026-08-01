@@ -20,6 +20,7 @@
     }
   },
   "permissions": ["activeTab", "scripting", "storage", "alarms"],
+  "optional_host_permissions": ["https://*/*"],
   "host_permissions": [
     "https://syla-nine.vercel.app/*",
     "https://*.syla.app/*",

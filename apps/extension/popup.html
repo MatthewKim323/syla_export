@@ -263,6 +263,32 @@
         color: #64748b;
         margin-left: 6px;
       }
+      .autosync {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        margin-top: 10px;
+        font-size: 12px;
+        line-height: 1.45;
+        color: #475569;
+        cursor: pointer;
+      }
+      /* The global input rule is written for the pairing-code field, so a
+         checkbox has to opt out of its width, padding, and border. */
+      .autosync input {
+        width: auto;
+        margin: 1px 0 0;
+        padding: 0;
+        border: 0;
+        accent-color: var(--accent);
+        flex-shrink: 0;
+      }
+      .autosync em {
+        display: block;
+        font-style: normal;
+        font-size: 11px;
+        color: #94a3b8;
+      }
       .legal {
         margin-top: 12px;
         padding-top: 10px;
@@ -325,6 +351,16 @@
       <div style="margin-top: 8px; text-align: center">
         <button id="pick" class="link neutral">Choose which classes to sync</button>
       </div>
+
+      <!-- Opt-in, and off by default. Unattended sync needs a host permission
+           for the student's Canvas, which Chrome will only grant from a click. -->
+      <label class="autosync" id="autosync-row">
+        <input type="checkbox" id="autosync" />
+        <span>
+          Keep my classes up to date automatically
+          <em id="autosync-note"></em>
+        </span>
+      </label>
     </div>
 
     <!-- Course picker. Canvas keeps concluded courses active forever, so the
@@ -356,6 +392,7 @@
     </div>
 
     <script src="config.js"></script>
+    <script src="sync.js"></script>
     <script src="popup.js"></script>
   </body>
 </html>

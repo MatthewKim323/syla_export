@@ -119,8 +119,25 @@ script is packaged, and the injected collector is a file in the extension.
 
 > Syla's own backend. The extension sends collected course data to these
 > origins and reads the student's account status from them. Both are HTTPS.
-> No other host permission is requested; Canvas itself is reached through
+> No Canvas host permission is granted at install; Canvas is reached through
 > activeTab.
+
+**Optional host permission: `https://*/*`**
+
+> Not granted at install, and not required to use the extension. It is
+> requested at runtime, from a click, for one origin only: the student's own
+> Canvas, which they choose by turning on "Keep my classes up to date
+> automatically".
+>
+> It is needed because Chrome's activeTab permission only grants access after
+> the student clicks the toolbar icon. A scheduled background sync has no such
+> click, so without a host permission for their Canvas there is no way to keep
+> course material current, and material goes stale within a week.
+>
+> The pattern is broad because Canvas is self-hosted at a different domain by
+> every university, so the set of possible origins cannot be enumerated in
+> advance. Only the single origin the student selects is ever granted, and
+> turning the feature off calls permissions.remove to hand it back.
 
 ### Remote code
 

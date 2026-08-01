@@ -12,6 +12,16 @@
  */
 
 (() => {
+  /**
+   * Which Canvas to read.
+   *
+   * Injected into a tab this is the page's own origin. Imported by the service
+   * worker it must be told, because there the origin is the extension itself.
+   * Everything below goes through this rather than location.origin so one file
+   * serves both, and background sync cannot drift from what the popup does.
+   */
+  const ORIGIN = globalThis.__SYLA_ORIGIN ?? location.origin;
+
   const PER_PAGE = 100;
   const THROTTLE_MS = 260; // ~4 req/s, polite enough not to look abusive
   const MAX_PAGES = 20;
@@ -29,7 +39,7 @@
 
   /** Follows Canvas's RFC 5988 Link pagination. A first page is not a course. */
   async function getAll(path, { cap = MAX_PAGES } = {}) {
-    let url = path.startsWith("http") ? path : `${location.origin}${path}`;
+    let url = path.startsWith("http") ? path : `${ORIGIN}${path}`;
     const out = [];
     let pages = 0;
 
@@ -144,7 +154,7 @@
     let blocked = 0;
     for (const fileId of fileIds) {
       try {
-        const res = await fetch(`${location.origin}/api/v1/files/${fileId}`, {
+        const res = await fetch(`${ORIGIN}/api/v1/files/${fileId}`, {
           credentials: "include",
           headers: { Accept: "application/json" },
         });
@@ -190,7 +200,7 @@
 
     return {
       schemaVersion: 1,
-      canvasBaseUrl: location.origin,
+      canvasBaseUrl: ORIGIN,
       collectedAt: new Date().toISOString(),
       course: {
         canvasCourseId: courseId,
@@ -198,7 +208,7 @@
         name: raw.name ?? raw.course_code ?? `Course ${courseId}`,
         professor: raw.teachers?.[0]?.display_name ?? null,
         term: raw.term?.name ?? null,
-        canvasUrl: `${location.origin}/courses/${courseId}`,
+        canvasUrl: `${ORIGIN}/courses/${courseId}`,
       },
       assignments: (assignments ?? []).map((a) => ({
         canvasId: String(a.id),
@@ -246,10 +256,10 @@
   // --- entry point ---------------------------------------------------------
 
   async function collect() {
-    const result = { origin: location.origin, user: null, payloads: [], errors: [] };
+    const result = { origin: ORIGIN, user: null, payloads: [], errors: [] };
 
     try {
-      const res = await fetch(`${location.origin}/api/v1/users/self`, {
+      const res = await fetch(`${ORIGIN}/api/v1/users/self`, {
         credentials: "include",
         headers: { Accept: "application/json" },
       });
@@ -320,5 +330,10 @@
     return result;
   }
 
-  return collect();
+  // Expose for the service worker, which imports this file for its function.
+  globalThis.sylaCollect = collect;
+
+  // Auto-run only when injected into a page. Importing this in the extension
+  // must not fire a collection against the extension's own origin.
+  if (location.protocol !== "chrome-extension:") return collect();
 })();

@@ -18,6 +18,8 @@ const el = {
   signin: document.getElementById("signin"),
   signout: document.getElementById("signout"),
   run: document.getElementById("run"),
+  autosync: document.getElementById("autosync"),
+  autosyncNote: document.getElementById("autosync-note"),
 };
 
 const setStatus = (text) => {
@@ -66,6 +68,13 @@ async function render() {
     tier.textContent = account.tier === "pro" ? "Pro" : "Free";
 
     el.account.append(email, tier);
+
+    // The service worker needs the plan's sync floor and cannot ask for it
+    // without a token round trip on every alarm, so cache it whenever the
+    // popup already has the answer.
+    if (account.limits?.minSyncIntervalMinutes) {
+      await chrome.storage.local.set({ minSyncMinutes: account.limits.minSyncIntervalMinutes });
+    }
 
     // Say what will actually happen on the next sync, in classes chosen, not in
     // plan capacity. An earlier version read "2 of 12 courses syncing", which
@@ -530,34 +539,31 @@ el.run.addEventListener("click", async () => {
       return;
     }
 
-    // Two injections share one isolated world, so the collector reads this.
-    await chrome.scripting.executeScript({
-      target: { tabId: tab.id },
-      func: (ids) => {
-        globalThis.__SYLA_SELECTED_COURSES = ids;
-      },
-      args: [selected],
-    });
-
-    const [injected] = await chrome.scripting.executeScript({
-      target: { tabId: tab.id },
-      files: ["collector.js"],
-    });
-
-    const result = injected?.result;
-    if (!result) {
-      setStatus("The collector returned nothing. Check the page console for errors.");
-      return;
+    // Remember which Canvas this is, so the auto-sync toggle knows which single
+    // origin to ask permission for.
+    try {
+      await chrome.storage.local.set({ canvasOrigin: new URL(tab.url).origin });
+    } catch {
+      /* not a URL we can parse; the toggle will ask again later */
     }
 
-    for (const err of result.errors ?? []) {
+    // The engine is shared with the service worker. Everything below is
+    // rendering: one implementation of the sync itself, two ways of showing it.
+    const summary = await globalThis.sylaRunSync({
+      token: device.token,
+      selected,
+      tabId: tab.id,
+      on: (e) => renderSyncEvent(e),
+    });
+
+    for (const err of summary.errors ?? []) {
       const div = document.createElement("div");
       div.className = "err";
       div.textContent = err;
       el.out.appendChild(div);
     }
 
-    const debug = result.selectionDebug;
+    const debug = summary.selectionDebug;
     if (debug && debug.matched < debug.selected.length) {
       const line = document.createElement("div");
       line.className = "err";
@@ -567,46 +573,16 @@ el.run.addEventListener("click", async () => {
       el.out.appendChild(line);
     }
 
-    if (!result.payloads?.length) {
+    if (!summary.total) {
       setStatus("No classes matched your selection. Re-pick your classes.");
       return;
     }
 
-    // One request per course rather than one big batch: a course that fails to
-    // ingest should not take down the ones that worked, and the student sees
-    // progress land course by course.
-    let synced = 0;
-    for (const payload of result.payloads) {
-      const label = payload.course.code || payload.course.name;
-      setStatus(`Syncing ${label}... (${synced + 1} of ${result.payloads.length})`);
-
-      try {
-        const res = await fetch(`${globalThis.SYLA_API}/api/ingest`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${device.token}`,
-          },
-          body: JSON.stringify(payload),
-        });
-        const body = await res.json();
-        renderSyncResult(label, res.ok, body, payload);
-        if (res.ok) {
-          synced += 1;
-          if (body.needFiles?.length) {
-            await uploadFiles(tab.id, device.token, label, body.needFiles);
-          }
-        }
-      } catch (e) {
-        renderSyncResult(label, false, { error: e.message }, payload);
-      }
-    }
-
-    await indexPending();
-    await saveRunLog();
+    await chrome.storage.local.set({ lastSyncAt: new Date().toISOString() });
+    await saveRunLog(summary);
 
     setStatus(
-      `Synced ${synced} of ${result.payloads.length} course(s) as ${result.user?.name ?? "you"}.`
+      `Synced ${summary.synced} of ${summary.total} course(s) as ${summary.user?.name ?? "you"}.`
     );
     await render();
   } catch (e) {
@@ -616,159 +592,6 @@ el.run.addEventListener("click", async () => {
   }
 });
 
-/**
- * Download each file inside the Canvas tab, then post the bytes to Syla.
- *
- * The download has to happen in the page context because the file sits behind
- * the student's Canvas session. Bytes cross into the popup as a plain array
- * because structured clone cannot carry an ArrayBuffer out of executeScript.
- */
-async function uploadFiles(tabId, token, label, needFiles) {
-  const card = document.createElement("div");
-  card.className = "card";
-  const title = document.createElement("div");
-  title.className = "course-code";
-  title.textContent = `${label}: materials`;
-  const progress = document.createElement("div");
-  progress.className = "course-name";
-  progress.style.whiteSpace = "normal";
-  card.append(title, progress);
-  el.out.appendChild(card);
-
-  let parsed = 0;
-  let chunks = 0;
-  let failed = 0;
-  const reasons = new Map();
-  const note = (why) => reasons.set(why, (reasons.get(why) ?? 0) + 1);
-
-  for (const [i, file] of needFiles.entries()) {
-    progress.textContent = `${i + 1} of ${needFiles.length}: ${file.title}`;
-
-    try {
-      const [injected] = await chrome.scripting.executeScript({
-        target: { tabId },
-        func: async (canvasId, fallbackUrl) => {
-          // Canvas file URLs carry a short-lived `verifier` token. The URL
-          // captured during an earlier sync has almost certainly expired, so
-          // resolve a fresh one by id before downloading. This is the whole
-          // reason a stored source_url cannot be trusted.
-          let url = fallbackUrl;
-          try {
-            const meta = await fetch(`${location.origin}/api/v1/files/${canvasId}`, {
-              credentials: "include",
-              headers: { Accept: "application/json" },
-            });
-            if (meta.ok) {
-              const json = await meta.json();
-              if (json.url) url = json.url;
-            }
-          } catch {
-            // Fall back to the stored URL and let the download report the real
-            // failure rather than masking it here.
-          }
-
-          if (!url) return { error: "no download url" };
-
-          // Every failure mode here has to name itself. Canvas may serve the
-          // bytes from a different origin after a redirect, in which case this
-          // throws a CORS TypeError rather than returning a status, and the two
-          // need entirely different fixes.
-          let buffer;
-          try {
-            const res = await fetch(url, { credentials: "include" });
-            if (!res.ok) return { error: `download HTTP ${res.status}`, url };
-            buffer = await res.arrayBuffer();
-          } catch (e) {
-            return { error: `download threw: ${e.message}`, url };
-          }
-
-          // Base64 rather than an array of numbers: a 2MB PDF becomes 2 million
-          // array elements to structured-clone across the extension boundary,
-          // which is slow enough to look like a hang.
-          try {
-            let binary = "";
-            const view = new Uint8Array(buffer);
-            const STEP = 8192; // avoids blowing the argument limit on apply()
-            for (let i = 0; i < view.length; i += STEP) {
-              binary += String.fromCharCode.apply(null, view.subarray(i, i + STEP));
-            }
-            return { base64: btoa(binary), size: view.length };
-          } catch (e) {
-            return { error: `encode failed: ${e.message}` };
-          }
-        },
-        args: [file.canvasId, file.sourceUrl],
-      });
-
-      const download = injected?.result;
-      if (!download || download.error) {
-        failed += 1;
-        note(download?.error ?? "injection returned nothing");
-        continue;
-      }
-
-      const binary = atob(download.base64);
-      const bytes = new Uint8Array(binary.length);
-      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-
-      const res = await fetch(`${globalThis.SYLA_API}/api/artifacts/upload`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/octet-stream",
-          "X-Syla-Artifact-Id": file.artifactId,
-        },
-        body: bytes,
-      });
-
-      const body = await res.json();
-      if (body.status === "parsed") {
-        parsed += 1;
-        chunks += body.chunks ?? 0;
-      } else if (body.status === "unchanged") {
-        parsed += 1;
-      } else {
-        failed += 1;
-        // "file_too_large" on its own tells a student nothing actionable. Say
-        // the ceiling, since it is the plan's and they can do something about
-        // it, and the server sends it precisely so we do not hardcode it here.
-        if (body.error === "file_too_large") {
-          note(`too large for your plan (over ${Math.round(body.limitBytes / (1024 * 1024))}MB)`);
-        } else {
-          note(body.status ?? body.error ?? `upload HTTP ${res.status}`);
-        }
-      }
-    } catch (e) {
-      failed += 1;
-      note(e.message);
-    }
-  }
-
-  // Surface why things failed. Counting failures without reasons is what made
-  // the first run of this undiagnosable.
-  for (const [why, count] of [...reasons].slice(0, 3)) {
-    const line = document.createElement("div");
-    line.className = "course-name";
-    line.style.whiteSpace = "normal";
-    line.textContent = `${count}x ${why}`;
-    card.appendChild(line);
-  }
-
-  progress.textContent = "";
-  const counts = document.createElement("div");
-  counts.className = "counts";
-  for (const [text, bad] of [
-    [`${parsed} indexed`, false],
-    [`${chunks} chunks`, false],
-    ...(failed ? [[`${failed} failed`, true]] : []),
-  ]) {
-    const chip = document.createElement("span");
-    chip.className = bad ? "chip bad" : "chip";
-    chip.textContent = text;
-    counts.appendChild(chip);
-  }
-  card.appendChild(counts);
-}
 
 /**
  * Drive indexing to completion.
@@ -777,59 +600,107 @@ async function uploadFiles(tabId, token, label, needFiles) {
  * chunks cannot time out and lose work it already paid for. We loop until it
  * reports nothing left.
  */
-async function indexPending() {
-  const device = await getDevice();
-  if (!device?.token) return;
+
+/**
+ * Turn engine events into DOM.
+ *
+ * All the rendering that used to be tangled through uploadFiles and
+ * indexPending lives here, so the sync itself can run in the service worker
+ * where there is no document. One card per course, one for files, one for
+ * indexing, each updated in place as events arrive.
+ */
+const syncCards = new Map();
+
+function syncCard(key, titleText) {
+  let entry = syncCards.get(key);
+  if (entry) return entry;
 
   const card = document.createElement("div");
   card.className = "card";
   const title = document.createElement("div");
   title.className = "course-code";
-  title.textContent = "Indexing";
+  title.textContent = titleText;
   const progress = document.createElement("div");
   progress.className = "course-name";
   progress.style.whiteSpace = "normal";
   card.append(title, progress);
   el.out.appendChild(card);
 
-  let embedded = 0;
-  let cost = 0;
-  // Bounded so a server bug cannot spin here forever.
-  for (let pass = 0; pass < 200; pass++) {
-    let body;
-    try {
-      const res = await fetch(`${globalThis.SYLA_API}/api/embed/run`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${device.token}` },
-      });
-      body = await res.json();
-      if (!res.ok) {
-        progress.textContent = `Indexing failed: ${body.detail ?? body.error}`;
-        return;
-      }
-    } catch (e) {
-      progress.textContent = `Indexing failed: ${e.message}`;
-      return;
-    }
+  entry = { card, progress };
+  syncCards.set(key, entry);
+  return entry;
+}
 
-    embedded += body.embedded ?? 0;
-    cost += body.costUsd ?? 0;
-    progress.textContent = `${embedded} indexed, ${body.remaining} to go...`;
-
-    if (!body.remaining) break;
-    if (!body.embedded && !body.chunksCreated) break; // no forward progress
-  }
-
-  progress.textContent = "";
+function chipRow(card, chips) {
   const counts = document.createElement("div");
   counts.className = "counts";
-  for (const text of [`${embedded} chunks indexed`, `$${cost.toFixed(4)}`]) {
+  for (const [text, bad] of chips) {
     const chip = document.createElement("span");
-    chip.className = "chip";
+    chip.className = bad ? "chip bad" : "chip";
     chip.textContent = text;
     counts.appendChild(chip);
   }
   card.appendChild(counts);
+}
+
+function renderSyncEvent(e) {
+  switch (e.type) {
+    case "status":
+      setStatus(e.text);
+      break;
+
+    case "course":
+      renderSyncResult(e.label, e.ok, e.body, e.payload);
+      break;
+
+    case "file": {
+      const { progress } = syncCard(`files:${e.label}`, `${e.label}: materials`);
+      progress.textContent = `${e.index} of ${e.total}: ${e.title}`;
+      break;
+    }
+
+    case "files-done": {
+      const { card, progress } = syncCard(`files:${e.label}`, `${e.label}: materials`);
+      progress.textContent = "";
+      // Surface why things failed. Counting failures without reasons is what
+      // made the first run of this undiagnosable.
+      for (const [why, count] of e.reasons.slice(0, 3)) {
+        const line = document.createElement("div");
+        line.className = "course-name";
+        line.style.whiteSpace = "normal";
+        line.textContent = `${count}x ${why}`;
+        card.appendChild(line);
+      }
+      chipRow(card, [
+        [`${e.parsed} indexed`, false],
+        [`${e.chunks} chunks`, false],
+        ...(e.failed ? [[`${e.failed} failed`, true]] : []),
+      ]);
+      break;
+    }
+
+    case "index": {
+      const { progress } = syncCard("index", "Indexing");
+      progress.textContent = `${e.embedded} indexed, ${e.remaining} to go...`;
+      break;
+    }
+
+    case "index-failed": {
+      const { progress } = syncCard("index", "Indexing");
+      progress.textContent = `Indexing failed: ${e.error}`;
+      break;
+    }
+
+    case "index-done": {
+      const { card, progress } = syncCard("index", "Indexing");
+      progress.textContent = "";
+      chipRow(card, [
+        [`${e.embedded} chunks indexed`, false],
+        [`$${e.cost.toFixed(4)}`, false],
+      ]);
+      break;
+    }
+  }
 }
 
 function renderSyncResult(label, ok, body, payload) {
@@ -883,4 +754,70 @@ function renderSyncResult(label, ok, body, payload) {
   el.out.appendChild(card);
 }
 
-render().then(resumePendingSignIn).then(restoreRunLog);
+
+// --- background sync --------------------------------------------------------
+
+/**
+ * Opt in to unattended sync.
+ *
+ * This is the only place the host permission can be requested, because Chrome
+ * grants optional permissions from a user gesture and nowhere else. It asks for
+ * exactly one origin, the Canvas the student actually uses, which is why the
+ * install itself never asks for a Canvas domain at all.
+ *
+ * Without the grant, `activeTab` is all the extension has, and activeTab needs
+ * a click. An alarm has no click, so there would be no sync and no error
+ * anyone would ever see.
+ */
+async function renderAutoSync() {
+  const { canvasOrigin, autoSync } = await chrome.storage.local.get(["canvasOrigin", "autoSync"]);
+
+  if (!canvasOrigin) {
+    el.autosync.checked = false;
+    el.autosync.disabled = true;
+    el.autosyncNote.textContent = "Sync once first, so Syla knows which Canvas is yours.";
+    return;
+  }
+
+  // Ask Chrome, not storage: a permission can be revoked from Chrome's own
+  // settings without telling the extension.
+  const granted = await chrome.permissions.contains({ origins: [`${canvasOrigin}/*`] });
+  el.autosync.disabled = false;
+  el.autosync.checked = Boolean(autoSync && granted);
+  el.autosyncNote.textContent = el.autosync.checked
+    ? `Syla checks ${new URL(canvasOrigin).hostname} for new material in the background.`
+    : `Needs permission to read ${new URL(canvasOrigin).hostname} without a Canvas tab open.`;
+}
+
+el.autosync.addEventListener("change", async () => {
+  const { canvasOrigin } = await chrome.storage.local.get("canvasOrigin");
+  if (!canvasOrigin) return;
+  const pattern = `${canvasOrigin}/*`;
+
+  if (el.autosync.checked) {
+    let granted = false;
+    try {
+      granted = await chrome.permissions.request({ origins: [pattern] });
+    } catch (e) {
+      setStatus(`Could not request permission: ${e.message}`);
+    }
+    await chrome.storage.local.set({ autoSync: granted });
+    if (!granted) setStatus("Background sync needs permission to read your Canvas.");
+  } else {
+    await chrome.storage.local.set({ autoSync: false });
+    // Hand the permission back rather than keeping access we have stopped
+    // using. Turning the feature off should shrink what the extension can see.
+    try {
+      await chrome.permissions.remove({ origins: [pattern] });
+    } catch {
+      /* already gone */
+    }
+  }
+
+  await renderAutoSync();
+});
+
+render()
+  .then(resumePendingSignIn)
+  .then(restoreRunLog)
+  .then(renderAutoSync);
