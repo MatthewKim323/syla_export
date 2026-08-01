@@ -29,6 +29,16 @@ export interface PlanLimits {
   learningMemory: boolean;
   /** Days of change history retained for "what changed" answers. */
   changeHistoryDays: number;
+  /**
+   * Model-written context per chunk before embedding.
+   *
+   * The clearest free/paid line in the product, and the one the unit economics
+   * actually require. Ingest costs about $0.34 per two-course corpus, paid the
+   * moment someone signs up, and at a 2% conversion rate that is more than the
+   * revenue those hundred signups produce. Free tier gets good retrieval; Pro
+   * gets state of the art.
+   */
+  contextualRetrieval: boolean;
 }
 
 export const PLANS: Record<Tier, PlanLimits> = {
@@ -41,6 +51,7 @@ export const PLANS: Record<Tier, PlanLimits> = {
     crossCourseIntelligence: false,
     learningMemory: false,
     changeHistoryDays: 14,
+    contextualRetrieval: false,
   },
   pro: {
     activeCourses: 12, // a real ceiling, not Infinity: unbounded is unpriceable
@@ -51,6 +62,7 @@ export const PLANS: Record<Tier, PlanLimits> = {
     crossCourseIntelligence: true,
     learningMemory: true,
     changeHistoryDays: 365,
+    contextualRetrieval: true,
   },
 };
 
