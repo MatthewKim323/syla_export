@@ -4,6 +4,7 @@ import {
   applyRecency,
   classifyQuery,
   cosineReScore,
+  cosineSimilarity,
   dedup,
   guaranteeAuthoritative,
   rrfFusion,
@@ -36,6 +37,24 @@ import { embedBatch } from "@/lib/embed";
  * makes that possible.
  */
 
+/**
+ * Minimum true cosine for the best candidate before anything is returned.
+ *
+ * Measured on the real corpus rather than guessed:
+ *
+ *   0.109  "what is the capital of France"        genuinely nothing
+ *   0.242  "how is my grade calculated"           weak, but a real answer exists
+ *   0.440  "explain elasticity"                   good
+ *   0.507  "what percent is the midterm worth"    good
+ *
+ * The first guess of 0.28 sat above a question that Syla could actually answer,
+ * and silently returned nothing. 0.20 clears the irrelevant case by a wide
+ * margin while letting weak-but-real matches through, which is the right side
+ * to err on: the model still receives coverage and can hedge, whereas a
+ * suppressed answer is invisible to everyone.
+ */
+export const RELEVANCE_FLOOR = 0.2;
+
 export interface RetrievalOptions {
   userId: string;
   query: string;
@@ -51,6 +70,8 @@ export interface RetrievalDebug {
   vectorEnabled: boolean;
   rerankApplied: boolean;
   latencyMs: number;
+  /** True cosine of the best candidate, before any boost. Drives the floor. */
+  topCosine?: number;
   /**
    * Why a stage produced nothing. Every stage here is allowed to fail without
    * failing the request, which is correct behaviour and also a perfect way to
@@ -204,7 +225,7 @@ export async function retrieve(options: RetrievalOptions): Promise<RetrievalOutc
 
   // --- boosts -------------------------------------------------------------
   try {
-    fused = applyAuthority(fused);
+    fused = applyAuthority(fused, intent.examPrep);
   } catch {
     /* ranking degrades, request does not */
   }
@@ -214,6 +235,41 @@ export async function retrieve(options: RetrievalOptions): Promise<RetrievalOutc
     /* ranking degrades, request does not */
   }
   fused.sort((a, b) => b.score - a.score);
+
+  // --- relevance floor ------------------------------------------------------
+  // Without one, every query returns something. "What is the capital of France"
+  // came back with five economics passages scoring up to 0.99, because RRF
+  // normalises against the best result in the set rather than against any
+  // absolute notion of relevance, and the boosts then multiply that up.
+  //
+  // Measured against raw cosine, not the boosted score: authority and recency
+  // are meant to reorder plausible candidates, not to make an irrelevant one
+  // look confident.
+  if (queryEmbedding) {
+    try {
+      const embeddings = await fetchEmbeddings(
+        admin,
+        userId,
+        fused.slice(0, 5).map((c) => c.chunkId)
+      );
+      const best = Math.max(
+        ...fused.slice(0, 5).map((c) => {
+          const e = embeddings.get(c.chunkId);
+          return e ? cosineSimilarity(queryEmbedding, e) : 0;
+        }),
+        0
+      );
+      debug.topCosine = Number(best.toFixed(4));
+      if (best < RELEVANCE_FLOOR) {
+        debug.latencyMs = Date.now() - started;
+        debug.stageErrors.floor = `top cosine ${best.toFixed(3)} below ${RELEVANCE_FLOOR}`;
+        return { passages: [], coverage, debug };
+      }
+    } catch {
+      // Cannot measure, so do not gate. Returning something imperfect beats
+      // returning nothing because a lookup failed.
+    }
+  }
 
   // --- dedup --------------------------------------------------------------
   // The authority guarantee only fires when authority is actually at stake.

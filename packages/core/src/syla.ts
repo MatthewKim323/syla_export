@@ -14,6 +14,9 @@ export const ArtifactKind = z.enum([
   "slides",
   "reading",
   "assignment",
+  /** Old exams and their solutions. Distinct from current assignment
+   *  instructions because their value inverts by question type. */
+  "past_exam",
   "announcement",
   "page",
   "note",

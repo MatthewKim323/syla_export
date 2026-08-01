@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
-import { buildChunks, CHUNKER_VERSION, detectMath, estimateTokens } from "@syla/core";
+import { buildChunks, CHUNKER_VERSION, detectMath, estimateTokens, isBoilerplateChunk } from "@syla/core";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authenticateDevice, DEVICE_CORS } from "@/lib/device-auth";
 import { parseArtifact } from "@/lib/parse";
@@ -140,10 +140,13 @@ export async function POST(request: NextRequest) {
       ? (embedded[0] as { code?: string | null } | undefined)?.code
       : (embedded as { code?: string | null } | null)?.code) ?? null;
 
+  // Boilerplate never reaches the index. Every exam contributes several
+  // scratch-paper pages, and they compete for slots on unrelated queries
+  // because they contain words like "graded".
   const chunks = buildChunks(parsed.pages, {
     courseCode,
     artifactTitle: artifact.title,
-  });
+  }).filter((c) => !isBoilerplateChunk(c.text));
 
   // Replace rather than merge. Re-parsing a changed file with stale chunks left
   // behind would let retrieval cite text that is no longer in the document.

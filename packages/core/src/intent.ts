@@ -31,6 +31,15 @@ export interface QueryIntent {
   recency: Axis;
   /** Whether to prefer authoritative sources harder than usual. */
   authority: Axis;
+  /**
+   * Whether the student is preparing for an assessment.
+   *
+   * This inverts the value of past exams. "Explain price elasticity" wants the
+   * lecture that teaches it and is actively hurt by a 2016 midterm; "what will
+   * the final ask" wants exactly those midterms. One static authority table
+   * cannot express both, so intent selects between them.
+   */
+  examPrep: boolean;
 }
 
 /** Deadlines, grades, status. Facts with exact answers. */
@@ -53,6 +62,15 @@ const MATERIAL = [
   /\b(example|derivation|proof|formula|equation)\b/i,
 ];
 
+/** Preparing for an assessment, where past papers become the best source. */
+const EXAM_PREP = [
+  /\b(study|studying|revise|revising|prep|preparing|practice|practise)\b/i,
+  /\bwhat('s| is| will be| should i expect)?\b.*\b(on|for)\b.*\b(exam|midterm|final|quiz|test)\b/i,
+  /\b(exam|midterm|final|quiz|test)\b.*\b(cover|include|ask|topics|scope|format)\b/i,
+  /\bpast (exam|paper|midterm|final)s?\b/i,
+  /\bquiz me\b/i,
+];
+
 /** "What changed", "recently", "this week": time-bounded questions. */
 const RECENCY_ON = [
   /\b(recent|recently|latest|new|update[ds]?|change[ds]?|announce)/i,
@@ -68,8 +86,16 @@ const CANONICAL = [/\b(what is|what are|define|definition of|meaning of)\b/i];
 const any = (patterns: RegExp[], text: string) => patterns.some((p) => p.test(text));
 
 export function classifyQuery(query: string): QueryIntent {
-  const structured = any(STRUCTURED, query);
+  const examPrep = any(EXAM_PREP, query);
+  let structured = any(STRUCTURED, query);
   const material = any(MATERIAL, query);
+
+  // "How is my grade calculated" is a policy question answered by the syllabus,
+  // not a lookup of a recorded score. Routing it as structured returned nothing
+  // at all, because no structured tool holds a grading scheme.
+  if (/\bhow\b.*\b(grade|grading|score)s?\b.*\b(calculat|comput|work|determin|weigh)/i.test(query)) {
+    structured = false;
+  }
 
   const intent: Intent =
     structured && material ? "mixed" : structured ? "structured" : "material";
@@ -96,7 +122,7 @@ export function classifyQuery(query: string): QueryIntent {
     ? "strong"
     : "on";
 
-  return { intent, recency, authority };
+  return { intent, recency, authority, examPrep };
 }
 
 /**

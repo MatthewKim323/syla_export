@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { buildChunks, detectMath, estimateTokens } from "@syla/core";
+import { buildChunks, detectMath, estimateTokens, isBoilerplateChunk } from "@syla/core";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authenticateDevice, DEVICE_CORS } from "@/lib/device-auth";
 import { LIMITS, rateLimit } from "@/lib/rate-limit";
@@ -75,10 +75,11 @@ export async function POST(request: NextRequest) {
       [{ page: null, text: artifact.raw_content as string, heading: artifact.title }],
       { courseCode, artifactTitle: artifact.title }
     );
-    if (!built.length) continue;
+    const usable = built.filter((c) => !isBoilerplateChunk(c.text));
+    if (!usable.length) continue;
 
     const { error } = await admin.from("chunks").insert(
-      built.map((c) => ({
+      usable.map((c) => ({
         user_id: userId,
         course_id: artifact.course_id,
         artifact_id: artifact.id,
@@ -93,7 +94,7 @@ export async function POST(request: NextRequest) {
         chunk_source: "body" as const,
       }))
     );
-    if (!error) chunksCreated += built.length;
+    if (!error) chunksCreated += usable.length;
   }
 
   // --- 2. embed ------------------------------------------------------------

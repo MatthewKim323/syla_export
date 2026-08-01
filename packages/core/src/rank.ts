@@ -133,11 +133,35 @@ export const AUTHORITY: Record<ArtifactKind, number> = {
   reading: 1.0, // authoritative on content, not on this course
   transcript: 0.95, // high recall, low precision, verbose
   note: 0.85, // student-authored, may be wrong
+  past_exam: 0.6, // see below
   other: 0.8,
 };
 
-export function applyAuthority(candidates: Candidate[]): Candidate[] {
-  return candidates.map((c) => ({ ...c, score: c.score * (AUTHORITY[c.kind] ?? 1) }));
+/**
+ * Past exams invert.
+ *
+ * Measured: with past exams at assignment-level authority, "what is price
+ * elasticity of demand" returned three exam solutions above the lecture that
+ * teaches it, and "where did the professor explain giffen goods" returned two
+ * midterms above the two slides that answer it literally. A worked 2016 problem
+ * mentions a concept without ever explaining it, which is precisely the wrong
+ * thing to hand someone asking what it means.
+ *
+ * For exam preparation the same documents are the single best source in the
+ * course, so the multiplier flips rather than being split across two tables.
+ */
+export const EXAM_PREP_AUTHORITY: Partial<Record<ArtifactKind, number>> = {
+  past_exam: 1.55,
+  assignment: 1.4,
+  slides: 1.15,
+};
+
+export function applyAuthority(candidates: Candidate[], examPrep = false): Candidate[] {
+  return candidates.map((c) => {
+    const base = AUTHORITY[c.kind] ?? 1;
+    const factor = examPrep ? (EXAM_PREP_AUTHORITY[c.kind] ?? base) : base;
+    return { ...c, score: c.score * factor };
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -168,6 +192,9 @@ export const RECENCY: Record<ArtifactKind, Decay> = {
   page: { halflifeDays: 60, coefficient: 0.5 },
   reading: { halflifeDays: 90, coefficient: 0.4 },
   other: { halflifeDays: 90, coefficient: 0.4 },
+  // Evergreen: a 2016 midterm is exactly as useful this year as last, so
+  // decaying it would bury the best revision material a course has.
+  past_exam: { halflifeDays: 0, coefficient: 0 },
   syllabus: { halflifeDays: 0, coefficient: 0 }, // evergreen
   rubric: { halflifeDays: 0, coefficient: 0 }, // evergreen
 };
@@ -199,9 +226,30 @@ export const MAX_PER_ARTIFACT = 3;
 export const JACCARD_THRESHOLD = 0.85;
 export const MAX_KIND_RATIO = 0.6;
 
+/**
+ * Tokens for similarity, normalised down to letters and digits.
+ *
+ * Raw whitespace splitting made near-identical slides look different. Measured:
+ * a course posted the same lecture twice and the two extractions rendered the
+ * same formula as "\u0394\ud835\udc5e q" and "\u0394\ud835\udc5e\ud835\udc5e q", producing distinct tokens and a
+ * similarity below the threshold. The student then saw the same slide twice.
+ *
+ * Short tokens are dropped because single letters are the index variables that
+ * differ most between extractions and carry the least meaning.
+ */
+function similarityTokens(text: string): Set<string> {
+  return new Set(
+    text
+      .toLowerCase()
+      .split(/\s+/)
+      .map((t) => t.replace(/[^a-z0-9]/g, ""))
+      .filter((t) => t.length > 2)
+  );
+}
+
 function jaccard(a: string, b: string): number {
-  const setA = new Set(a.toLowerCase().split(/\s+/).filter(Boolean));
-  const setB = new Set(b.toLowerCase().split(/\s+/).filter(Boolean));
+  const setA = similarityTokens(a);
+  const setB = similarityTokens(b);
   if (!setA.size || !setB.size) return 0;
   let intersection = 0;
   for (const token of setA) if (setB.has(token)) intersection++;
@@ -230,6 +278,19 @@ export function dedup(candidates: Candidate[], limit: number): Candidate[] {
     if (!unique.some((u) => jaccard(u.text, c.text) > JACCARD_THRESHOLD)) unique.push(c);
   }
   kept = unique;
+
+  // 2b. Same document, uploaded twice. Measured on a real course: 23 titles
+  //     existed as two files with different bytes, because the professor posted
+  //     an annotated copy alongside the original. Content hashing cannot catch
+  //     that, and to a student it is simply the same slide appearing twice.
+  //     Same title and same page is duplication regardless of what the bytes say.
+  const seenLocation = new Set<string>();
+  kept = kept.filter((c) => {
+    const key = `${c.courseId}|${c.artifactTitle}|${c.page ?? ""}`;
+    if (seenLocation.has(key)) return false;
+    seenLocation.add(key);
+    return true;
+  });
 
   // 3. Kind diversity, so an answer is not built entirely out of transcripts.
   //    Floored at 3: the ratio is right for a full result set and actively
