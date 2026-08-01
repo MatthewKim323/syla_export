@@ -128,6 +128,8 @@ export type IngestResponse = z.infer<typeof IngestResponse>;
  * without a resolvable source is a bug, not a degraded result.
  */
 export const Citation = z.object({
+  /** Our artifact uuid. Lets a client fetch the full document without a title lookup. */
+  artifactId: z.string(),
   artifact: z.string(),
   course: z.string(),
   kind: ArtifactKind,

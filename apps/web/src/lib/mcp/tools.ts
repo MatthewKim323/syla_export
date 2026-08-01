@@ -22,6 +22,8 @@ export interface ToolContext {
 
 export interface ToolDefinition {
   name: string;
+  /** Human-readable label. ChatGPT surfaces this in its tool picker. */
+  title: string;
   description: string;
   inputSchema: Record<string, unknown>;
   handler: (args: Record<string, unknown>, ctx: ToolContext) => Promise<unknown>;
@@ -71,6 +73,7 @@ const COURSE_ARG = {
 export const TOOLS: ToolDefinition[] = [
   {
     name: "list_courses",
+    title: "List connected courses",
     description:
       "List the student's connected courses with their codes, professors, and how much material Syla has indexed for each. Call this first when you do not know which course the student means, rather than guessing.",
     inputSchema: { type: "object", properties: {} },
@@ -110,6 +113,7 @@ export const TOOLS: ToolDefinition[] = [
 
   {
     name: "get_upcoming_assignments",
+    title: "Get assignments and due dates",
     description:
       "Get assignments and their due dates from the student's real Canvas data. ALWAYS use this for any question about deadlines, what is due, or what is coming up. Never answer a due-date question from search_course_materials: due dates live in structured records here, and a date inferred from lecture slides will be wrong.",
     inputSchema: {
@@ -195,6 +199,7 @@ export const TOOLS: ToolDefinition[] = [
 
   {
     name: "search_course_materials",
+    title: "Search course material",
     description:
       "Search the student's actual lecture slides, readings, announcements, and course pages. Use this for conceptual questions, explanations, and 'where did the professor cover X'. Every passage comes back with a citation naming the file and page, so quote the page number in your answer. Do NOT use this for due dates or grades.",
     inputSchema: {
@@ -232,6 +237,7 @@ export const TOOLS: ToolDefinition[] = [
 
   {
     name: "get_recent_announcements",
+    title: "Get recent announcements",
     description:
       "Get what the professor has announced recently, newest first. Use this for 'what changed', 'did I miss anything', or when a student mentions hearing about a change. Announcements frequently override the syllabus and are the most time-sensitive source in a course.",
     inputSchema: {
@@ -282,6 +288,7 @@ export const TOOLS: ToolDefinition[] = [
 
   {
     name: "get_course_overview",
+    title: "Get a course overview",
     description:
       "Get a course's identity and current state: professor, term, how much material is indexed, what is due next, and when Syla last synced. Useful for orienting before answering, and for telling the student when Syla's picture of a course is stale or thin.",
     inputSchema: {

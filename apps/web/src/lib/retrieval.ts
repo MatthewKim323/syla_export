@@ -231,6 +231,7 @@ export async function retrieve(options: RetrievalOptions): Promise<RetrievalOutc
 
 function toPassage(c: Candidate): Passage {
   const citation: Citation = {
+    artifactId: c.artifactId,
     artifact: c.artifactTitle,
     course: c.courseCode ?? "",
     kind: c.kind,
