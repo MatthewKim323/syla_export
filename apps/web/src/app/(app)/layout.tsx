@@ -5,6 +5,9 @@ import { getAccount } from "@/lib/queries";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const account = await getAccount();
   if (!account) redirect("/login");
+  // Signed in but not admitted. Authentication is not entitlement, and every
+  // account that reaches the product can spend money on embeddings and storage.
+  if (account.accessStatus !== "approved") redirect("/pending");
 
   return (
     <div className="flex h-screen overflow-hidden bg-canvas">

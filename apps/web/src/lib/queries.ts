@@ -16,6 +16,8 @@ export interface Account {
   email: string;
   tier: Tier;
   limits: PlanLimits;
+  /** Authentication proves identity; this is the separate question of entitlement. */
+  accessStatus: "pending" | "approved" | "denied";
 }
 
 export interface CourseRow {
@@ -48,13 +50,19 @@ export async function getAccount(): Promise<Account | null> {
 
   const { data } = await supabase
     .from("users")
-    .select("id, email, tier")
+    .select("id, email, tier, access_status")
     .eq("auth_user_id", user.id)
     .single();
 
   if (!data) return null;
   const tier = data.tier as Tier;
-  return { id: data.id, email: data.email, tier, limits: limitsFor(tier) };
+  return {
+    id: data.id,
+    email: data.email,
+    tier,
+    limits: limitsFor(tier),
+    accessStatus: data.access_status,
+  };
 }
 
 export async function getCourses(): Promise<CourseRow[]> {

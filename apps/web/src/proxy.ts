@@ -51,6 +51,8 @@ export async function proxy(request: NextRequest) {
   const isPublic =
     pathname.startsWith("/api") ||
     pathname.startsWith("/login") ||
+    pathname.startsWith("/waitlist") ||
+    pathname.startsWith("/pending") ||
     pathname.startsWith("/auth");
 
   if (!user && !isPublic) {

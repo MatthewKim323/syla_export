@@ -175,8 +175,11 @@ function LoginForm() {
         )}
 
         <p className="mt-4 px-1 text-[12.5px] leading-relaxed text-ink-faint">
-          Syla never receives your Canvas password. It reads your courses through the session you
-          already have, in your own browser.
+          Syla is invite-only right now.{" "}
+          <a href="/waitlist" className="text-accent hover:text-accent-ink">
+            Request access
+          </a>
+          . It never receives your Canvas password.
         </p>
       </div>
     </div>

@@ -31,11 +31,20 @@ export async function authenticateDevice(
   const admin = createAdminClient();
   const { data } = await admin
     .from("devices")
-    .select("id, user_id")
+    .select("id, user_id, users!inner(access_status)")
     .eq("token_hash", hashToken(token))
     .maybeSingle();
 
   if (!data) return null;
+
+  // Checked here rather than only in the UI. The extension never sees a page,
+  // so a gate that lives in a layout does not exist as far as ingest is
+  // concerned, and ingest is the expensive path.
+  const owner = data.users as unknown;
+  const status = Array.isArray(owner)
+    ? (owner[0] as { access_status?: string } | undefined)?.access_status
+    : (owner as { access_status?: string } | null)?.access_status;
+  if (status !== "approved") return null;
 
   // Fire and forget: a failed heartbeat should never fail the request it
   // belongs to. Powers "last seen" in the dashboard and stale-device cleanup.
