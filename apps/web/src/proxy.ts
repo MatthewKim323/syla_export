@@ -50,6 +50,10 @@ export async function proxy(request: NextRequest) {
   // removes the failure mode instead of patching each instance.
   const isPublic =
     pathname.startsWith("/api") ||
+    // The Chrome Web Store requires the privacy policy to be publicly readable
+    // at the URL declared on the listing. Behind auth it redirects a reviewer
+    // to /login, which reads as no policy at all and fails review.
+    pathname.startsWith("/privacy") ||
     pathname.startsWith("/login") ||
     pathname.startsWith("/waitlist") ||
     pathname.startsWith("/pending") ||

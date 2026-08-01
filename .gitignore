@@ -15,3 +15,8 @@ build/
 next-env.d.ts
 tsconfig.tsbuildinfo
 .gstack/
+.vercel
+.env*
+
+# supabase cli scratch
+supabase/.temp/

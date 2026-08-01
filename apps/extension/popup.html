@@ -263,6 +263,21 @@
         color: #64748b;
         margin-left: 6px;
       }
+      .legal {
+        margin-top: 12px;
+        padding-top: 10px;
+        border-top: 1px solid #e8eef7;
+        font-size: 10.5px;
+        line-height: 1.5;
+        color: #94a3b8;
+      }
+      .legal a {
+        color: #2563eb;
+        text-decoration: none;
+      }
+      .legal a:hover {
+        text-decoration: underline;
+      }
       pre {
         max-height: 180px;
         overflow: auto;
@@ -329,6 +344,15 @@
     <div id="footer" hidden>
       <div class="rule"></div>
       <button id="signout" class="link">Sign out of Syla</button>
+    </div>
+
+    <!-- Always visible, signed in or out. Store policy requires that data
+         handling is disclosed in the product itself and not only in a policy
+         hosted somewhere the student never goes. -->
+    <div class="legal">
+      Syla reads only the Canvas courses you select, and only from the Canvas tab
+      you open it on. It never sees your Canvas password.
+      <a href="https://syla-nine.vercel.app/privacy" target="_blank" rel="noreferrer">Privacy</a>
     </div>
 
     <script src="config.js"></script>
