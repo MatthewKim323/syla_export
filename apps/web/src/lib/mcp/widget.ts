@@ -3,8 +3,7 @@ import "server-only";
 /**
  * The Syla card that renders inside a ChatGPT conversation.
  *
- * ChatGPT loads this as an MCP resource with MIME `text/html;profile=mcp-app`
- * and runs it in a sandboxed iframe. A tool points at it through
+ * ChatGPT loads this as an MCP resource and runs it in a sandboxed iframe. A tool points at it through
  * `_meta["openai/outputTemplate"]`, and the tool's output is delivered to the
  * frame rather than fetched by it.
  *
@@ -18,8 +17,16 @@ import "server-only";
  * by hand.
  */
 
-export const WIDGET_URI = "ui://syla/search-results.html";
-export const WIDGET_MIME = "text/html;profile=mcp-app";
+/*
+ * ChatGPT renders a widget only when the resource is served as
+ * `text/html+skybridge` under the `ui://widget/` scheme. The MCP Apps standard
+ * MIME `text/html;profile=mcp-app` is accepted as a compatibility alias for
+ * structured-content references, but it does not make ChatGPT draw anything,
+ * and it fails silently: the resource resolves, the tool metadata validates,
+ * and no card appears with no error anywhere to say why.
+ */
+export const WIDGET_URI = "ui://widget/syla-search.html";
+export const WIDGET_MIME = "text/html+skybridge";
 
 const COMPONENT = String.raw`
 const $ = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x) e.textContent = x; return e; };
