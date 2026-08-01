@@ -47,7 +47,14 @@ const STRUCTURED = [
   /\b(when|what time|what date)\b.*\b(due|deadline|exam|midterm|final|quiz|submit)/i,
   /\b(due|deadline)s?\b/i,
   /\bwhat('s| is| do i have)?\s*(due|coming up|left|next)\b/i,
-  /\b(my )?(grade|score|mark)s?\b/i,
+  // Recorded values only. Grade *composition* is handled separately below,
+  // because "what percent of my grade is the final" and "what did I get on
+  // problem set 4" are opposite questions that share the word "grade".
+  /\bwhat('s| is| are)?\s+my\s+(current\s+)?(grade|score|mark)s?\b/i,
+  /\bwhat did i (get|score|make)\b/i,
+  /\b(my )?(score|grade) on\b/i,
+  /\bdid i (pass|fail)\b/i,
+  /\bam i passing\b/i,
   /\b(did i|have i)\s+(submit|turn in|hand in)/i,
   /\bhow many points\b/i,
   /\b(overdue|late|missing)\s+(work|assignment)/i,
@@ -90,12 +97,23 @@ export function classifyQuery(query: string): QueryIntent {
   let structured = any(STRUCTURED, query);
   const material = any(MATERIAL, query);
 
-  // "How is my grade calculated" is a policy question answered by the syllabus,
-  // not a lookup of a recorded score. Routing it as structured returned nothing
-  // at all, because no structured tool holds a grading scheme.
-  if (/\bhow\b.*\b(grade|grading|score)s?\b.*\b(calculat|comput|work|determin|weigh)/i.test(query)) {
-    structured = false;
-  }
+  // Grade composition is a policy question, answered by the syllabus or the
+  // course-information slides, not by any structured record. Measured: routing
+  // these as structured returned nothing at all, because no structured tool
+  // holds a grading scheme.
+  //
+  // The distinction is what is being asked for, not whether the word "grade"
+  // appears. "What did I get on problem set 4" wants a recorded value; "what
+  // percent of my grade is the final" wants the scheme itself.
+  const COMPOSITION = [
+    /\bhow\b.*\b(grade|grading|score)s?\b.*\b(calculat|comput|work|determin|weigh)/i,
+    /\bwhat\s+(percent|percentage|fraction|proportion|share)\b/i,
+    /\bhow much\b.*\b(worth|count|weigh)/i,
+    /\b(grading|grade)\s+(policy|scheme|breakdown|structure|weight)/i,
+    /\b(weighted|weighting)\b/i,
+    /\bworth\b.*\b(percent|%|of (my|the) grade)/i,
+  ];
+  if (any(COMPOSITION, query)) structured = false;
 
   const intent: Intent =
     structured && material ? "mixed" : structured ? "structured" : "material";
