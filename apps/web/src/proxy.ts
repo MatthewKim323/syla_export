@@ -50,6 +50,14 @@ export async function proxy(request: NextRequest) {
   // removes the failure mode instead of patching each instance.
   const isPublic =
     pathname.startsWith("/api") ||
+    // OAuth discovery. A client that has never seen Syla reads these before it
+    // has any way to be signed in, so redirecting them to /login makes the
+    // whole flow unreachable: the client gets an HTML login page where it
+    // expected JSON and reports Syla as broken with no usable error.
+    pathname.startsWith("/.well-known") ||
+    // Reached when a connection request could not be trusted. Bouncing that to
+    // /login replaces a clear explanation with a confusing one.
+    pathname.startsWith("/oauth/error") ||
     // The Chrome Web Store requires the privacy policy to be publicly readable
     // at the URL declared on the listing. Behind auth it redirects a reviewer
     // to /login, which reads as no policy at all and fails review.

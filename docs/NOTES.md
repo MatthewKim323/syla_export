@@ -34,8 +34,9 @@ The transcript is not the product. The notes are.
 
 | Decision | Choice | Why |
 |---|---|---|
-| Slide input | The PDF itself, as a document block | Slides are visual. Text extraction already mangles maths on the econ decks (astral-plane characters, surrogate pairs). Vision over the page sees the graph, the layout, and the notation as rendered. |
-| Page images | Not rendered by us | `unpdf` page rasterisation needs a canvas binding on Vercel. Native PDF document input removes the dependency entirely. |
+| Slide input | Extracted text for every page, plus the PDF itself for the ~10% of pages the text layer cannot represent | Measured: a slide page is 112 tokens of text and a rendered page image is 4,784. Sending the whole deck as a document pays ~40x for something the text layer already gives up for free. See §2. |
+| Which pages get vision | Pages with no extractable text, plus `math_score >= 0.3` | Both signals already exist. `0007_math_density.sql` was written for exactly this. |
+| Page images | Never rendered by us | The flagged pages are split out with `pdf-lib` and sent as a document subset. Pure JavaScript, so no canvas binding on Vercel. |
 | Output shape | Structured outputs, not markdown | The note renders into a designed UI, is chunked back into the index, and must guarantee every section carries a slide page. A prose blob guarantees nothing. |
 | Generation timing | Lazy, on first open, plus a pre-warm of the two most recent lectures per active course | Eagerly generating every lecture of every course is the single largest cost in the product and most of it is never read. |
 | Transcript source | The captions Panopto and Kaltura already generated, fetched by the extension in the student's own session | Free, already timestamped, and the same trust posture as the Canvas `/api/v1` bet. ASR is the fallback, not the default. |
@@ -45,36 +46,101 @@ The transcript is not the product. The notes are.
 
 ## 2. COST, WHICH DRIVES EVERYTHING
 
-A 40-slide deck sent as a PDF document is roughly 80k input tokens. Note output
-is roughly 6k.
+### 2.1 Measured, not estimated
 
-| Model | In / out per MTok | Per lecture | 25 lectures × 5 courses |
+Against the real corpus (87 slide decks, 1,971 pages, ECON 10A and PSTAT 100):
+
+| | |
+|---|---|
+| Mean deck | **2,544 text tokens over 22.7 pages** |
+| Median deck | 1,849 tokens |
+| Mean page | **112 tokens** |
+| Pages yielding no extractable text | 64 of 1,971, **3.2%** |
+| Pages with `math_score >= 0.3` | **7.5%** |
+
+**Slides are sparse.** A page of lecture slides is a heading and five bullets,
+not a page of prose. The instinct to send the whole deck to a vision model is
+paying a hundred times over for something the text layer already gives up for
+free.
+
+### 2.2 What a page actually costs
+
+Claude's native PDF input bills **both** halves of every page: the extracted
+text layer, plus the page rendered as an image at roughly 4,784 tokens on the
+high-resolution tier that Opus 5 and Sonnet 5 sit in. So on a mean deck:
+
+| Input strategy | Input tokens | Notes |
+|---|---|---|
+| Whole deck as PDF | ~111,000 | 22.7 pages × 4,784 image, plus text |
+| Text only | ~4,000 | 2,544 deck + ~1,500 course context |
+| Text + vision on flagged pages only | ~15,000 | ~10% of pages sent as a page subset |
+
+Output is ~3,000 tokens either way.
+
+### 2.3 Per lecture
+
+| Approach | Haiku 4.5 | Sonnet 5 | Opus 5 |
 |---|---|---|---|
-| Opus 5 | $5 / $25 | ~$0.55 | ~$69 |
-| Sonnet 5 | $3 / $15 (intro $2 / $10) | ~$0.33 | ~$41 |
-| Sonnet 5, batch | 50% off | ~$0.17 | ~$21 |
+| Whole deck as PDF | — | $0.38 | $0.63 |
+| Text only | $0.019 | $0.057 | $0.095 |
+| **Text + selective vision** | **$0.030** | **$0.090** | **$0.150** |
 
-Pro is $8/month. **Eagerly generating a semester loses money on every single
-Pro user**, at any model, by a factor of two to eight.
+**Output is the dominant cost on the text paths**, roughly 79% of the bill on
+Sonnet 5. The single biggest lever is therefore not the model and not the
+images: it is how long the note is. A 2,000-token note instead of 3,000 is a
+third off, and a note that pads is worse to read anyway.
 
-Four mitigations, all required:
+### 2.4 The strategy
+
+**Text first, vision only where the text is known to be lying.** Two triggers,
+both of which already exist in the schema:
+
+1. **A page with no extractable text.** 3.2% of pages. Almost always a graph, a
+   diagram, or a rendered equation.
+2. **`math_score >= 0.3`.** 7.5% of pages. PDF maths extraction is exactly what
+   produced the astral-plane characters and surrogate-pair failures on the econ
+   decks, so a high score means the extracted text is not trustworthy.
+
+`0007_math_density.sql` already says this out loud: *"Recovery (a vision pass)
+is roughly a hundred times the cost of embedding and runs only where this score
+says there is something to recover."* The architecture was anticipated; this is
+its first real consumer.
+
+Flagged pages are sent by **splitting the PDF to just those pages with
+`pdf-lib`** and passing the subset as a document block. Pure JavaScript, no
+canvas binding, no native dependency on Vercel. Rasterising ourselves at a
+lower resolution would cut the vision slice by a further 3x and is the fallback
+if the flagged ratio turns out higher than measured.
+
+On top of that, four multipliers:
 
 1. **Lazy generation.** Notes are written when a student first opens that
-   lecture. Cached forever, keyed on the deck's `content_hash`, so a re-sync of
-   an unchanged file is free.
-2. **Pre-warm two per course.** The most recent two lectures of each active
-   course are generated ahead of time, because those are the ones a student
-   opens. Everything older is written on demand.
-3. **Batch for backfill.** Pre-warm runs through the Batches API at 50%. It is
-   not latency-sensitive.
+   lecture. Cached forever on the deck's `content_hash`, so re-sync is free.
+   Students open maybe a third of their lectures, so this is roughly a 3x cut.
+2. **Pre-warm two per course** through the Batches API at 50%. Those are the
+   lectures a student actually opens; everything older waits to be asked for.
+3. **Prompt caching** on the course context block, which is identical across
+   every lecture of a course.
 4. **A metered ceiling.** `notesPerMonth` in `packages/core/src/plans.ts`,
-   enforced where the generation actually happens, same shape as
-   `maxFileBytes`. Free: 3 (enough to feel it). Pro: 60. Plus: 150.
+   enforced where the tokens are actually spent, same shape as `maxFileBytes`.
 
-Realistic Pro usage of 15 to 25 notes a month lands at $5 to $8 of inference on
-Sonnet 5, which is still thin. **Revisit the $8 price for Pro once real usage
-exists.** `docs/BILLING.md` modelled $8 against retrieval costs alone, before
-this feature existed, and that model is now out of date.
+### 2.5 Where that lands
+
+125 notes (5 courses × 25 lectures), selective vision, lazily generated at a 35%
+open rate, half of the pre-warm batched:
+
+| | Per semester | Per month |
+|---|---|---|
+| Haiku 4.5 | ~$1.30 | ~$0.35 |
+| Sonnet 5 | ~$4.00 | ~$1.00 |
+| Opus 5 | ~$6.60 | ~$1.70 |
+
+Against $8/month Pro, all three work. Against the whole-deck-as-PDF approach at
+$47 to $79 a semester, none of them did.
+
+`docs/BILLING.md` still needs revisiting, but the conclusion has flipped: notes
+are affordable at the current price, and the earlier claim that they lose money
+on every Pro user was an artifact of a bad input estimate.
 
 ---
 

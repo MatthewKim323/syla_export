@@ -1,25 +1,27 @@
 import Link from "next/link";
-import { Check, Laptop, Link2, Plug, ShieldCheck } from "lucide-react";
-import { getAccount, getDevices, getGrants, timeAgo } from "@/lib/queries";
+import { Laptop, Plug, ShieldCheck } from "lucide-react";
+import { getAccount, getAssistantConnections, getDevices, timeAgo } from "@/lib/queries";
 import { DisconnectDevice } from "@/components/DisconnectDevice";
 import { DeleteAccount } from "@/components/DeleteAccount";
 import { Billing } from "@/components/Billing";
+import { AssistantConnect } from "@/components/AssistantConnect";
+import { headers } from "next/headers";
 
 export const dynamic = "force-dynamic";
 
-const ASSISTANTS = [
-  { id: "claude", name: "Claude", detail: "Connect Syla as an MCP connector" },
-  { id: "chatgpt", name: "ChatGPT", detail: "Connect Syla as an app" },
-];
-
 export default async function ConnectionsPage() {
-  const [account, devices, grants] = await Promise.all([
+  const [account, devices, assistants, headerList] = await Promise.all([
     getAccount(),
     getDevices(),
-    getGrants(),
+    getAssistantConnections(),
+    headers(),
   ]);
 
-  const grantFor = (id: string) => grants.find((g) => g.platform === id);
+  // Built from the request so a preview deployment hands out its own URL rather
+  // than pointing every student's assistant at production.
+  const host = headerList.get("x-forwarded-host") ?? headerList.get("host") ?? "syla-nine.vercel.app";
+  const proto = host.startsWith("localhost") ? "http" : "https";
+  const mcpUrl = `${proto}://${host}/api/mcp`;
 
   return (
     <div className="mx-auto max-w-4xl px-8 py-12">
@@ -71,40 +73,9 @@ export default async function ConnectionsPage() {
       )}
 
       <div className="label-mono mb-3 mt-9">Assistants</div>
-      <div className="card divide-y divide-[var(--color-line-soft)] p-1">
-        {ASSISTANTS.map((a) => {
-          const grant = grantFor(a.id);
-          return (
-            <div key={a.id} className="flex items-center justify-between px-4 py-3.5">
-              <div className="flex items-center gap-3">
-                <span
-                  className={`grid h-8 w-8 place-items-center rounded-xl ${
-                    grant ? "bg-accent-soft text-accent-ink" : "bg-surface-2 text-ink-faint"
-                  }`}
-                >
-                  {grant ? <Check size={15} /> : <Link2 size={15} />}
-                </span>
-                <div>
-                  <div className="text-[14px] font-medium text-ink">{a.name}</div>
-                  <div className="text-[13px] text-ink-soft">
-                    {grant ? `Last used ${timeAgo(grant.last_used_at)}` : a.detail}
-                  </div>
-                </div>
-              </div>
-              {grant ? (
-                <span className="label-mono">Connected</span>
-              ) : (
-                <span className="rounded-full border border-line px-3 py-1.5 text-[13px] font-medium text-ink-faint">
-                  Not available yet
-                </span>
-              )}
-            </div>
-          );
-        })}
-      </div>
+      <AssistantConnect mcpUrl={mcpUrl} connections={assistants} />
       <p className="mt-2 px-1 text-[12.5px] text-ink-faint">
-        Assistant connections open once the MCP server ships.
-        {account && ` Your plan allows ${account.limits.llmIntegrations}.`}
+        {account && `Your plan allows ${account.limits.llmIntegrations} connected ${account.limits.llmIntegrations === 1 ? "assistant" : "assistants"}.`}
       </p>
 
       <div className="mt-9 flex items-start gap-3 rounded-2xl border border-line bg-sidebar px-5 py-4">

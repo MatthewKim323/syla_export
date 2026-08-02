@@ -213,3 +213,48 @@ export function timeAgo(iso: string | null): string {
   const days = Math.floor(hours / 24);
   return days === 1 ? "yesterday" : `${days}d ago`;
 }
+
+export interface AssistantConnection {
+  clientId: string;
+  name: string;
+  connectedAt: string;
+  lastUsedAt: string | null;
+}
+
+/**
+ * Assistants currently holding a live OAuth token.
+ *
+ * Grouped by client rather than listed per token: a student thinks in terms of
+ * "Claude is connected", not "Claude holds one access and one refresh token,
+ * and rotated twice this week".
+ */
+export async function getAssistantConnections(): Promise<AssistantConnection[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("oauth_tokens")
+    .select("client_id, created_at, last_used_at, oauth_clients(client_name)")
+    .is("revoked_at", null)
+    .order("created_at", { ascending: false });
+
+  const byClient = new Map<string, AssistantConnection>();
+  for (const row of data ?? []) {
+    const clientId = row.client_id as string;
+    const c = row.oauth_clients as unknown;
+    const name =
+      (Array.isArray(c) ? (c[0] as { client_name?: string })?.client_name : (c as { client_name?: string } | null)?.client_name) ??
+      "An assistant";
+
+    const existing = byClient.get(clientId);
+    if (!existing) {
+      byClient.set(clientId, {
+        clientId,
+        name,
+        connectedAt: row.created_at as string,
+        lastUsedAt: (row.last_used_at as string | null) ?? null,
+      });
+    } else if (row.last_used_at && (!existing.lastUsedAt || row.last_used_at > existing.lastUsedAt)) {
+      existing.lastUsedAt = row.last_used_at as string;
+    }
+  }
+  return [...byClient.values()];
+}
