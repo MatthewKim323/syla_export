@@ -28,6 +28,15 @@ check("talks to the worker instead", source.includes("chrome.runtime.sendMessage
 check("hides when signed out", /signedIn\s*\|\|\s*state\.enabled === false/.test(source) || source.includes("!state?.signedIn"));
 check("respects the persistent off switch", source.includes("state.enabled === false"));
 check("turn off is persisted through the worker", source.includes("syla:setPanelEnabled"));
+check("assignments can be picked", source.includes('type: "syla:updatePanel"') && source.includes("assignmentId"));
+check("picking one prefills rather than sends", source.includes("prefillComposer") && !/form\.requestSubmit|click\(\)/.test(source));
+check("prefill failure is survivable", /catch\s*{[^}]*context is set/.test(source));
+check("assignment titles are escaped before innerHTML", source.includes("function escape("));
+check("accent is applied as a CSS variable, not injected markup", source.includes('setProperty("--accent"'));
+check("preferences persist to the account", source.includes('body: { prefs:'));
+check("settings panel exists", source.includes("showSettings"));
+check("motion is transform and opacity only", !/transition:[^;]*\b(width|height|top|left|margin)\b/.test(source));
+check("respects reduced motion", source.includes("prefers-reduced-motion"));
 check("collapsed by default", /let open = false/.test(source));
 check("sits bottom right", /right:\s*20px/.test(source) && /bottom:\s*20px/.test(source));
 check("follows ChatGPT's theme, not the OS alone", source.includes('classList.contains("dark")'));
@@ -39,6 +48,8 @@ check("survives an orphaned extension port", source.includes("chrome.runtime.las
 
 const bg = readFileSync(join(here, "../../extension/background.js"), "utf8");
 check("worker answers the off switch", bg.includes("syla:setPanelEnabled"));
+check("worker passes partial panel updates through", bg.includes("syla:updatePanel"));
+check("older panel builds still work", bg.includes("syla:setActiveCourse"));
 check("worker keeps the permission when turned off", !/permissions\.remove/.test(bg));
 check("worker short-circuits when disabled", bg.includes("panelEnabled === false"));
 

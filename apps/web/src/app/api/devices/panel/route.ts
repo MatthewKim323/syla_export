@@ -7,8 +7,37 @@ import { authenticateDevice, DEVICE_CORS } from "@/lib/device-auth";
  *
  * The panel sits on top of someone else's application and re-renders whenever
  * that application navigates, so it cannot afford four requests. Courses, the
- * active one, the next deadline, and sync freshness all come back together.
+ * active one, assignments to work on, preferences, and sync freshness all come
+ * back together.
  */
+
+/** Display only. Validated so a malformed value cannot reach the page. */
+const POSITIONS = new Set(["bottom-right", "bottom-left", "top-right"]);
+const COLLAPSED = new Set(["course", "deadline", "mark"]);
+
+function cleanPrefs(raw: unknown): Record<string, string> {
+  const p = (raw ?? {}) as Record<string, unknown>;
+  const out: Record<string, string> = {};
+
+  // Hex only, and normalised. This value is written straight into a stylesheet
+  // inside the page, so anything that is not a colour has no business reaching
+  // it: `red; behavior: url(...)` is a stylesheet injection, not a preference.
+  const accent = typeof p.accent === "string" ? p.accent.trim() : "";
+  if (/^#[0-9a-fA-F]{6}$/.test(accent)) out.accent = accent.toLowerCase();
+
+  if (typeof p.position === "string" && POSITIONS.has(p.position)) out.position = p.position;
+  if (typeof p.collapsed === "string" && COLLAPSED.has(p.collapsed)) out.collapsed = p.collapsed;
+  return out;
+}
+
+const codeOf = (row: { courses?: unknown }): string | null => {
+  const c = row.courses as unknown;
+  return (
+    (Array.isArray(c) ? (c[0] as { code?: string })?.code : (c as { code?: string } | null)?.code) ??
+    null
+  );
+};
+
 export async function OPTIONS() {
   return new NextResponse(null, { status: 204, headers: DEVICE_CORS });
 }
@@ -20,9 +49,14 @@ export async function GET(request: NextRequest) {
   }
   const { userId } = identity;
   const admin = createAdminClient();
+  const now = new Date().toISOString();
 
-  const [{ data: user }, { data: courses }, { data: due }] = await Promise.all([
-    admin.from("users").select("active_course_id").eq("id", userId).single(),
+  const [{ data: user }, { data: courses }, { data: upcoming }] = await Promise.all([
+    admin
+      .from("users")
+      .select("active_course_id, active_assignment_id, panel_prefs")
+      .eq("id", userId)
+      .single(),
     admin
       .from("courses")
       .select("id, code, name, last_synced_at")
@@ -30,39 +64,60 @@ export async function GET(request: NextRequest) {
       .order("code"),
     admin
       .from("assignments")
-      .select("title, due_at, course_id, courses(code)")
+      .select("id, title, due_at, course_id, courses(code)")
       .eq("user_id", userId)
       .is("submitted_at", null)
-      .gte("due_at", new Date().toISOString())
+      .not("due_at", "is", null)
+      .gte("due_at", now)
       .order("due_at")
-      .limit(1),
+      .limit(8),
   ]);
 
-  const next = due?.[0];
-  const lastSynced = (courses ?? [])
-    .map((c) => c.last_synced_at as string | null)
-    .filter(Boolean)
-    .sort()
-    .at(-1) ?? null;
+  // A finished term has nothing upcoming, and an empty dropdown is a dead end.
+  // Falling back to the most recent dated work means there is always something
+  // to pick up, which is also what a student revising over a break wants.
+  let assignments = upcoming ?? [];
+  if (!assignments.length) {
+    const { data: recent } = await admin
+      .from("assignments")
+      .select("id, title, due_at, course_id, courses(code)")
+      .eq("user_id", userId)
+      .not("due_at", "is", null)
+      .lt("due_at", now)
+      .order("due_at", { ascending: false })
+      .limit(8);
+    assignments = recent ?? [];
+  }
+
+  const lastSynced =
+    (courses ?? [])
+      .map((c) => c.last_synced_at as string | null)
+      .filter(Boolean)
+      .sort()
+      .at(-1) ?? null;
+
+  const first = (upcoming ?? [])[0];
 
   return NextResponse.json(
     {
       signedIn: true,
       activeCourseId: user?.active_course_id ?? null,
+      activeAssignmentId: user?.active_assignment_id ?? null,
+      prefs: cleanPrefs(user?.panel_prefs),
       courses: (courses ?? []).map((c) => ({
         id: c.id,
         code: c.code ?? c.name,
         lastSyncedAt: c.last_synced_at,
       })),
-      nextDeadline: next
-        ? {
-            title: next.title,
-            dueAt: next.due_at,
-            course:
-              (Array.isArray(next.courses)
-                ? (next.courses[0] as { code?: string })?.code
-                : (next.courses as { code?: string } | null)?.code) ?? null,
-          }
+      assignments: assignments.map((a) => ({
+        id: a.id,
+        title: a.title,
+        dueAt: a.due_at,
+        courseId: a.course_id,
+        course: codeOf(a),
+      })),
+      nextDeadline: first
+        ? { id: first.id, title: first.title, dueAt: first.due_at, course: codeOf(first) }
         : null,
       lastSyncedAt: lastSynced,
     },
@@ -70,7 +125,12 @@ export async function GET(request: NextRequest) {
   );
 }
 
-/** Set, or clear, the course the student is working in. */
+/**
+ * Update what the student is working on, or how the panel looks.
+ *
+ * Every field is optional and applied only when present, so the panel can send
+ * one change without restating the rest of its state.
+ */
 export async function PUT(request: NextRequest) {
   const identity = await authenticateDevice(request);
   if (!identity) {
@@ -79,35 +139,79 @@ export async function PUT(request: NextRequest) {
   const { userId } = identity;
 
   const body = await request.json().catch(() => ({}));
-  const courseId = body?.courseId ? String(body.courseId) : null;
-
   const admin = createAdminClient();
+  const patch: Record<string, unknown> = {};
 
-  // Ownership check. Without it a guessed uuid would scope this student's
-  // answers to another student's course, and every tool downstream trusts
-  // this value as a filter.
-  if (courseId) {
-    const { data: owned } = await admin
-      .from("courses")
-      .select("id")
-      .eq("id", courseId)
-      .eq("user_id", userId)
-      .maybeSingle();
-    if (!owned) {
-      return NextResponse.json({ error: "course_not_found" }, { status: 404, headers: DEVICE_CORS });
+  if ("courseId" in body) {
+    const courseId = body.courseId ? String(body.courseId) : null;
+    // Ownership check. Without it a guessed uuid would scope this student's
+    // answers to another student's course, and every tool trusts this value as
+    // a filter downstream.
+    if (courseId) {
+      const { data: owned } = await admin
+        .from("courses")
+        .select("id")
+        .eq("id", courseId)
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (!owned) {
+        return NextResponse.json(
+          { error: "course_not_found" },
+          { status: 404, headers: DEVICE_CORS }
+        );
+      }
     }
+    patch.active_course_id = courseId;
+    patch.active_course_set_at = new Date().toISOString();
+    // Choosing a course by hand abandons whatever assignment was active,
+    // rather than leaving a task from a different class attached to it.
+    if (!("assignmentId" in body)) patch.active_assignment_id = null;
   }
 
-  const { error } = await admin
-    .from("users")
-    .update({ active_course_id: courseId, active_course_set_at: new Date().toISOString() })
-    .eq("id", userId);
+  if ("assignmentId" in body) {
+    const assignmentId = body.assignmentId ? String(body.assignmentId) : null;
+    if (assignmentId) {
+      const { data: owned } = await admin
+        .from("assignments")
+        .select("id, course_id")
+        .eq("id", assignmentId)
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (!owned) {
+        return NextResponse.json(
+          { error: "assignment_not_found" },
+          { status: 404, headers: DEVICE_CORS }
+        );
+      }
+      // Working on an assignment implies working in its course. Setting both
+      // together stops them disagreeing, which would scope retrieval to one
+      // course while the panel names a task from another.
+      patch.active_course_id = owned.course_id;
+      patch.active_course_set_at = new Date().toISOString();
+    }
+    patch.active_assignment_id = assignmentId;
+  }
 
+  if ("prefs" in body) {
+    const { data: current } = await admin
+      .from("users")
+      .select("panel_prefs")
+      .eq("id", userId)
+      .single();
+    // Merged, not replaced, so changing the accent does not wipe the position.
+    patch.panel_prefs = { ...cleanPrefs(current?.panel_prefs), ...cleanPrefs(body.prefs) };
+  }
+
+  if (!Object.keys(patch).length) {
+    return NextResponse.json({ error: "nothing_to_update" }, { status: 400, headers: DEVICE_CORS });
+  }
+
+  const { error } = await admin.from("users").update(patch).eq("id", userId);
   if (error) {
     return NextResponse.json(
-      { error: "could_not_set", detail: error.message },
+      { error: "could_not_update", detail: error.message },
       { status: 500, headers: DEVICE_CORS }
     );
   }
-  return NextResponse.json({ activeCourseId: courseId }, { headers: DEVICE_CORS });
+  return NextResponse.json({ ok: true }, { headers: DEVICE_CORS });
 }

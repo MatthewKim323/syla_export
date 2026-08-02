@@ -1,23 +1,23 @@
 /**
- * The Syla pill, bottom right of ChatGPT.
+ * The Syla pill, floating on ChatGPT.
  *
- * Collapsed to a small mark by default and expanded on click. A permanent bar
- * competes with the application it sits on: ChatGPT's own header owns the top
- * of the window, and anything parked there is both in the way and first to
- * break when they move something. A pill in the corner is the conventional
- * place for a helper, is never contested, and stays quiet while the student is
- * using ChatGPT for anything other than coursework.
+ * Collapsed to a small mark by default, expanding into a card. A permanent bar
+ * competes with the application it sits on: ChatGPT owns the top of the window,
+ * anything parked there is in the way, and it is the first thing to break when
+ * they move their header. A pill in a corner is the conventional place for a
+ * helper and is never contested.
  *
- * Styled to their palette rather than Syla's. On someone else's page, brand
- * colour reads as an advert; matching the host reads as infrastructure. The one
- * piece of Syla blue is the mark itself, which is enough to say who is doing
- * the work.
+ * Styled to their palette, not Syla's, except for one accent the student
+ * chooses. On someone else's page a brand colour reads as an advert; matching
+ * the host reads as infrastructure.
  *
- * Everything lives in a closed shadow root: their CSS cannot reach in, and
- * nothing here leaks out onto their layout.
+ * Motion is hand-written rather than a library, because the extension ships raw
+ * files with no build step and a reviewer can read every line. Everything
+ * animates transform and opacity only, so it never lays out mid-frame, and the
+ * whole vocabulary is one spring curve at three durations.
  *
  * No device token is ever read here. This shares a page with an application we
- * do not control, so every call goes through the service worker.
+ * do not control; every call goes through the service worker.
  */
 
 (() => {
@@ -28,9 +28,9 @@
     new Promise((resolve) => {
       try {
         chrome.runtime.sendMessage(message, (reply) => {
-          // Reloading the extension orphans this script and the page keeps
-          // running against a dead port. Resolving null lets the pill hide
-          // rather than throw on every poll.
+          // Reloading the extension orphans this script while the page keeps
+          // running. Resolving null lets the pill hide rather than throw on
+          // every poll.
           if (chrome.runtime.lastError) return resolve(null);
           resolve(reply ?? null);
         });
@@ -38,6 +38,15 @@
         resolve(null);
       }
     });
+
+  const ACCENTS = [
+    ["Blue", "#2563eb"],
+    ["Violet", "#7c3aed"],
+    ["Emerald", "#059669"],
+    ["Amber", "#d97706"],
+    ["Rose", "#e11d48"],
+    ["Slate", "#475569"],
+  ];
 
   const host = document.createElement("div");
   host.id = "syla-host";
@@ -48,36 +57,47 @@
       :host { all: initial; }
       * { box-sizing: border-box; }
 
-      /* ChatGPT's own palette, both themes. Matching the host is what makes
-         this read as part of the page rather than pasted onto it. */
       .wrap {
+        /* ChatGPT's own palette, both themes. Matching the host is what makes
+           this read as part of the page rather than pasted onto it. */
         --bg: #ffffff;
-        --bg-hover: #f5f5f5;
+        --bg-hover: rgba(0, 0, 0, 0.04);
         --line: rgba(0, 0, 0, 0.1);
         --text: #0d0d0d;
         --muted: #5d5d5d;
-        --shadow: 0 2px 6px rgba(0,0,0,.04), 0 12px 32px -12px rgba(0,0,0,.16);
+        --faint: #8f8f8f;
+        --shadow: 0 2px 6px rgba(0,0,0,.04), 0 16px 40px -14px rgba(0,0,0,.18);
         --accent: #2563eb;
 
+        /* One curve, three speeds. A single easing across every transition is
+           what makes separate elements feel like one object moving. */
+        --spring: cubic-bezier(0.22, 1, 0.36, 1);
+        --fast: 140ms;
+        --base: 220ms;
+
         position: fixed;
-        right: 20px;
-        bottom: 20px;
         z-index: 2147483000;
         font: 400 13px/1.45 ui-sans-serif, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
         color: var(--text);
         display: flex;
         flex-direction: column;
-        align-items: flex-end;
         gap: 8px;
       }
       .wrap.dark {
         --bg: #303030;
-        --bg-hover: #3a3a3a;
+        --bg-hover: rgba(255, 255, 255, 0.07);
         --line: rgba(255, 255, 255, 0.12);
         --text: #ececec;
         --muted: #b4b4b4;
-        --shadow: 0 2px 6px rgba(0,0,0,.3), 0 12px 32px -12px rgba(0,0,0,.6);
+        --faint: #8f8f8f;
+        --shadow: 0 2px 6px rgba(0,0,0,.3), 0 16px 40px -14px rgba(0,0,0,.6);
       }
+
+      /* Corner decides both where it sits and which way the card opens. */
+      .wrap.bottom-right { right: 20px; bottom: 20px; align-items: flex-end; }
+      .wrap.bottom-left  { left: 20px;  bottom: 20px; align-items: flex-start; }
+      .wrap.top-right    { right: 20px; top: 68px;    align-items: flex-end; flex-direction: column-reverse; }
+
       .wrap.hidden { display: none; }
 
       button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; padding: 0; }
@@ -88,91 +108,191 @@
         height: 36px; padding: 0 12px 0 8px;
         background: var(--bg); border: 1px solid var(--line);
         border-radius: 999px; box-shadow: var(--shadow);
-        transition: background 120ms ease, transform 120ms ease;
+        transition: transform var(--fast) var(--spring), background var(--fast) ease;
+        will-change: transform;
       }
       .pill:hover { background: var(--bg-hover); transform: translateY(-1px); }
+      .pill:active { transform: translateY(0) scale(0.985); }
       .mark {
         width: 22px; height: 22px; border-radius: 7px; flex: 0 0 auto;
         background: var(--accent); color: #fff;
         display: grid; place-items: center;
         font-size: 12px; font-weight: 700; letter-spacing: -0.02em;
+        transition: background var(--base) ease;
       }
-      .pill-label { font-weight: 500; white-space: nowrap; }
+      .pill-label { font-weight: 500; white-space: nowrap; max-width: 190px;
+                    overflow: hidden; text-overflow: ellipsis; }
       .dot { width: 6px; height: 6px; border-radius: 50%; background: #10a37f; flex: 0 0 auto; }
       .dot.stale { background: #d97706; }
 
       /* --- expanded ------------------------------------------------------- */
       .card {
-        width: 288px; padding: 12px;
+        width: 296px; padding: 12px;
         background: var(--bg); border: 1px solid var(--line);
         border-radius: 16px; box-shadow: var(--shadow);
-        display: none;
+        transform-origin: bottom right;
+        opacity: 0; transform: translateY(8px) scale(0.97);
+        transition: opacity var(--base) var(--spring), transform var(--base) var(--spring);
+        pointer-events: none;
+        will-change: transform, opacity;
       }
-      .card.open { display: block; }
-      .head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+      .wrap.bottom-left .card { transform-origin: bottom left; }
+      .wrap.top-right .card { transform-origin: top right; transform: translateY(-8px) scale(0.97); }
+      .card.open { opacity: 1; transform: translateY(0) scale(1); pointer-events: auto; }
+
+      /* Rows rise in sequence rather than all at once, which is what stops an
+         expand from reading as a popup appearing. */
+      .card .stagger { opacity: 0; transform: translateY(6px);
+                       transition: opacity var(--base) var(--spring), transform var(--base) var(--spring); }
+      .card.open .stagger { opacity: 1; transform: none; }
+      .card.open .stagger:nth-child(1) { transition-delay: 20ms; }
+      .card.open .stagger:nth-child(2) { transition-delay: 45ms; }
+      .card.open .stagger:nth-child(3) { transition-delay: 70ms; }
+      .card.open .stagger:nth-child(4) { transition-delay: 95ms; }
+      .card.open .stagger:nth-child(5) { transition-delay: 115ms; }
+
+      .head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
       .title { font-weight: 600; letter-spacing: -0.01em; flex: 1; }
       .icon-btn {
-        width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center;
-        color: var(--muted); font-size: 15px; line-height: 1;
+        width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center;
+        color: var(--muted); font-size: 14px; line-height: 1;
+        transition: background var(--fast) ease, color var(--fast) ease, transform var(--fast) var(--spring);
       }
       .icon-btn:hover { background: var(--bg-hover); color: var(--text); }
+      .icon-btn:active { transform: scale(0.92); }
+      .icon-btn svg { width: 15px; height: 15px; display: block; }
 
       .row {
         width: 100%; display: flex; align-items: center; justify-content: space-between;
-        gap: 8px; padding: 8px 10px; border-radius: 10px; text-align: left;
+        gap: 10px; padding: 9px 10px; border-radius: 10px; text-align: left;
+        transition: background var(--fast) ease;
       }
-      .row:hover { background: var(--bg-hover); }
-      .row .k { color: var(--muted); }
-      .row .v { font-weight: 500; text-align: right; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .chev { color: var(--muted); font-size: 11px; }
+      button.row:hover { background: var(--bg-hover); }
+      .k { color: var(--muted); flex: 0 0 auto; }
+      .v { font-weight: 500; text-align: right; min-width: 0;
+           overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .v.set { color: var(--accent); }
+      .chev { color: var(--faint); font-size: 10px; margin-left: 3px; }
 
-      .sep { height: 1px; background: var(--line); margin: 8px 0; }
+      /* Menus grow from nothing rather than appearing, so opening one reads as
+         the row unfolding instead of a second surface arriving. */
+      .menu {
+        display: grid; grid-template-rows: 0fr;
+        transition: grid-template-rows var(--base) var(--spring);
+      }
+      .menu.open { grid-template-rows: 1fr; }
+      .menu > div { overflow: hidden; min-height: 0; }
+      .menu-inner { max-height: 190px; overflow-y: auto; padding: 2px 0; }
 
-      .courses { max-height: 188px; overflow-y: auto; margin: 2px 0; }
-      .opt { width: 100%; display: flex; align-items: center; justify-content: space-between;
-             gap: 8px; padding: 8px 10px; border-radius: 10px; text-align: left; }
+      .opt {
+        width: 100%; display: flex; align-items: center; justify-content: space-between;
+        gap: 8px; padding: 8px 10px; border-radius: 9px; text-align: left;
+        transition: background var(--fast) ease;
+      }
       .opt:hover { background: var(--bg-hover); }
-      .tick { color: #10a37f; }
+      .opt .sub { color: var(--faint); font-size: 11.5px; }
+      .opt-main { min-width: 0; }
+      .opt-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .tick { color: var(--accent); flex: 0 0 auto; }
 
-      .foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 2px; }
-      .quiet { color: var(--muted); font-size: 12px; }
-      .link { color: var(--muted); font-size: 12px; text-decoration: underline; text-underline-offset: 2px; }
-      .link:hover { color: var(--text); }
+      .sep { height: 1px; background: var(--line); margin: 8px 0 6px; }
+
+      /* Sync is context, not a fact worth its own row. */
+      .foot { display: flex; align-items: center; justify-content: space-between;
+              gap: 8px; padding: 0 2px; color: var(--faint); font-size: 11.5px; }
+
+      /* --- settings ------------------------------------------------------- */
+      .swatches { display: flex; gap: 7px; padding: 6px 10px 2px; flex-wrap: wrap; }
+      .swatch {
+        width: 22px; height: 22px; border-radius: 999px; flex: 0 0 auto;
+        border: 2px solid transparent; outline-offset: 2px;
+        transition: transform var(--fast) var(--spring);
+      }
+      .swatch:hover { transform: scale(1.12); }
+      .swatch.on { border-color: var(--text); }
+      .seg { display: flex; gap: 5px; padding: 6px 10px 2px; }
+      .seg button {
+        flex: 1; padding: 6px 4px; border-radius: 8px; font-size: 11.5px;
+        border: 1px solid var(--line); color: var(--muted);
+        transition: background var(--fast) ease, color var(--fast) ease;
+      }
+      .seg button:hover { background: var(--bg-hover); }
+      .seg button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+      .danger { color: #ef4444; }
 
       @media (prefers-reduced-motion: reduce) {
-        .pill { transition: none; }
-        .pill:hover { transform: none; }
+        .card, .card .stagger, .menu, .pill, .icon-btn, .swatch { transition: none; }
+        .pill:hover, .swatch:hover { transform: none; }
       }
     </style>
 
-    <div class="wrap hidden" id="wrap">
+    <div class="wrap hidden bottom-right" id="wrap">
       <div class="card" id="card">
-        <div class="head">
+        <div class="head stagger">
           <span class="mark">S</span>
           <span class="title">Syla</span>
-          <button class="icon-btn" id="collapse" title="Collapse">&minus;</button>
+          <button class="icon-btn" id="settings-btn" title="Settings" aria-label="Settings">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+                 stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9c.14.36.4.66.73.85"></path>
+            </svg>
+          </button>
+          <button class="icon-btn" id="collapse" title="Collapse" aria-label="Collapse">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round"><path d="M5 12h14"></path></svg>
+          </button>
         </div>
 
-        <button class="row" id="course-row">
-          <span class="k">Class</span>
-          <span class="v" id="course-value">All classes <span class="chev">&#9662;</span></span>
-        </button>
-        <div class="courses" id="courses" hidden></div>
+        <!-- main -->
+        <div id="main">
+          <div class="stagger">
+            <button class="row" id="course-row">
+              <span class="k">Class</span>
+              <span class="v" id="course-value">All classes<span class="chev">&#9662;</span></span>
+            </button>
+            <div class="menu" id="course-menu"><div><div class="menu-inner" id="course-list"></div></div></div>
+          </div>
 
-        <div class="row" id="next-row">
-          <span class="k">Next due</span>
-          <span class="v" id="next-value">&mdash;</span>
+          <div class="stagger">
+            <button class="row" id="work-row">
+              <span class="k">Working on</span>
+              <span class="v" id="work-value">Nothing<span class="chev">&#9662;</span></span>
+            </button>
+            <div class="menu" id="work-menu"><div><div class="menu-inner" id="work-list"></div></div></div>
+          </div>
+
+          <div class="sep stagger"></div>
+          <div class="foot stagger">
+            <span id="scope-note">Answers use every class</span>
+            <span id="sync-value"></span>
+          </div>
         </div>
 
-        <div class="row">
-          <span class="k">Synced</span>
-          <span class="v" id="sync-value">&mdash;</span>
-        </div>
+        <!-- settings -->
+        <div id="settings" hidden>
+          <div class="k" style="padding: 2px 10px 0">Accent</div>
+          <div class="swatches" id="swatches"></div>
 
-        <div class="sep"></div>
-        <div class="foot">
-          <span class="quiet" id="scope-note">Answers use your selected class</span>
-          <button class="link" id="turn-off">Turn off</button>
+          <div class="k" style="padding: 10px 10px 0">Corner</div>
+          <div class="seg" id="positions">
+            <button data-v="bottom-right">Bottom R</button>
+            <button data-v="bottom-left">Bottom L</button>
+            <button data-v="top-right">Top R</button>
+          </div>
+
+          <div class="k" style="padding: 10px 10px 0">Pill shows</div>
+          <div class="seg" id="collapsed-modes">
+            <button data-v="course">Class</button>
+            <button data-v="deadline">Due</button>
+            <button data-v="mark">Just Syla</button>
+          </div>
+
+          <div class="sep"></div>
+          <button class="row" id="turn-off">
+            <span class="danger">Turn Syla off here</span>
+            <span class="k">&#8250;</span>
+          </button>
         </div>
       </div>
 
@@ -186,31 +306,29 @@
 
   document.documentElement.appendChild(host);
 
+  const $ = (id) => root.getElementById(id);
   const el = {
-    wrap: root.getElementById("wrap"),
-    card: root.getElementById("card"),
-    pill: root.getElementById("pill"),
-    pillLabel: root.getElementById("pill-label"),
-    dot: root.getElementById("dot"),
-    collapse: root.getElementById("collapse"),
-    courseRow: root.getElementById("course-row"),
-    courseValue: root.getElementById("course-value"),
-    courses: root.getElementById("courses"),
-    nextValue: root.getElementById("next-value"),
-    syncValue: root.getElementById("sync-value"),
-    scopeNote: root.getElementById("scope-note"),
-    turnOff: root.getElementById("turn-off"),
+    wrap: $("wrap"), card: $("card"), pill: $("pill"), pillLabel: $("pill-label"), dot: $("dot"),
+    collapse: $("collapse"), settingsBtn: $("settings-btn"),
+    main: $("main"), settings: $("settings"),
+    courseRow: $("course-row"), courseValue: $("course-value"),
+    courseMenu: $("course-menu"), courseList: $("course-list"),
+    workRow: $("work-row"), workValue: $("work-value"),
+    workMenu: $("work-menu"), workList: $("work-list"),
+    scopeNote: $("scope-note"), syncValue: $("sync-value"),
+    swatches: $("swatches"), positions: $("positions"), collapsedModes: $("collapsed-modes"),
+    turnOff: $("turn-off"),
   };
 
   let state = null;
   let open = false;
+  let showingSettings = false;
 
   /**
    * Follow ChatGPT's theme, not the operating system's.
    *
-   * They ship their own light and dark toggle, so a student on dark ChatGPT
-   * with a light OS would otherwise get a white card glowing in the corner.
-   * Their root carries the class; the OS preference is only the fallback.
+   * They ship their own toggle, so a student on dark ChatGPT with a light OS
+   * would otherwise get a white card glowing in the corner.
    */
   function syncTheme() {
     const html = document.documentElement;
@@ -238,12 +356,16 @@
   };
 
   const dueIn = (iso) => {
+    if (!iso) return "";
     const days = Math.round((new Date(iso).getTime() - Date.now()) / 86400000);
-    if (days <= 0) return "today";
+    if (days === 0) return "today";
     if (days === 1) return "tomorrow";
-    if (days < 7) return new Date(iso).toLocaleDateString(undefined, { weekday: "short" });
+    if (days === -1) return "yesterday";
+    if (days > 0 && days < 7) return new Date(iso).toLocaleDateString(undefined, { weekday: "short" });
     return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
   };
+
+  const prefs = () => state?.prefs ?? {};
 
   function render() {
     if (!state?.signedIn || state.enabled === false) {
@@ -252,19 +374,39 @@
     }
     el.wrap.classList.remove("hidden");
 
-    const active = state.courses.find((c) => c.id === state.activeCourseId);
-    el.courseValue.innerHTML = `${active ? active.code : "All classes"} <span class="chev">&#9662;</span>`;
-    // The collapsed pill carries the one fact worth knowing at a glance.
-    el.pillLabel.textContent = active ? active.code : "Syla";
+    el.wrap.style.setProperty("--accent", prefs().accent || "#2563eb");
+    const position = prefs().position || "bottom-right";
+    el.wrap.classList.remove("bottom-right", "bottom-left", "top-right");
+    el.wrap.classList.add(position);
 
-    el.nextValue.textContent = state.nextDeadline
-      ? `${state.nextDeadline.title} · ${dueIn(state.nextDeadline.dueAt)}`
-      : "Nothing due";
-    el.syncValue.textContent = relative(state.lastSyncedAt) ?? "Never";
+    const course = state.courses.find((c) => c.id === state.activeCourseId);
+    const work = state.assignments.find((a) => a.id === state.activeAssignmentId);
 
-    el.scopeNote.textContent = active
-      ? `Answers use ${active.code}`
-      : "Answers use every class";
+    el.courseValue.innerHTML = `${course ? course.code : "All classes"}<span class="chev">&#9662;</span>`;
+    el.courseValue.classList.toggle("set", Boolean(course));
+    el.workValue.innerHTML = `${work ? work.title : "Nothing"}<span class="chev">&#9662;</span>`;
+    el.workValue.classList.toggle("set", Boolean(work));
+
+    // The collapsed pill says one thing, and the student picks which.
+    const mode = prefs().collapsed || "course";
+    if (mode === "mark") {
+      el.pillLabel.textContent = "Syla";
+    } else if (mode === "deadline") {
+      el.pillLabel.textContent = state.nextDeadline
+        ? `${state.nextDeadline.title} · ${dueIn(state.nextDeadline.dueAt)}`
+        : "Nothing due";
+    } else {
+      el.pillLabel.textContent = work ? work.title : course ? course.code : "Syla";
+    }
+
+    el.scopeNote.textContent = work
+      ? `Answers centre on ${work.title}`
+      : course
+        ? `Answers use ${course.code}`
+        : "Answers use every class";
+
+    const synced = relative(state.lastSyncedAt);
+    el.syncValue.textContent = synced ? `Synced ${synced}` : "";
 
     // Amber past a day rather than a permanently reassuring green: "this may be
     // out of date" is the more useful thing to signal.
@@ -273,44 +415,213 @@
       : Infinity;
     el.dot.className = staleHours > 24 ? "dot stale" : "dot";
     el.dot.title = staleHours > 24 ? "Course material may be out of date" : "Syla is active";
+
+    renderSettings();
+  }
+
+  function renderSettings() {
+    const accent = prefs().accent || "#2563eb";
+    el.swatches.innerHTML = "";
+    for (const [name, hex] of ACCENTS) {
+      const b = document.createElement("button");
+      b.className = `swatch${hex === accent ? " on" : ""}`;
+      b.style.background = hex;
+      b.title = name;
+      b.setAttribute("aria-label", name);
+      b.addEventListener("click", (e) => {
+        e.stopPropagation();
+        savePrefs({ accent: hex });
+      });
+      el.swatches.appendChild(b);
+    }
+    for (const [group, key, fallback] of [
+      [el.positions, "position", "bottom-right"],
+      [el.collapsedModes, "collapsed", "course"],
+    ]) {
+      const current = prefs()[key] || fallback;
+      for (const b of group.querySelectorAll("button")) {
+        b.classList.toggle("on", b.dataset.v === current);
+      }
+    }
+  }
+
+  async function savePrefs(patch) {
+    // Optimistic: preferences are display-only, so waiting on a round trip to
+    // recolour a swatch would make the whole panel feel slow.
+    state.prefs = { ...prefs(), ...patch };
+    render();
+    await ask({ type: "syla:updatePanel", body: { prefs: patch } });
+  }
+
+  for (const [group, key] of [
+    [el.positions, "position"],
+    [el.collapsedModes, "collapsed"],
+  ]) {
+    group.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const b = e.target.closest("button");
+      if (b?.dataset.v) savePrefs({ [key]: b.dataset.v });
+    });
   }
 
   function setOpen(next) {
     open = next;
     el.card.classList.toggle("open", open);
-    if (!open) el.courses.hidden = true;
+    if (!open) {
+      closeMenus();
+      showSettings(false);
+    }
+  }
+
+  function showSettings(next) {
+    showingSettings = next;
+    el.main.hidden = next;
+    el.settings.hidden = !next;
+    if (next) closeMenus();
+  }
+
+  function closeMenus() {
+    el.courseMenu.classList.remove("open");
+    el.workMenu.classList.remove("open");
   }
 
   el.pill.addEventListener("click", (e) => {
     e.stopPropagation();
     setOpen(!open);
   });
-  el.collapse.addEventListener("click", () => setOpen(false));
+  el.collapse.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (showingSettings) return showSettings(false);
+    setOpen(false);
+  });
+  el.settingsBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    showSettings(!showingSettings);
+  });
 
+  // --- class ----------------------------------------------------------------
   el.courseRow.addEventListener("click", (e) => {
     e.stopPropagation();
-    if (!el.courses.hidden) {
-      el.courses.hidden = true;
-      return;
-    }
-    el.courses.innerHTML = "";
+    const wasOpen = el.courseMenu.classList.contains("open");
+    closeMenus();
+    if (wasOpen) return;
+
+    el.courseList.innerHTML = "";
     for (const c of [{ id: null, code: "All classes" }, ...(state?.courses ?? [])]) {
       const b = document.createElement("button");
       b.className = "opt";
       const selected = (c.id ?? null) === (state.activeCourseId ?? null);
-      b.innerHTML = `<span>${c.code}</span>${selected ? '<span class="tick">&#10003;</span>' : ""}`;
+      b.innerHTML = `<span class="opt-main opt-title">${escape(c.code)}</span>${
+        selected ? '<span class="tick">&#10003;</span>' : ""
+      }`;
       b.addEventListener("click", async (ev) => {
         ev.stopPropagation();
-        el.courses.hidden = true;
-        // Optimistic. A dropdown that waits on a round trip feels broken.
+        closeMenus();
         state.activeCourseId = c.id ?? null;
+        state.activeAssignmentId = null;
         render();
-        await ask({ type: "syla:setActiveCourse", courseId: c.id ?? null });
+        await ask({ type: "syla:updatePanel", body: { courseId: c.id ?? null } });
       });
-      el.courses.appendChild(b);
+      el.courseList.appendChild(b);
     }
-    el.courses.hidden = false;
+    el.courseMenu.classList.add("open");
   });
+
+  // --- working on -----------------------------------------------------------
+  el.workRow.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const wasOpen = el.workMenu.classList.contains("open");
+    closeMenus();
+    if (wasOpen) return;
+
+    el.workList.innerHTML = "";
+
+    const none = document.createElement("button");
+    none.className = "opt";
+    none.innerHTML = `<span class="opt-main opt-title">Nothing in particular</span>${
+      state.activeAssignmentId ? "" : '<span class="tick">&#10003;</span>'
+    }`;
+    none.addEventListener("click", async (ev) => {
+      ev.stopPropagation();
+      closeMenus();
+      state.activeAssignmentId = null;
+      render();
+      await ask({ type: "syla:updatePanel", body: { assignmentId: null } });
+    });
+    el.workList.appendChild(none);
+
+    for (const a of state?.assignments ?? []) {
+      const b = document.createElement("button");
+      b.className = "opt";
+      const selected = a.id === state.activeAssignmentId;
+      b.innerHTML =
+        `<span class="opt-main"><span class="opt-title">${escape(a.title)}</span>` +
+        `<span class="sub">${escape(a.course ?? "")} · ${dueIn(a.dueAt)}</span></span>` +
+        (selected ? '<span class="tick">&#10003;</span>' : "");
+      b.addEventListener("click", async (ev) => {
+        ev.stopPropagation();
+        closeMenus();
+        state.activeAssignmentId = a.id;
+        state.activeCourseId = a.courseId;
+        render();
+        await ask({ type: "syla:updatePanel", body: { assignmentId: a.id } });
+        // Written into the composer, never sent. The student presses enter, so
+        // a mis-click costs a keystroke rather than a message.
+        prefillComposer(`Help me with ${a.title}${a.course ? ` for ${a.course}` : ""}.`);
+        setOpen(false);
+      });
+      el.workList.appendChild(b);
+    }
+    el.workMenu.classList.add("open");
+  });
+
+  function escape(s) {
+    return String(s ?? "").replace(/[&<>"']/g, (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]
+    );
+  }
+
+  /**
+   * Put a starter message in ChatGPT's composer.
+   *
+   * The one place this touches their DOM, and the only genuinely fragile part
+   * of the panel: their editor is a React-controlled contenteditable, so the
+   * text has to be inserted through a real edit event or React overwrites it on
+   * the next render. execCommand is deprecated and is still the only insertion
+   * every browser reports to a framework correctly.
+   *
+   * Failing is fine. The assignment is already set server-side, so the worst
+   * case is that the student types their own question, which they were going
+   * to do anyway.
+   */
+  function prefillComposer(text) {
+    const box =
+      document.querySelector("#prompt-textarea") ||
+      document.querySelector('div[contenteditable="true"]') ||
+      document.querySelector("textarea");
+    if (!box) return;
+
+    try {
+      box.focus();
+      if (box.tagName === "TEXTAREA") {
+        const setter = Object.getOwnPropertyDescriptor(
+          window.HTMLTextAreaElement.prototype,
+          "value"
+        )?.set;
+        setter?.call(box, text);
+        box.dispatchEvent(new Event("input", { bubbles: true }));
+        return;
+      }
+      const range = document.createRange();
+      range.selectNodeContents(box);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      document.execCommand("insertText", false, text);
+    } catch {
+      // Their editor changed. The context is set regardless.
+    }
+  }
 
   /**
    * Turning it off is a setting, not a dismissal.
@@ -319,7 +630,8 @@
    * host permission: coming back should be one click in the popup rather than
    * another Chrome permission prompt.
    */
-  el.turnOff.addEventListener("click", async () => {
+  el.turnOff.addEventListener("click", async (e) => {
+    e.stopPropagation();
     setOpen(false);
     el.wrap.classList.add("hidden");
     await ask({ type: "syla:setPanelEnabled", enabled: false });
@@ -328,12 +640,15 @@
   document.addEventListener("click", () => {
     if (open) setOpen(false);
   });
-  root.getElementById("card").addEventListener("click", (e) => e.stopPropagation());
+  el.card.addEventListener("click", (e) => e.stopPropagation());
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && open) setOpen(false);
+  });
 
   async function refresh() {
     const next = await ask({ type: "syla:panelState" });
     if (!next) {
-      // Extension reloaded, or signed out. Disappear rather than showing stale
+      // Extension reloaded, or signed out. Disappear rather than show stale
       // deadlines, which is worse than showing nothing.
       state = null;
       el.wrap.classList.add("hidden");

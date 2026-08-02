@@ -224,14 +224,20 @@ async function panelState() {
   }
 }
 
-async function setActiveCourse(courseId) {
+/**
+ * Apply a panel change: active class, active assignment, or preferences.
+ *
+ * One passthrough rather than one function per field, because the panel sends
+ * partial updates and the endpoint applies only what is present.
+ */
+async function updatePanel(body) {
   const { device } = await chrome.storage.local.get("device");
   if (!device?.token) return { ok: false };
   try {
     const res = await fetch(`${globalThis.SYLA_API}/api/devices/panel`, {
       method: "PUT",
       headers: { Authorization: `Bearer ${device.token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ courseId }),
+      body: JSON.stringify(body ?? {}),
     });
     return { ok: res.ok };
   } catch {
@@ -244,8 +250,13 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     panelState().then(sendResponse);
     return true; // keeps the port open for the async reply
   }
+  if (message?.type === "syla:updatePanel") {
+    updatePanel(message.body).then(sendResponse);
+    return true;
+  }
+  // Older panel builds still in a tab that has not been reloaded.
   if (message?.type === "syla:setActiveCourse") {
-    setActiveCourse(message.courseId ?? null).then(sendResponse);
+    updatePanel({ courseId: message.courseId ?? null }).then(sendResponse);
     return true;
   }
   if (message?.type === "syla:setPanelEnabled") {

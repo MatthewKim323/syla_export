@@ -2,6 +2,26 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadChangeDigest } from "@/lib/changes";
 import { loadWorkload } from "@/lib/workload";
+
+/** Canvas wraps instructions in editor markup; only the prose is useful here. */
+function htmlToPlainText(html: string | null): string | null {
+  if (!html) return null;
+  return html
+    .replace(/<script[\s\S]*?<\/script>/gi, "")
+    .replace(/<style[\s\S]*?<\/style>/gi, "")
+    .replace(/<\/(p|div|li|h[1-6]|tr)>/gi, "\n")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim() || null;
+}
 import { retrieve } from "@/lib/retrieval";
 
 /**
@@ -53,6 +73,7 @@ async function resolveCourses(
       .select("active_course_id, courses:active_course_id(code, name)")
       .eq("id", userId)
       .maybeSingle();
+
 
     const activeId = user?.active_course_id as string | null | undefined;
     if (!activeId) return { ids: null, label: "all courses" };
@@ -368,6 +389,70 @@ export const TOOLS: ToolDefinition[] = [
         // learn that eleven minor edits were deliberately not shown.
         minorEditsNotShown: digest.suppressed,
         rowsExamined: digest.totalRows,
+      };
+    },
+  },
+
+  {
+    name: "get_active_work",
+    title: "What the student is working on",
+    description:
+      "Get the class and assignment the student has selected in the Syla panel, with that assignment's instructions, due date, points, and submission status. Call this at the start of a session, or whenever they say 'this assignment', 'the problem set', or 'help me with this' without naming it. They told Syla what they are working on; this is how you find out what that is instead of asking them to repeat it.",
+    inputSchema: { type: "object", properties: {} },
+    async handler(_args, { userId }) {
+      const admin = createAdminClient();
+      const { data: user } = await admin
+        .from("users")
+        .select("active_course_id, active_assignment_id")
+        .eq("id", userId)
+        .maybeSingle();
+
+      if (!user?.active_assignment_id && !user?.active_course_id) {
+        return {
+          activeCourse: null,
+          activeAssignment: null,
+          note: "The student has not selected a class or assignment, so answer across all their courses.",
+        };
+      }
+
+      const [{ data: course }, { data: assignment }] = await Promise.all([
+        user.active_course_id
+          ? admin
+              .from("courses")
+              .select("code, name, professor, term")
+              .eq("id", user.active_course_id)
+              .eq("user_id", userId)
+              .maybeSingle()
+          : Promise.resolve({ data: null }),
+        user.active_assignment_id
+          ? admin
+              .from("assignments")
+              .select("title, description_html, due_at, points_possible, submitted_at, score, grade, html_url")
+              .eq("id", user.active_assignment_id)
+              .eq("user_id", userId)
+              .maybeSingle()
+          : Promise.resolve({ data: null }),
+      ]);
+
+      return {
+        activeCourse: course ? { code: course.code, name: course.name, professor: course.professor } : null,
+        activeAssignment: assignment
+          ? {
+              title: assignment.title,
+              // Stripped: the instructions are the point, and Canvas wraps them
+              // in editor markup that would eat the context window.
+              instructions: htmlToPlainText(assignment.description_html)?.slice(0, 4000) ?? null,
+              dueAt: assignment.due_at,
+              pointsPossible: assignment.points_possible,
+              submitted: Boolean(assignment.submitted_at),
+              score: assignment.score,
+              grade: assignment.grade,
+              url: assignment.html_url,
+            }
+          : null,
+        note: assignment
+          ? "Center the answer on this assignment. Its instructions are above; do not ask the student to paste them."
+          : "A class is selected but no specific assignment.",
       };
     },
   },
