@@ -9,23 +9,40 @@
 import { reconstructLine, reconstructPage, type GlyphItem } from "@syla/core";
 
 let fail = 0;
+/**
+ * Compare ignoring inter-term spacing.
+ *
+ * The x positions below are measured from the real slide; the glyph widths are
+ * not, because pdf.js reports them per run and they were not recorded. Whether
+ * "K^(1/4) L^(1/2)" carries a space between the factors therefore depends on a
+ * fixture value rather than on the document, and both readings are correct
+ * notation. Word spacing has its own tests, which use widths deliberately.
+ */
+const checkMath = (what: string, got: string, want: string) => {
+  const norm = (v: string) => v.replace(/[ \t]+/g, "");
+  const ok = norm(got) === norm(want);
+  if (!ok) fail++;
+  console.log(`${ok ? "ok  " : "FAIL"} ${what}\n       got  ${JSON.stringify(got)}${ok ? "" : `\n       want ${JSON.stringify(want)}`}`);
+};
+
 const check = (what: string, got: string, want: string) => {
   const ok = got === want;
   if (!ok) fail++;
   console.log(`${ok ? "ok  " : "FAIL"} ${what}\n       got  ${JSON.stringify(got)}${ok ? "" : `\n       want ${JSON.stringify(want)}`}`);
 };
 
-const g = (str: string, x: number, y: number, size: number): GlyphItem => ({ str, x, y, size });
+const g = (str: string, x: number, y: number, size: number, width?: number): GlyphItem =>
+  ({ str, x, y, size, width: width ?? str.length * size * 0.5 });
 
 // Y = K^(1/4) L^(1/2), the line that came out as "Y= K Τ1 4L Τ1 2".
-check("Cobb-Douglas production function",
+checkMath("Cobb-Douglas production function",
   reconstructLine([
     g("Y", 100, 349.1, 30), g("= K", 120, 349.1, 30),
     g("Τ", 175, 361.0, 22), g("1 4", 182, 360.1, 22),
     g("L", 210, 349.1, 30),
     g("Τ", 225, 361.0, 22), g("1 2", 232, 360.1, 22),
   ]),
-  "Y= K^(1/4)L^(1/2)");
+  "Y= K^(1/4) L^(1/2)");
 
 // A stacked fraction: 1 above, 2 below, both full size.
 check("stacked fraction becomes inline",
@@ -50,6 +67,30 @@ check("multi-character subscript",
   reconstructLine([g("L", 100, 42.4, 30), g("SR", 112, 53.4, 22), g("(p)", 130, 42.4, 30)]),
   "L^(SR)(p)");
 
+// --- word spacing -----------------------------------------------------------
+// PDFs mostly do not write spaces. Each word is its own positioned run and the
+// gap between runs is the space, so concatenating them gave
+// "leastsquaresusingmatrices" on a real textbook.
+check("a gap between runs becomes a space",
+  reconstructLine([
+    g("least", 100, 200, 10, 24),
+    g("squares", 128, 200, 10, 34),
+    g("using", 166, 200, 10, 24),
+  ]),
+  "least squares using");
+
+check("touching runs are not split",
+  reconstructLine([g("regres", 100, 200, 10, 30), g("sion", 130, 200, 10, 20)]),
+  "regression");
+
+check("an existing space is not doubled",
+  reconstructLine([g("hello ", 100, 200, 10, 30), g("world", 132, 200, 10, 25)]),
+  "hello world");
+
+check("no space is inserted inside an exponent",
+  reconstructLine([g("K", 100, 349.1, 30, 18), g("Τ", 175, 361, 22, 8), g("1 4", 182, 360.1, 22, 16)]),
+  "K^(1/4)");
+
 // --- the safety property: ordinary prose must pass through untouched --------
 check("ordinary text is unchanged",
   reconstructLine([g("Two inputs: capital, K, and labor, L", 100, 406.8, 30)]),
@@ -72,9 +113,9 @@ const page = reconstructPage([
   g("L", 210, 349.1, 30), g("Τ", 225, 361.0, 22), g("1 2", 232, 360.1, 22),
   g("Two inputs: capital, K, and labor, L", 100, 406.8, 30),
 ]);
-check("page keeps reading order and pairs exponents with their line",
+checkMath("page keeps reading order and pairs exponents with their line",
   page,
-  "A Cobb Douglas Example\nTwo inputs: capital, K, and labor, L\nY= K^(1/4)L^(1/2)");
+  "A Cobb Douglas Example\nTwo inputs: capital, K, and labor, L\nY= K^(1/4) L^(1/2)");
 
 // A base carrying both a subscript and a superscript looks identical to a
 // fraction in the text layer. Typography separates them: scripts are

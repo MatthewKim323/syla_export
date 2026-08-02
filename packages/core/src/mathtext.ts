@@ -36,6 +36,8 @@ export interface GlyphItem {
   y: number;
   /** Rendered font size. */
   size: number;
+  /** Rendered width of this run, used to tell a word gap from a kerning gap. */
+  width?: number;
   font?: string;
 }
 
@@ -50,6 +52,19 @@ const SCRIPT_OFFSET_RATIO = 0.18;
 
 /** Items within this fraction of a size are on the same line. */
 const LINE_TOLERANCE = 0.95;
+
+/**
+ * A horizontal gap this wide, relative to the font size, is a space.
+ *
+ * PDFs do not have to write spaces. Most emit each word as its own positioned
+ * run and let the coordinates do the spacing, so concatenating the runs gives
+ * "leastsquaresusingmatrices". Measured on a real textbook, 18% of chunks came
+ * out that way before this existed.
+ *
+ * 0.17em is below a typeset space (0.25 to 0.33em) and above the kerning
+ * between letters of one word, which is what the threshold has to separate.
+ */
+const SPACE_GAP_RATIO = 0.17;
 
 const isNumeric = (s: string) => /^[−\-+]?[\d.]+$/.test(s.trim());
 
@@ -232,6 +247,24 @@ export function reconstructLine(items: GlyphItem[]): string {
 
   let out = "";
   let pendingScript: { role: Role; text: string } | null = null;
+  // Where the previous glyph physically ended, whatever its role. Measuring
+  // from the last *base* item instead would ignore the width of an exponent
+  // and report a large gap immediately after every superscript, inserting a
+  // space in the middle of a term.
+  let lastEndX: number | null = null;
+
+  /**
+   * Whether a visible gap separates this item from the previous one.
+   *
+   * Only a base item can open a word: a script is positioned away from its
+   * base by design, and treating that offset as a space would put one inside
+   * every exponent.
+   */
+  const needsSpace = (item: GlyphItem & { role: Role }): boolean => {
+    if (lastEndX === null || item.role !== "base") return false;
+    if (!out || /\s$/.test(out) || /^\s/.test(item.str)) return false;
+    return item.x - lastEndX > size * SPACE_GAP_RATIO;
+  };
 
   const flush = () => {
     if (!pendingScript) return;
@@ -248,14 +281,20 @@ export function reconstructLine(items: GlyphItem[]): string {
     if (stacked.has(i)) {
       flush();
       out += stacked.get(i)!;
+      lastEndX = item.x + (item.width ?? 0);
       continue;
     }
 
     if (item.role === "base") {
       flush();
+      if (needsSpace(item)) out += " ";
       out += item.str;
+      lastEndX = item.x + (item.width ?? 0);
       continue;
     }
+
+    // Scripts occupy width too, so the next base measures its gap from here.
+    lastEndX = item.x + (item.width ?? 0);
 
     // Consecutive script glyphs of the same role belong to one expression.
     if (pendingScript && pendingScript.role === item.role) {

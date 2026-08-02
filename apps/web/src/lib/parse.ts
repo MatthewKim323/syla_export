@@ -57,7 +57,7 @@ export async function parsePdf(bytes: Uint8Array): Promise<ParseResult> {
       // strings alone turns a real lecture's production function into
       // "Y= K T1 4L T1 2". See packages/core/src/mathtext.ts.
       const items: GlyphItem[] = (content.items as unknown[])
-        .map((raw) => raw as { str?: string; transform?: number[] })
+        .map((raw) => raw as { str?: string; transform?: number[]; width?: number })
         .filter((i) => typeof i.str === "string" && i.transform)
         .map((i) => {
           const t = i.transform!;
@@ -68,6 +68,9 @@ export async function parsePdf(bytes: Uint8Array): Promise<ParseResult> {
             // Length of the text matrix's vertical basis vector, which is the
             // rendered size whether or not the page is rotated or scaled.
             size: Math.hypot(t[2], t[3]),
+            // Needed to tell a word gap from letter kerning: most PDFs write no
+            // spaces and let the coordinates do the spacing.
+            width: i.width ?? 0,
           };
         });
 
