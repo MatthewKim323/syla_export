@@ -14,7 +14,8 @@
     "eval:types": "tsc -p evals/tsconfig.json",
     "eval:changes": "tsx evals/changes.test.mts",
     "eval:workload": "tsx evals/workload.test.mts",
-    "eval:math": "tsx evals/mathtext.test.mts"
+    "eval:math": "tsx evals/mathtext.test.mts",
+    "preflight": "tsx --conditions=react-server --env-file=.env.local preflight/run.mts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.4",

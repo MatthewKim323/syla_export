@@ -1,0 +1,383 @@
+/**
+ * Preflight.
+ *
+ * One command that exercises every server-side seam a student will touch, in
+ * the order they touch it, against a running instance. Built because every
+ * piece of Syla had been tested alone and the whole chain never once end to
+ * end, which is exactly where the seams break.
+ *
+ *   pnpm preflight                      against localhost
+ *   pnpm preflight --base=https://...   against a deployment
+ *
+ * HERMETIC BY CONSTRUCTION. It creates its own user, its own course, its own
+ * device, and its own OAuth client, and deletes all of it in a finally block.
+ * It never reads or writes a real student's data. This is not fastidiousness:
+ * earlier in this project a test wrote a probe body over a real lecture PDF and
+ * marked it failed, and a preflight that can do that is a liability rather than
+ * a safety net.
+ *
+ * Refuses a non-localhost target without --i-know, because the run creates and
+ * deletes rows and a fat-fingered base URL should not be able to do that to
+ * production by accident.
+ */
+import { createClient } from "@supabase/supabase-js";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+
+const args = process.argv.slice(2);
+const value = (n: string) => args.find((a) => a.startsWith(`--${n}=`))?.split("=").slice(1).join("=");
+const BASE = value("base") ?? "http://localhost:3000";
+const FORCED = args.includes("--i-know");
+
+const local = BASE.includes("localhost") || BASE.includes("127.0.0.1");
+if (!local && !FORCED) {
+  console.error(
+    `\nRefusing to run against ${BASE}.\n\n` +
+      `Preflight creates and deletes rows. Pass --i-know if you meant it.\n`
+  );
+  process.exit(2);
+}
+
+const admin = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.SUPABASE_SERVICE_ROLE_KEY!,
+  { auth: { persistSession: false } }
+);
+
+const sha = (v: string) => createHash("sha256").update(v).digest("hex");
+const dim = (s: string) => `\x1b[2m${s}\x1b[0m`;
+const red = (s: string) => `\x1b[31m${s}\x1b[0m`;
+const green = (s: string) => `\x1b[32m${s}\x1b[0m`;
+const bold = (s: string) => `\x1b[1m${s}\x1b[0m`;
+
+let failures = 0;
+let checks = 0;
+function check(what: string, ok: boolean, detail = "") {
+  checks++;
+  if (!ok) failures++;
+  console.log(`  ${ok ? green("ok") : red("FAIL")}  ${what}${detail ? dim(`  ${detail}`) : ""}`);
+}
+function stage(name: string) {
+  console.log(`\n${bold(name)}`);
+}
+
+/** Everything created, in reverse order of creation. */
+const cleanup: (() => Promise<void>)[] = [];
+
+const TAG = randomBytes(4).toString("hex");
+const email = `preflight-${TAG}@example.invalid`;
+
+async function main() {
+  stage("1. Account provisioning");
+  const { data: user, error: userErr } = await admin
+    .from("users")
+    .insert({ email, access_status: "approved", tier: "pro" })
+    .select("id")
+    .single();
+  if (userErr) throw new Error(`could not create test user: ${userErr.message}`);
+  const userId = user!.id as string;
+  cleanup.push(async () => {
+    await admin.from("users").delete().eq("id", userId);
+  });
+  check("synthetic account created and admitted", Boolean(userId), dim(email));
+
+  // --- 2. device pairing ----------------------------------------------------
+  stage("2. Extension device token");
+  const deviceToken = `syla_dev_${randomBytes(32).toString("hex")}`;
+  const { data: device } = await admin
+    .from("devices")
+    .insert({ user_id: userId, token_hash: sha(deviceToken), label: "preflight" })
+    .select("id")
+    .single();
+  check("device registered", Boolean(device?.id));
+
+  const me = await fetch(`${BASE}/api/devices/me`, {
+    headers: { Authorization: `Bearer ${deviceToken}` },
+  });
+  const meBody = await me.json().catch(() => ({}));
+  check("extension can read its account", me.status === 200 && meBody.email === email, `HTTP ${me.status}`);
+  check("and its plan limits", typeof meBody.limits?.activeCourses === "number", JSON.stringify(meBody.limits?.activeCourses));
+
+  // --- 3. ingest ------------------------------------------------------------
+  stage("3. Ingest a course");
+  const canvasCourseId = `preflight-course-${TAG}`;
+  const now = Date.now();
+  const iso = (d: number) => new Date(now + d * 86_400_000).toISOString();
+
+  const payload = {
+    schemaVersion: 1 as const,
+    canvasBaseUrl: "https://canvas.example.edu",
+    collectedAt: new Date().toISOString(),
+    course: {
+      canvasCourseId,
+      code: `PRE ${TAG.slice(0, 3).toUpperCase()}`,
+      name: "Preflight Economics",
+      professor: "Dr Test",
+      term: "Preflight Term",
+      canvasUrl: "https://canvas.example.edu/courses/1",
+    },
+    assignments: [
+      {
+        canvasId: "a1", title: "Problem Set 1", descriptionHtml: "<p>Do the thing</p>",
+        dueAt: iso(3), unlockAt: null, lockAt: null, pointsPossible: 100,
+        submissionTypes: ["online_upload"], htmlUrl: "https://canvas.example.edu/a/1",
+        workflowState: "published", submittedAt: null, score: null, grade: null,
+        rubric: null, updatedAtSource: iso(-1),
+      },
+      {
+        canvasId: "a2", title: "Midterm", descriptionHtml: null,
+        dueAt: iso(4), unlockAt: null, lockAt: null, pointsPossible: 200,
+        submissionTypes: ["on_paper"], htmlUrl: null,
+        workflowState: "published", submittedAt: null, score: null, grade: null,
+        rubric: null, updatedAtSource: iso(-1),
+      },
+    ],
+    announcements: [
+      {
+        canvasId: "n1", title: "Welcome to Preflight Economics",
+        bodyHtml: "<p>Office hours are Tuesdays at 3pm in Room 200.</p>",
+        author: "Dr Test", postedAt: iso(-2), htmlUrl: null,
+      },
+    ],
+    files: [],
+    pages: [
+      {
+        canvasId: "p1", title: "Course Information",
+        bodyHtml:
+          "<p>Your final grade is 40% midterm, 40% final, and 20% problem sets. " +
+          "Elasticity of demand measures how quantity responds to a price change.</p>",
+        htmlUrl: null, updatedAtSource: iso(-3),
+      },
+    ],
+    warnings: [],
+  };
+
+  const ingest = await fetch(`${BASE}/api/ingest`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${deviceToken}` },
+    body: JSON.stringify(payload),
+  });
+  const ingestBody = await ingest.json().catch(() => ({}));
+  check("ingest accepted", ingest.status === 200, `HTTP ${ingest.status} ${JSON.stringify(ingestBody).slice(0, 90)}`);
+
+  const { data: course } = await admin
+    .from("courses").select("id").eq("user_id", userId).eq("canvas_course_id", canvasCourseId).maybeSingle();
+  check("course stored", Boolean(course?.id));
+  const courseId = course?.id as string;
+
+  const count = async (table: string) => {
+    const { count: n } = await admin.from(table).select("id", { count: "exact", head: true }).eq("user_id", userId);
+    return n ?? 0;
+  };
+  check("assignments stored", (await count("assignments")) === 2, `${await count("assignments")}`);
+  check("announcements stored", (await count("announcements")) === 1);
+  check("pages and announcements became artifacts", (await count("artifacts")) >= 2, `${await count("artifacts")}`);
+
+  // --- 4. embedding ---------------------------------------------------------
+  stage("4. Chunking and embedding");
+  let embedded = 0;
+  for (let pass = 0; pass < 10; pass++) {
+    const run = await fetch(`${BASE}/api/embed/run`, {
+      method: "POST", headers: { Authorization: `Bearer ${deviceToken}` },
+    });
+    const body = await run.json().catch(() => ({}));
+    if (!run.ok) { check("embed run", false, JSON.stringify(body).slice(0, 90)); break; }
+    embedded += body.embedded ?? 0;
+    if (!body.remaining) break;
+    if (!body.embedded && !body.chunksCreated) break;
+  }
+  const { count: chunkCount } = await admin
+    .from("chunks").select("id", { count: "exact", head: true }).eq("user_id", userId);
+  check("chunks created from course text", (chunkCount ?? 0) > 0, `${chunkCount} chunks`);
+  const { count: embeddedCount } = await admin
+    .from("chunks").select("id", { count: "exact", head: true }).eq("user_id", userId).not("embedding", "is", null);
+  check("chunks embedded", (embeddedCount ?? 0) > 0, `${embeddedCount} embedded`);
+
+  // --- 5. plan limits -------------------------------------------------------
+  stage("5. Plan limits");
+  const { data: anyArtifact } = await admin
+    .from("artifacts").select("id").eq("user_id", userId).limit(1).single();
+  const oversized = await fetch(`${BASE}/api/artifacts/upload`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${deviceToken}`,
+      "Content-Type": "application/octet-stream",
+      "X-Syla-Artifact-Id": anyArtifact!.id as string,
+    },
+    body: new Uint8Array(70 * 1024 * 1024),
+  });
+  check("an oversized upload is refused", oversized.status === 413, `HTTP ${oversized.status}`);
+
+  // --- 6. OAuth 2.1 ---------------------------------------------------------
+  stage("6. OAuth 2.1 and MCP");
+  const meta = await fetch(`${BASE}/.well-known/oauth-authorization-server`);
+  const metaBody = await meta.json().catch(() => ({}));
+  check("discovery is public", meta.status === 200 && Boolean(metaBody.token_endpoint), `HTTP ${meta.status}`);
+
+  const unauth = await fetch(`${BASE}/api/mcp`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize" }),
+  });
+  check("MCP challenges an anonymous caller", unauth.status === 401, `HTTP ${unauth.status}`);
+  check("and points at resource metadata", (unauth.headers.get("www-authenticate") ?? "").includes("resource_metadata="));
+
+  const reg = await fetch(`${BASE}/api/oauth/register`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ client_name: "Preflight", redirect_uris: ["https://example.invalid/cb"] }),
+  });
+  const client = await reg.json().catch(() => ({}));
+  check("client registration works", reg.status === 201 && Boolean(client.client_id), `HTTP ${reg.status}`);
+  if (client.client_id) {
+    cleanup.push(async () => {
+      await admin.from("oauth_clients").delete().eq("client_id", client.client_id);
+    });
+  }
+
+  const verifier = randomBytes(48).toString("base64url");
+  const challenge = createHash("sha256").update(verifier).digest("base64url");
+  const code = `syla_code_${randomBytes(32).toString("base64url")}`;
+  await admin.from("oauth_auth_codes").insert({
+    code_hash: sha(code), client_id: client.client_id, user_id: userId,
+    redirect_uri: "https://example.invalid/cb", code_challenge: challenge,
+    code_challenge_method: "S256", scope: "read",
+    expires_at: new Date(Date.now() + 300_000).toISOString(),
+  });
+
+  const tok = await fetch(`${BASE}/api/oauth/token`, {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "authorization_code", code, client_id: client.client_id,
+      redirect_uri: "https://example.invalid/cb", code_verifier: verifier,
+    }),
+  });
+  const tokens = await tok.json().catch(() => ({}));
+  check("code exchanges for a bearer token", tok.status === 200 && Boolean(tokens.access_token), `HTTP ${tok.status}`);
+
+  const mcp = async (method: string, params?: object) => {
+    const res = await fetch(`${BASE}/api/mcp`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${tokens.access_token}` },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+    });
+    return res.json();
+  };
+
+  const tools = await mcp("tools/list");
+  const names: string[] = (tools?.result?.tools ?? []).map((t: { name: string }) => t.name);
+  check("MCP lists tools over OAuth", names.length > 0, `${names.length} tools`);
+  for (const required of ["search", "fetch", "get_upcoming_assignments", "whats_changed", "analyze_workload"]) {
+    check(`tool ${required} is advertised`, names.includes(required));
+  }
+
+  // --- 7. the student's actual questions ------------------------------------
+  stage("7. Answering real questions");
+  const unwrap = (r: { result?: { content?: { text?: string }[] } }) => {
+    const text = r?.result?.content?.[0]?.text ?? "";
+    const m = text.match(/--- BEGIN COURSE DATA ---\n([\s\S]*)\n--- END COURSE DATA ---/);
+    try { return JSON.parse(m ? m[1] : text); } catch { return {}; }
+  };
+
+  const deadlines = unwrap(await mcp("tools/call", { name: "get_upcoming_assignments", arguments: {} }));
+  check(
+    "deadlines come from records, not prose",
+    JSON.stringify(deadlines).includes("Problem Set 1"),
+    JSON.stringify(deadlines).slice(0, 80)
+  );
+
+  const search = unwrap(await mcp("tools/call", { name: "search_course_materials", arguments: { query: "how is my grade calculated" } }));
+  const passages = search?.passages ?? [];
+  check("retrieval returns passages", passages.length > 0, `${passages.length} passages`);
+  check("every passage carries a citation", passages.every((p: { citation?: { artifact?: string } }) => Boolean(p.citation?.artifact)));
+  check(
+    "and finds the grading policy",
+    JSON.stringify(passages).includes("40%"),
+    JSON.stringify(passages).slice(0, 90)
+  );
+
+  const nonsense = unwrap(await mcp("tools/call", { name: "search_course_materials", arguments: { query: "what is the capital of France" } }));
+  check("an out-of-scope question returns nothing", (nonsense?.passages ?? []).length === 0, `${(nonsense?.passages ?? []).length} passages`);
+
+  const workload = unwrap(await mcp("tools/call", { name: "analyze_workload", arguments: {} }));
+  check("workload analysis runs", Boolean(workload.headline || workload.openItems === 0), String(workload.headline).slice(0, 70));
+
+  const changed = unwrap(await mcp("tools/call", { name: "whats_changed", arguments: { days_back: 7 } }));
+  check("change digest runs", typeof changed.windowDays === "number");
+
+  // --- 8. isolation ---------------------------------------------------------
+  stage("8. Isolation and revocation");
+  const anon = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, { auth: { persistSession: false } });
+  const { data: leaked } = await anon.from("chunks").select("id").limit(1);
+  check("anonymous key reads no chunks", (leaked ?? []).length === 0, `${(leaked ?? []).length} rows`);
+  const { data: leakedUsers } = await anon.from("users").select("id").limit(1);
+  check("anonymous key reads no users", (leakedUsers ?? []).length === 0);
+
+  const revoke = await fetch(`${BASE}/api/devices/me`, {
+    method: "DELETE", headers: { Authorization: `Bearer ${deviceToken}` },
+  });
+  check("device revokes itself", revoke.status === 200, `HTTP ${revoke.status}`);
+  const afterRevoke = await fetch(`${BASE}/api/devices/me`, { headers: { Authorization: `Bearer ${deviceToken}` } });
+  check("and the token immediately stops working", afterRevoke.status === 401, `HTTP ${afterRevoke.status}`);
+
+  await admin.from("users").update({ access_status: "pending" }).eq("id", userId);
+  const afterSuspend = await fetch(`${BASE}/api/mcp`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${tokens.access_token}` },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+  });
+  check("suspending an account cuts off its assistants", afterSuspend.status === 401, `HTTP ${afterSuspend.status}`);
+  await admin.from("users").update({ access_status: "approved" }).eq("id", userId);
+
+  // --- 9. deletion ----------------------------------------------------------
+  stage("9. Deletion");
+  const before = {
+    courses: await count("courses"),
+    artifacts: await count("artifacts"),
+    chunks: await count("chunks"),
+  };
+  check("there is data to delete", Object.values(before).every((n) => n > 0), JSON.stringify(before));
+
+  await admin.from("users").delete().eq("id", userId);
+  const after = {
+    courses: await count("courses"),
+    artifacts: await count("artifacts"),
+    chunks: await count("chunks"),
+    assignments: await count("assignments"),
+    announcements: await count("announcements"),
+    devices: await count("devices"),
+  };
+  check("deleting the account cascades everywhere", Object.values(after).every((n) => n === 0), JSON.stringify(after));
+
+  const { data: orphanTokens } = await admin.from("oauth_tokens").select("id").eq("user_id", userId);
+  check("and takes its OAuth tokens with it", (orphanTokens ?? []).length === 0, `${(orphanTokens ?? []).length} left`);
+
+  void courseId;
+  void embedded;
+}
+
+const started = Date.now();
+console.log(`${bold("Syla preflight")} ${dim(`-> ${BASE}`)}`);
+
+try {
+  await main();
+} catch (e) {
+  failures++;
+  console.log(`\n${red("ABORTED")} ${(e as Error).message}`);
+} finally {
+  // Runs whatever happened. A preflight that leaves rows behind on failure is
+  // one nobody runs twice.
+  for (const undo of cleanup.reverse()) {
+    try {
+      await undo();
+    } catch (e) {
+      console.log(red(`  cleanup failed: ${(e as Error).message}`));
+    }
+  }
+  const { data: stragglers } = await admin.from("users").select("id").eq("email", email);
+  check("no test data left behind", (stragglers ?? []).length === 0, `${(stragglers ?? []).length} rows`);
+}
+
+const seconds = ((Date.now() - started) / 1000).toFixed(1);
+console.log(
+  `\n${bold("=".repeat(56))}\n  ${checks} checks in ${seconds}s  ` +
+    (failures ? red(`${failures} FAILED`) : green("all passed"))
+);
+process.exit(failures ? 1 : 0);
