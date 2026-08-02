@@ -3,6 +3,8 @@ import { ArrowUpRight, BookOpen, CalendarClock, FileText, Layers } from "lucide-
 import { getAccount, getCourses, timeAgo } from "@/lib/queries";
 import { loadChangeDigest } from "@/lib/changes";
 import { ChangeFeed } from "@/components/ChangeFeed";
+import { loadWorkload } from "@/lib/workload";
+import { WorkloadPanel } from "@/components/WorkloadPanel";
 import { NoCoursesYet } from "@/components/EmptyState";
 
 export const dynamic = "force-dynamic";
@@ -30,12 +32,15 @@ export default async function SemesterPage() {
 
   // Loaded after the account, because it needs the resolved user id. Free tier
   // keeps two weeks of history, Pro a year, so the window follows the plan.
-  const digest = account
-    ? await loadChangeDigest({
-        userId: account.id,
-        days: Math.min(account.limits.changeHistoryDays, 14),
-      })
-    : null;
+  const [digest, workload] = account
+    ? await Promise.all([
+        loadChangeDigest({
+          userId: account.id,
+          days: Math.min(account.limits.changeHistoryDays, 14),
+        }),
+        loadWorkload({ userId: account.id }),
+      ])
+    : [null, null];
 
   const materials = courses.reduce((n, c) => n + c.artifactCount, 0);
   const chunks = courses.reduce((n, c) => n + c.chunkCount, 0);
@@ -76,6 +81,13 @@ export default async function SemesterPage() {
           </div>
         ))}
       </div>
+
+      {workload && courses.length > 0 && (
+        <>
+          <div className="label-mono mb-3 mt-10">Pressure</div>
+          <WorkloadPanel analysis={workload} />
+        </>
+      )}
 
       {digest && courses.length > 0 && (
         <>

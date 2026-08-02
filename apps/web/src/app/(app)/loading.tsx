@@ -35,6 +35,14 @@ export default function Loading() {
 
         {/* Kept in step with page.tsx. A shell describing an older version of
             the page is a worse lie than a grey box. */}
+        <div className="label-mono mb-3 mt-10">Pressure</div>
+        <div className="card p-5">
+          <Skeleton className="h-[14px] w-4/5" />
+          <div className="rule-fade my-3.5" />
+          <Skeleton className="h-[13px] w-2/3" />
+          <Skeleton className="mt-2 h-[13px] w-1/2" />
+        </div>
+
         <div className="label-mono mb-3 mt-10">What changed</div>
         <Skeleton className="mb-3 h-[14px] w-64" />
         <div className="card divide-y divide-[var(--color-line-soft)] p-1">

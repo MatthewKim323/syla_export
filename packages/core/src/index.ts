@@ -7,3 +7,4 @@ export * from "./rank";
 export * from "./intent";
 export * from "./classify";
 export * from "./changes";
+export * from "./workload";

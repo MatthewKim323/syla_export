@@ -1,7 +1,9 @@
 # SYLA — MASTER PRODUCT CONTEXT
 
-Canonical explanation of Syla. `docs/PLAN.md` is how we build it and
-`docs/RETRIEVAL.md` is how retrieval works. This document is what it is and why.
+Canonical explanation of Syla. `docs/PLAN.md` is how we build it,
+`docs/RETRIEVAL.md` is how retrieval works, `docs/NOTES.md` is the lecture-notes
+engine, and `docs/DASHBOARD.md` is the control plane's IA. This document is what
+it is and why.
 
 Not everything described here belongs in the first version. Section 26 is the
 MVP; section 43 is the priority order; section 42 lists what is still unvalidated.
@@ -172,6 +174,46 @@ history, assignment progress, upcoming risk areas.
 
 The Brain evolves through the semester instead of resetting with every new
 conversation.
+
+### 8.1 AUTOMATIC LECTURE NOTES
+
+When new lecture slides appear, Syla writes notes for that lecture without being
+asked. Not summaries. Structured study notes: every concept defined, every
+formula rendered properly with its variables named, every graph and diagram
+explained, the professor's own worked examples, the places students get it
+wrong, and a study guide. Every section cites the slide it came from.
+
+The bar is that a student who missed the lecture can read the note and sit the
+exam. Granola quality, generated from a slide deck.
+
+Notes become part of the Classroom Brain, so an assistant can retrieve them
+alongside the source material.
+
+Implementation, cost model, and the risk that indexing generated notes degrades
+retrieval: `docs/NOTES.md`.
+
+### 8.2 FUSED LECTURE NOTES
+
+Where a lecture recording exists, Syla combines the recording's transcript with
+the slides into one note: what the professor emphasised out loud, examples that
+were never on a slide, work done on the board, spoken explanations, and exam
+hints where the professor actually said something that supports them. Every
+passage carries a timestamp, so "jump to where this was explained" works.
+
+The transcript is not the product. The notes are.
+
+The practical constraint is that lecture video is almost never downloadable.
+Panopto, Kaltura, and Echo360 sit behind LTI with downloads disabled by default.
+But all three auto-generate captions, and a student viewing a session can reach
+them, which is the same posture as reading Canvas through the student's own
+session. Captions first, speech recognition only as a fallback.
+
+### 8.3 STUDY MODE
+
+From any lecture note: practice quiz, flashcards, study guide, cheat sheet,
+likely exam concepts. Generated from the note rather than the raw slides, which
+is cheaper and better because the distillation has already been done and
+validated. Every question links back to the slide it tests.
 
 ---
 
@@ -569,20 +611,35 @@ to reason over it.
 
 ## 32. MONETIZATION
 
-Freemium subscription. The student may already pay for an LLM, so Syla must
-justify the additional expense through context and integration value.
+Freemium subscription, three tiers. The student may already pay for an LLM, so
+Syla must justify the additional expense through context and integration value.
 
-**Free tier**: one or two active Brains, limited sync frequency, limited storage
-and ingestion, basic retrieval, limited historical memory.
+**Free.** One active Classroom Brain. Automatic syncing, standard retrieval,
+basic assignment help, a small monthly allowance of lecture notes. Enough to
+prove the value on one real class.
 
-**Pro tier**: all courses, frequent sync, larger Brains, more sources,
-cross-course intelligence, learning memory, advanced planning, priority change
-detection, multiple LLM integrations, higher limits.
+**Pro, $8/month.** Unlimited Brains, automatic lecture-slide notes, formula
+rendering, diagram explanations, study guides and practice quizzes, contextual
+retrieval, higher limits. The primary paid tier. The pitch is: your entire
+semester, automatically organised inside the AI you already use.
 
-**Usage limits** may apply to large textbooks, long recordings, high-volume OCR,
-frontier-model workflows, deep analysis, and computer-use actions.
+**Plus, $15 to $20/month.** Everything in Pro, plus lecture recording
+processing: transcript and slides fused into one note, timestamped explanations,
+searchable spoken content, professor emphasis captured, priority processing,
+higher usage limits. The pitch is not "video transcription". It is: never take
+lecture notes again.
 
-Syla should not promise economically unlimited expensive processing.
+**Usage limits** apply to lecture-note generation, large textbooks, long
+recordings, high-volume OCR, frontier-model workflows, and deep analysis. Every
+one of those is metered per tier and enforced where the cost is actually
+incurred, not where it is declared.
+
+Syla should not promise economically unlimited expensive processing. Note
+generation in particular is expensive enough that generating every lecture of
+every course eagerly would lose money on every Pro user. See `docs/NOTES.md` §2.
+
+$8 for Pro was modelled against retrieval costs alone, before lecture notes
+existed. It needs revisiting once real usage exists.
 
 ---
 

@@ -1,6 +1,7 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadChangeDigest } from "@/lib/changes";
+import { loadWorkload } from "@/lib/workload";
 import { retrieve } from "@/lib/retrieval";
 
 /**
@@ -340,6 +341,72 @@ export const TOOLS: ToolDefinition[] = [
         // learn that eleven minor edits were deliberately not shown.
         minorEditsNotShown: digest.suppressed,
         rowsExamined: digest.totalRows,
+      };
+    },
+  },
+
+  {
+    name: "analyze_workload",
+    title: "Analyse workload across all courses",
+    description:
+      "Look at every course at once and find where the pressure is: deadlines from different courses landing in the same few days, which weeks are heavier than this student's normal, when the next free stretch is, and what is due next. Use this for 'how busy am I', 'what week is going to be bad', 'when should I start this', 'do I have anything clashing', or when planning study time. This is the one question a single course page can never answer, because a collision between two courses is invisible from inside either one.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        course: {
+          ...COURSE_ARG,
+          description:
+            "Optional. Leave empty, which is almost always right: the point of this tool is seeing every course together.",
+        },
+      },
+    },
+    async handler(args, { userId }) {
+      const { ids, label, notFound } = await resolveCourses(userId, args.course);
+      if (notFound) return { error: `No connected course matches "${args.course}".` };
+
+      const analysis = await loadWorkload({ userId, courseIds: ids });
+
+      return {
+        scope: label,
+        headline: analysis.headline,
+        openItems: analysis.openItems,
+        nextDeadline: analysis.nextDeadline
+          ? {
+              course: analysis.nextDeadline.courseCode,
+              title: analysis.nextDeadline.title,
+              dueAt: analysis.nextDeadline.dueAt,
+              url: analysis.nextDeadline.htmlUrl,
+            }
+          : null,
+        // The headline finding. Each one spans at least two courses by
+        // construction, since a single course stacking its own work is ordinary.
+        collisions: analysis.collisions.map((c) => ({
+          summary: c.headline,
+          severity: c.severity,
+          from: c.start,
+          to: c.end,
+          courses: c.courses,
+          items: c.items.map((i) => ({
+            course: i.courseCode,
+            title: i.title,
+            dueAt: i.dueAt,
+            shareOfCourseGrade: Number(i.weight.toFixed(3)),
+          })),
+        })),
+        // Where to put work that has not been started yet.
+        quietWindows: analysis.quietWindows.slice(0, 3).map((q) => ({
+          from: q.start,
+          to: q.end,
+          days: q.days,
+        })),
+        upcomingWeeks: analysis.weeks.slice(0, 6).map((w) => ({
+          weekStarting: w.weekStart,
+          items: w.items.length,
+          // Relative to this student's own median week, because "0.4" means
+          // nothing on its own and six courses always look busy in absolute terms.
+          relativeToUsualWeek:
+            analysis.baselineLoad > 0 ? Number((w.load / analysis.baselineLoad).toFixed(2)) : null,
+        })),
       };
     },
   },
