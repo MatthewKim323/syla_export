@@ -1,5 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { loadChangeDigest } from "@/lib/changes";
 import { retrieve } from "@/lib/retrieval";
 
 /**
@@ -282,6 +283,63 @@ export const TOOLS: ToolDefinition[] = [
             url: a.html_url,
           };
         }),
+      };
+    },
+  },
+
+
+  {
+    name: "whats_changed",
+    title: "What changed in my classes",
+    description:
+      "Get what has changed across the student's courses recently, ranked by how much it should affect what they do next. Covers moved deadlines, new assignments, new announcements, newly posted slides, grades appearing, and rubric edits. Use this for 'what did I miss', 'what changed this week', 'anything new', or at the start of a session to orient. Prefer this over get_recent_announcements when the student asks broadly about changes, because announcements are only one of the things that change.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        course: COURSE_ARG,
+        days_back: {
+          type: "number",
+          description: "How far back to look. Defaults to 7. Use 1 for 'since yesterday', 30 for 'this month'.",
+        },
+      },
+    },
+    async handler(args, { userId }) {
+      const { ids, label, notFound } = await resolveCourses(userId, args.course);
+      if (notFound) return { error: `No connected course matches "${args.course}".`, events: [] };
+
+      const days = Math.min(
+        Math.max(typeof args.days_back === "number" ? args.days_back : 7, 1),
+        90
+      );
+
+      const digest = await loadChangeDigest({ userId, days, courseIds: ids });
+
+      // An empty result is an answer, not a failure. Saying "nothing changed"
+      // is only useful if the model can tell that apart from "Syla has not
+      // looked", so the window and the raw count are both reported.
+      return {
+        scope: label,
+        windowDays: days,
+        headline: digest.headline,
+        courses: digest.courses.map((c) => ({
+          course: c.courseCode,
+          events: c.events.map((e) => ({
+            headline: e.headline,
+            detail: e.detail,
+            kind: e.kind,
+            item: e.entityTitle,
+            dueAt: e.dueAt,
+            detectedAt: e.detectedAt,
+            url: e.htmlUrl,
+            // Surfaced so the model can lead with what matters rather than
+            // reading the list back in order.
+            importance: e.salience,
+          })),
+        })),
+        // Honest accounting: a student who sees three items should be able to
+        // learn that eleven minor edits were deliberately not shown.
+        minorEditsNotShown: digest.suppressed,
+        rowsExamined: digest.totalRows,
       };
     },
   },

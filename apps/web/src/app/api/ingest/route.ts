@@ -10,7 +10,7 @@ import {
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authenticateDevice, DEVICE_CORS } from "@/lib/device-auth";
 import { LIMITS, rateLimit } from "@/lib/rate-limit";
-import { diffRecord, htmlToText, recordChanges, type Change } from "@/lib/ingest";
+import { creationChanges, diffRecord, htmlToText, recordChanges, type Change } from "@/lib/ingest";
 
 /**
  * Receive one course's worth of Canvas data from the extension.
@@ -114,6 +114,13 @@ export async function POST(request: NextRequest) {
     if (courseError || !course) throw new Error(courseError?.message ?? "course upsert failed");
     const courseId = course.id;
 
+    // Importing a semester is not news. On a course's first sync every
+    // assignment, announcement, and file is "new", and announcing three hundred
+    // of them at once teaches a student that this feature is noise before it
+    // has ever been useful. The right question is not "is this table empty" but
+    // "were we already watching this course".
+    const watching = Boolean(existingCourse);
+
     if (run) await admin.from("sync_runs").update({ course_id: courseId }).eq("id", run.id);
 
     // --- assignments -----------------------------------------------------
@@ -165,11 +172,20 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      const { error } = await admin.from("assignments").upsert(rows, {
-        onConflict: "course_id,canvas_id",
-      });
+      const { data: saved, error } = await admin
+        .from("assignments")
+        .upsert(rows, { onConflict: "course_id,canvas_id" })
+        .select("id, canvas_id");
       if (error) throw new Error(`assignments: ${error.message}`);
       counts.assignments = rows.length;
+
+      // After the upsert, because changes.entity_id is our uuid and a row that
+      // did not exist has no uuid until it does.
+      if (watching) {
+        changes.push(
+          ...creationChanges("assignment", saved ?? [], new Set(priorByCanvasId.keys()))
+        );
+      }
     }
 
     // --- announcements ---------------------------------------------------
@@ -186,11 +202,28 @@ export async function POST(request: NextRequest) {
         synced_at: new Date().toISOString(),
       }));
 
-      const { error } = await admin
+      const { data: knownAnnouncements } = await admin
         .from("announcements")
-        .upsert(rows, { onConflict: "course_id,canvas_id" });
+        .select("canvas_id")
+        .eq("user_id", userId)
+        .eq("course_id", courseId);
+      const knownAnnouncementIds = new Set((knownAnnouncements ?? []).map((r) => r.canvas_id));
+
+      const { data: savedAnnouncements, error } = await admin
+        .from("announcements")
+        .upsert(rows, { onConflict: "course_id,canvas_id" })
+        .select("id, canvas_id");
       if (error) throw new Error(`announcements: ${error.message}`);
       counts.announcements = rows.length;
+
+      // Announcements were never diffed or recorded, so the one thing an
+      // instructor does specifically to tell everyone something was the one
+      // thing "what changed" could not report.
+      if (watching) {
+        changes.push(
+          ...creationChanges("announcement", savedAnnouncements ?? [], knownAnnouncementIds)
+        );
+      }
 
       // Announcements are also retrievable material, not just a feed. Storing
       // them as artifacts means "the professor said X on the 14th" is findable
@@ -292,11 +325,24 @@ export async function POST(request: NextRequest) {
           };
         });
 
-        const { error } = await admin
+        const { data: savedFiles, error } = await admin
           .from("artifacts")
-          .upsert(rows, { onConflict: "course_id,canvas_id" });
+          .upsert(rows, { onConflict: "course_id,canvas_id" })
+          .select("id, canvas_id");
         if (error) throw new Error(`files: ${error.message}`);
         counts.artifacts += rows.length;
+
+        // New slides and readings. Lower significance than an assignment on
+        // purpose: worth knowing this week, never worth an interruption.
+        if (watching) {
+          changes.push(
+            ...creationChanges(
+              "artifact",
+              savedFiles ?? [],
+              new Set((existing ?? []).map((r) => r.canvas_id as string))
+            )
+          );
+        }
 
         // Hand back our artifact ids, not Canvas ids: the extension downloads
         // the bytes and posts them straight to /api/artifacts/upload, which

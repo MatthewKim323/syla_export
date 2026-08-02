@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { ArrowUpRight, BookOpen, CalendarClock, FileText, Layers } from "lucide-react";
 import { getAccount, getCourses, timeAgo } from "@/lib/queries";
+import { loadChangeDigest } from "@/lib/changes";
+import { ChangeFeed } from "@/components/ChangeFeed";
 import { NoCoursesYet } from "@/components/EmptyState";
 
 export const dynamic = "force-dynamic";
@@ -25,6 +27,15 @@ function dueLabel(dueAt: string): string {
 
 export default async function SemesterPage() {
   const [account, courses] = await Promise.all([getAccount(), getCourses()]);
+
+  // Loaded after the account, because it needs the resolved user id. Free tier
+  // keeps two weeks of history, Pro a year, so the window follows the plan.
+  const digest = account
+    ? await loadChangeDigest({
+        userId: account.id,
+        days: Math.min(account.limits.changeHistoryDays, 14),
+      })
+    : null;
 
   const materials = courses.reduce((n, c) => n + c.artifactCount, 0);
   const chunks = courses.reduce((n, c) => n + c.chunkCount, 0);
@@ -65,6 +76,13 @@ export default async function SemesterPage() {
           </div>
         ))}
       </div>
+
+      {digest && courses.length > 0 && (
+        <>
+          <div className="label-mono mb-3 mt-10">What changed</div>
+          <ChangeFeed digest={digest} />
+        </>
+      )}
 
       <div className="label-mono mb-3 mt-10">Classroom Brains</div>
 

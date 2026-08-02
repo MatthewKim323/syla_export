@@ -82,6 +82,51 @@ export function diffRecord(
   return changes;
 }
 
+/**
+ * Significance of something appearing that was not there before.
+ *
+ * Creations were not recorded at all, which left the changes table unable to
+ * answer the question students actually ask. "What changed this week" almost
+ * always means a new assignment, a new announcement, or new slides, and none of
+ * those is a diff: diffRecord returns nothing when there is no prior record,
+ * correctly, because first sight of an existing thing is not news.
+ *
+ * First sight of a *new* thing is exactly the news.
+ */
+const CREATION_SIGNIFICANCE: Record<string, number> = {
+  assignment: 2, // work that did not exist yesterday
+  announcement: 2, // the instructor chose to interrupt everyone
+  artifact: 1, // slides and readings: worth knowing, rarely urgent
+};
+
+/**
+ * Record entities that appeared this sync.
+ *
+ * `knownCanvasIds` is what we held before the sync. Anything outside it is new.
+ *
+ * MUST NOT run on a course's first sync. Importing a semester would otherwise
+ * announce three hundred creations at once, which is both useless and the
+ * fastest possible way to teach a student that this feature is noise. The
+ * caller gates on whether the course row already existed, which is the precise
+ * question: not "is this table empty" but "were we already watching".
+ */
+export function creationChanges(
+  entityType: string,
+  created: { id: string; canvas_id: string }[],
+  knownCanvasIds: Set<string>
+): Change[] {
+  return created
+    .filter((r) => !knownCanvasIds.has(r.canvas_id))
+    .map((r) => ({
+      entity_type: entityType,
+      entity_id: r.id,
+      field: "created",
+      old_value: null,
+      new_value: null,
+      significance: CREATION_SIGNIFICANCE[entityType] ?? 0,
+    }));
+}
+
 /** Timestamps arrive in varying precision; compare them as instants, not strings. */
 export function sameInstant(a: string | null, b: string | null): boolean {
   if (a === b) return true;

@@ -33,6 +33,22 @@ export default function Loading() {
 
         <StatCardsSkeleton labels={STATS} />
 
+        {/* Kept in step with page.tsx. A shell describing an older version of
+            the page is a worse lie than a grey box. */}
+        <div className="label-mono mb-3 mt-10">What changed</div>
+        <Skeleton className="mb-3 h-[14px] w-64" />
+        <div className="card divide-y divide-[var(--color-line-soft)] p-1">
+          {Array.from({ length: 3 }, (_, i) => (
+            <div key={i} className="flex items-start gap-3 px-4 py-3.5">
+              <Skeleton className="mt-0.5 h-7 w-7 shrink-0 rounded-[10px]" />
+              <div className="min-w-0 flex-1">
+                <Skeleton className="h-[14px] w-3/4" />
+              </div>
+              <Skeleton className="h-[11px] w-16 shrink-0" />
+            </div>
+          ))}
+        </div>
+
         <div className="label-mono mb-3 mt-10">Classroom Brains</div>
         <CourseCardsSkeleton />
       </div>
