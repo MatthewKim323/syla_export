@@ -23,7 +23,13 @@
   const ORIGIN = globalThis.__SYLA_ORIGIN ?? location.origin;
 
   const PER_PAGE = 100;
-  const THROTTLE_MS = 260; // ~4 req/s, polite enough not to look abusive
+  // ~3 to 5 requests a second. Randomised rather than fixed: a request landing
+  // every 260ms exactly is a metronome, and the regularity is more identifiable
+  // as automation than the rate itself.
+  const THROTTLE_MIN_MS = 200;
+  const THROTTLE_MAX_MS = 340;
+  const throttleMs = () =>
+    THROTTLE_MIN_MS + Math.floor(Math.random() * (THROTTLE_MAX_MS - THROTTLE_MIN_MS));
   const MAX_PAGES = 20;
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -58,7 +64,7 @@
 
       url = nextPageUrl(res.headers.get("Link"));
       pages += 1;
-      if (url) await sleep(THROTTLE_MS);
+      if (url) await sleep(throttleMs());
     }
 
     return out;
@@ -167,7 +173,7 @@
       } catch {
         blocked += 1;
       }
-      await sleep(THROTTLE_MS);
+      await sleep(throttleMs());
     }
 
     if (blocked) warnings.push(`${blocked} module file(s) could not be resolved`);
@@ -194,7 +200,7 @@
       tryGetAll(`/api/v1/courses/${courseId}/pages?per_page=${PER_PAGE}`, warnings, "pages"),
     ]);
 
-    await sleep(THROTTLE_MS);
+    await sleep(throttleMs());
     const { files, via } = await collectFiles(courseId, warnings);
     if (via === "modules") warnings.push("files reached through modules (Files tab restricted)");
 
@@ -324,7 +330,7 @@
       } catch (e) {
         result.errors.push(`${course.course_code ?? course.id}: ${e.message}`);
       }
-      await sleep(THROTTLE_MS);
+      await sleep(throttleMs());
     }
 
     return result;

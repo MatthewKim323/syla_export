@@ -10,12 +10,13 @@
     "eval": "tsx --conditions=react-server --env-file=.env.local evals/run.mts",
     "eval:router": "tsx evals/router.test.mts",
     "eval:metrics": "tsx evals/metrics.test.mts",
-    "eval:all": "pnpm eval:types && pnpm eval:metrics && pnpm eval:math && pnpm eval:changes && pnpm eval:workload && pnpm eval:router && pnpm eval",
+    "eval:all": "pnpm eval:types && pnpm eval:metrics && pnpm eval:math && pnpm eval:schedule && pnpm eval:changes && pnpm eval:workload && pnpm eval:router && pnpm eval",
     "eval:types": "tsc -p evals/tsconfig.json",
     "eval:changes": "tsx evals/changes.test.mts",
     "eval:workload": "tsx evals/workload.test.mts",
     "eval:math": "tsx evals/mathtext.test.mts",
-    "preflight": "tsx --conditions=react-server --env-file=.env.local preflight/run.mts"
+    "preflight": "tsx --conditions=react-server --env-file=.env.local preflight/run.mts",
+    "eval:schedule": "tsx evals/schedule.test.mts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.4",

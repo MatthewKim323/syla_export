@@ -25,15 +25,23 @@
  * failing silently at 3am.
  */
 
-importScripts("config.js", "collector.js", "sync.js");
+importScripts("config.js", "schedule.js", "collector.js", "sync.js");
 
 const CLAIM_ALARM = "syla-claim-pending";
 const SYNC_ALARM = "syla-background-sync";
 
-/** How often to wake. The plan's own interval is enforced separately below. */
+/**
+ * How often to wake and consider syncing.
+ *
+ * Deliberately much more often than the sync interval. Waking is free; the
+ * decision to actually sync is made in schedule.js, which spreads syncs across
+ * a four to six hour window and skips quiet hours. Checking on a coarse alarm
+ * and deciding on a fine clock is what lets the sync time be jittered at all,
+ * because an alarm period is fixed once created.
+ */
 const SYNC_CHECK_MINUTES = 30;
 
-/** Fallback when the server has not told us the plan's interval yet. */
+/** Fallback when the server has not told us the plan's floor yet. */
 const DEFAULT_MIN_SYNC_MINUTES = 720;
 
 function scheduleAlarms() {
@@ -96,29 +104,35 @@ async function grantedOrigin() {
 }
 
 async function backgroundSync() {
-  const { device, selectedCourses, autoSync, lastSyncAt, minSyncMinutes } =
+  const { device, selectedCourses, autoSync, nextSyncAt, minSyncMinutes, canvasOrigin } =
     await chrome.storage.local.get([
       "device",
       "selectedCourses",
       "autoSync",
-      "lastSyncAt",
+      "nextSyncAt",
       "minSyncMinutes",
+      "canvasOrigin",
     ]);
 
-  if (!autoSync || !device?.token || !selectedCourses?.length) return;
-
-  // Respect the plan's floor. Free syncs twice a day, Pro hourly; syncing more
-  // often than the plan allows just burns Canvas requests and our own compute
-  // for material that has not changed.
-  const floor = (minSyncMinutes ?? DEFAULT_MIN_SYNC_MINUTES) * 60 * 1000;
-  if (lastSyncAt && Date.now() - new Date(lastSyncAt).getTime() < floor) return;
-
   const origin = await grantedOrigin();
-  if (!origin) {
-    // The grant was revoked. Say so where it can be seen rather than retrying
-    // a permission we no longer hold every thirty minutes.
-    await chrome.storage.local.set({ autoSync: false });
-    badge("!", "#b45309");
+
+  const decision = globalThis.sylaSyncDecision({
+    now: new Date(),
+    nextSyncAt,
+    enabled: Boolean(autoSync),
+    hasToken: Boolean(device?.token),
+    hasCourses: Boolean(selectedCourses?.length),
+    hasPermission: Boolean(origin),
+  });
+
+  if (!decision.sync) {
+    // The grant being gone is the one refusal worth acting on: retrying a
+    // permission we no longer hold every thirty minutes achieves nothing, and
+    // the student needs to know their auto-sync stopped.
+    if (decision.reason === "permission revoked" && autoSync && canvasOrigin) {
+      await chrome.storage.local.set({ autoSync: false });
+      badge("!", "#b45309");
+    }
     return;
   }
 
@@ -133,6 +147,12 @@ async function backgroundSync() {
 
     await chrome.storage.local.set({
       lastSyncAt: new Date().toISOString(),
+      // Scheduled forward from completion, not from when it was due, so a
+      // laptop that was closed for a day does not immediately fire a backlog.
+      nextSyncAt: globalThis.sylaNextSyncAt({
+        now: new Date(),
+        planFloorMinutes: minSyncMinutes ?? DEFAULT_MIN_SYNC_MINUTES,
+      }),
       lastRun: {
         at: new Date().toISOString(),
         status: summary.errors.length ? "partial" : "ok",
@@ -146,8 +166,19 @@ async function backgroundSync() {
 
     badge(summary.errors.length ? "!" : "", summary.errors.length ? "#b45309" : "#2563eb");
   } catch (e) {
+    // Still schedule forward. A failure that retries every thirty minutes is
+    // both louder than the sync it replaces and no more likely to succeed.
     await chrome.storage.local.set({
-      lastRun: { at: new Date().toISOString(), status: "failed", background: true, errors: [e.message] },
+      nextSyncAt: globalThis.sylaNextSyncAt({
+        now: new Date(),
+        planFloorMinutes: minSyncMinutes ?? DEFAULT_MIN_SYNC_MINUTES,
+      }),
+      lastRun: {
+        at: new Date().toISOString(),
+        status: "failed",
+        background: true,
+        errors: [e.message],
+      },
     });
     badge("!", "#b45309");
   }

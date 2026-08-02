@@ -138,6 +138,10 @@ script is packaged, and the injected collector is a file in the extension.
 > click, so without a host permission for their Canvas there is no way to keep
 > course material current, and material goes stale within a week.
 >
+> Background sync reads at most a handful of times a day, spread across a four
+> to six hour window and paused overnight. It makes about seventeen read-only
+> API requests per run and downloads nothing that has not changed.
+>
 > The pattern is broad because Canvas is self-hosted at a different domain by
 > every university, so the set of possible origins cannot be enumerated in
 > advance. Only the single origin the student selects is ever granted, and
