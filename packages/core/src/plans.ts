@@ -10,7 +10,8 @@
  * A limit nobody enforces is a lie in the pricing page.
  */
 
-export type Tier = "free" | "pro";
+export type Tier = "free" | "pro" | "plus";
+
 
 export interface PlanLimits {
   /** Courses that sync. Extra courses stay visible but paused, never deleted. */
@@ -39,6 +40,26 @@ export interface PlanLimits {
    * gets state of the art.
    */
   contextualRetrieval: boolean;
+  /**
+   * Lecture notes generated per month.
+   *
+   * A spend ceiling, not the product lever. Generation is the one path in the
+   * product where a single click spends real inference money, so every tier
+   * needs a bound, including paid ones. The free tier's actual limit is
+   * `noteHistory` below.
+   */
+  notesPerMonth: number;
+  /**
+   * Notes a student can still open, newest first.
+   *
+   * This is the free tier's real wall, and it is deliberately a cap on history
+   * rather than on generation. Metering generation makes the product feel
+   * broken every time it refuses; capping history lets a free student feel it
+   * work every single week and only lose the archive. Infinity on paid tiers.
+   */
+  noteHistory: number;
+  /** Fusing a lecture recording's transcript with the slides. */
+  fusedNotes: boolean;
 }
 
 export const PLANS: Record<Tier, PlanLimits> = {
@@ -52,6 +73,9 @@ export const PLANS: Record<Tier, PlanLimits> = {
     learningMemory: false,
     changeHistoryDays: 14,
     contextualRetrieval: false,
+    notesPerMonth: 20,
+    noteHistory: 25,
+    fusedNotes: false,
   },
   pro: {
     activeCourses: 12, // a real ceiling, not Infinity: unbounded is unpriceable
@@ -63,6 +87,23 @@ export const PLANS: Record<Tier, PlanLimits> = {
     learningMemory: true,
     changeHistoryDays: 365,
     contextualRetrieval: true,
+    notesPerMonth: 120,
+    noteHistory: Infinity,
+    fusedNotes: false,
+  },
+  plus: {
+    activeCourses: 12,
+    minSyncIntervalMinutes: 30,
+    maxArtifactsPerCourse: 600,
+    maxFileMb: 200,
+    llmIntegrations: 5,
+    crossCourseIntelligence: true,
+    learningMemory: true,
+    changeHistoryDays: 365,
+    contextualRetrieval: true,
+    notesPerMonth: 200,
+    noteHistory: Infinity,
+    fusedNotes: true,
   },
 };
 
@@ -83,6 +124,16 @@ export const PLANS: Record<Tier, PlanLimits> = {
  * copy, and any pricing page cannot drift apart.
  */
 export const PRO_PRICE_CENTS = 800;
+
+/**
+ * Plus, in US cents per month. Not yet set.
+ *
+ * Placeholder at $15 so nothing reads `undefined`, but this is an open pricing
+ * decision, not a measured one. Fused notes add a transcript to every
+ * generation and an ASR bill wherever a school has captions turned off, and
+ * neither has been measured on real usage yet.
+ */
+export const PLUS_PRICE_CENTS = 1500;
 
 export function formatPrice(cents: number): string {
   return cents % 100 === 0 ? `$${cents / 100}` : `$${(cents / 100).toFixed(2)}`;
