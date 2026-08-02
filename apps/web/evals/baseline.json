@@ -1,10 +1,10 @@
 {
-  "recordedAt": "2026-08-01T22:14:52.701Z",
+  "recordedAt": "2026-08-02T02:22:28.338Z",
   "summary": {
     "questions": 35,
     "scored": 29,
-    "ndcg10": 0.8208,
-    "recall10": 0.8368,
+    "ndcg10": 0.9146,
+    "recall10": 0.8575,
     "mrr": 0.9425,
     "p3": 0.4885,
     "intentAccuracy": 1,
@@ -12,14 +12,14 @@
     "authorityAccuracy": 1,
     "emptyCorrectness": 1,
     "forbiddenViolations": 0,
-    "latencyP50": 1096,
-    "latencyP95": 3283,
-    "costUsdTotal": 0.00712,
-    "costUsdPerQuery": 0.000203
+    "latencyP50": 1207,
+    "latencyP95": 3001,
+    "costUsdTotal": 0.0076,
+    "costUsdPerQuery": 0.000217
   },
   "perQuestion": {
     "econ-subst-effect": {
-      "ndcg": 0.3931,
+      "ndcg": 0.9173,
       "recall": 0.5,
       "emptyOk": true,
       "intentOk": true
@@ -31,8 +31,8 @@
       "intentOk": true
     },
     "econ-elasticity": {
-      "ndcg": 0.9173,
-      "recall": 0.5,
+      "ndcg": 0.9738,
+      "recall": 1,
       "emptyOk": true,
       "intentOk": true
     },
@@ -73,8 +73,8 @@
       "intentOk": true
     },
     "econ-present-value": {
-      "ndcg": 1,
-      "recall": 1,
+      "ndcg": 0.9173,
+      "recall": 0.5,
       "emptyOk": true,
       "intentOk": true
     },
@@ -97,13 +97,13 @@
       "intentOk": true
     },
     "pstat-lasso-vs-ridge": {
-      "ndcg": 0.1429,
+      "ndcg": 1,
       "recall": 1,
       "emptyOk": true,
       "intentOk": true
     },
     "pstat-glm": {
-      "ndcg": 0.4286,
+      "ndcg": 1,
       "recall": 1,
       "emptyOk": true,
       "intentOk": true
@@ -115,7 +115,7 @@
       "intentOk": true
     },
     "pstat-subset-selection": {
-      "ndcg": 0.4286,
+      "ndcg": 1,
       "recall": 1,
       "emptyOk": true,
       "intentOk": true
@@ -181,14 +181,14 @@
       "intentOk": true
     },
     "econ-exam-prep": {
-      "ndcg": 0.7428,
-      "recall": 0.4,
+      "ndcg": 0.869,
+      "recall": 0.8,
       "emptyOk": true,
       "intentOk": true
     },
     "econ-midterm1-practice": {
-      "ndcg": 0.4555,
-      "recall": 0.2,
+      "ndcg": 0.5518,
+      "recall": 0.4,
       "emptyOk": true,
       "intentOk": true
     },

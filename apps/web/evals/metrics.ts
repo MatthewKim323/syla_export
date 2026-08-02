@@ -105,7 +105,16 @@ export function ndcg(grades: number[], gold: GoldEntry[], k: number): number {
   return dcg(grades, k) / idcg;
 }
 
-/** Fraction of judged artifacts that appear anywhere in the top k. */
+/**
+ * Fraction of judged artifacts that appear anywhere in the top k.
+ *
+ * The denominator is capped at k, which matters once a question has an
+ * equivalence class larger than the result list. "Give me practice problems for
+ * midterm 1" has forty acceptable past papers; showing ten good ones is a
+ * perfect answer, and dividing by forty would score it 0.25 and call a correct
+ * result a failure. This measures achievable recall: of the sources you could
+ * have shown in the space available, how many were relevant ones.
+ */
 export function recall(items: ResultItem[], gold: GoldEntry[], k: number): number {
   const wanted = new Set(gold.filter((g) => g.grade > 0).map((g) => g.artifact));
   if (!wanted.size) return 1;
@@ -115,7 +124,7 @@ export function recall(items: ResultItem[], gold: GoldEntry[], k: number): numbe
       .filter((it) => gold.some((g) => g.artifact === it.artifactTitle && g.grade > 0))
       .map((it) => it.artifactTitle)
   );
-  return found.size / wanted.size;
+  return found.size / Math.min(wanted.size, k);
 }
 
 /** Reciprocal rank of the first relevant result. 0 when none is found. */

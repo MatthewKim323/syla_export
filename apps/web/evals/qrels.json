@@ -41,20 +41,37 @@
       "relevant": [
         {
           "artifact": "9. Substitution and Income Effects.pdf",
-          "page": 9,
+          "page": 11,
           "grade": 3,
-          "why": "states the two definitions of the substitution effect"
+          "why": "the Hicks substitution effect worked through with budget-line diagrams"
         },
         {
           "artifact": "9. Substitution and Income Effects.pdf",
           "page": 29,
           "grade": 2,
-          "why": "steps to analyse it with budget lines"
+          "why": "steps to find the substitution effect"
         },
         {
           "artifact": "9. Substitution and Income Effects.pdf",
+          "page": 30,
           "grade": 2,
-          "why": "the lecture devoted to the topic"
+          "why": "steps to find the income effect, the other half"
+        },
+        {
+          "artifact": "9. Substitution and Income Effects.pdf",
+          "page": 23,
+          "grade": 2,
+          "why": "decomposition into SE and IE, applied to Giffen goods"
+        },
+        {
+          "artifact": "9. Substitution and Income Effects.pdf",
+          "page": 9,
+          "grade": 1,
+          "why": "which convention the course follows, not what the effect is"
+        },
+        {
+          "artifact": "9. Substitution and Income Effects.pdf",
+          "grade": 2
         },
         {
           "artifact": "7. Changes in Prices and Income.pdf",
@@ -67,7 +84,8 @@
           "rank": 3,
           "why": "a worked exam problem is not an explanation"
         }
-      ]
+      ],
+      "note": "p9 was originally graded 3. It discusses whether the course follows Hicks or Slutsky, which is a footnote, not the explanation a student asked for."
     },
     {
       "id": "econ-giffen",
@@ -327,27 +345,52 @@
       "relevant": [
         {
           "artifact": "Lecture 15 - Regularization.pdf",
-          "page": 33,
+          "page": 23,
+          "grade": 3,
+          "why": "'Ridge vs. Lasso - Practical Guidance': when to choose which"
+        },
+        {
+          "artifact": "Lecture 15 - Regularization.pdf",
+          "page": 21,
+          "grade": 3,
+          "why": "'Ridge vs. Lasso: Geometry': why Lasso zeroes coefficients and Ridge does not"
+        },
+        {
+          "artifact": "Lecture 15 - Regularization.pdf",
+          "page": 19,
+          "grade": 3,
+          "why": "defines the Lasso penalty and how it differs from Ridge"
+        },
+        {
+          "artifact": "Lecture 15 - Regularization.pdf",
+          "page": 20,
           "grade": 2,
-          "why": "lasso results and features retained"
+          "why": "the sparsity mechanism behind the difference"
+        },
+        {
+          "artifact": "Lecture 15 - Regularization.pdf",
+          "page": 38,
+          "grade": 2,
+          "why": "empirical comparison of both methods"
         },
         {
           "artifact": "Lecture 15 - Regularization.pdf",
           "page": 39,
-          "grade": 3,
-          "why": "compares all methods by test MSE and feature count"
+          "grade": 2,
+          "why": "the results table for that comparison"
         },
         {
           "artifact": "Lecture 15 - Regularization.pdf",
-          "page": 42,
-          "grade": 2,
-          "why": "conclusion contrasting the methods"
+          "page": 16,
+          "grade": 1,
+          "why": "Ridge alone, only half the question"
         },
         {
           "artifact": "Lecture 15 - Regularization.pdf",
           "grade": 1
         }
-      ]
+      ],
+      "note": "Originally mismarked. p39, a table of test MSE numbers, was graded 3 while the two slides literally titled 'Ridge vs. Lasso' were unjudged and scored as noise."
     },
     {
       "id": "pstat-glm",
@@ -357,13 +400,31 @@
       "relevant": [
         {
           "artifact": "Lecture 13 - Generalized Linear Models.pdf",
-          "page": 6,
+          "page": 8,
           "grade": 3,
-          "why": "why OLS fails on binary outcomes, motivating GLMs"
+          "why": "'The Three Components of a GLM': the definition itself"
         },
         {
           "artifact": "Lecture 13 - Generalized Linear Models.pdf",
-          "grade": 2
+          "page": 6,
+          "grade": 2,
+          "why": "why OLS fails on binary outcomes, which motivates GLMs"
+        },
+        {
+          "artifact": "Lecture 13 - Generalized Linear Models.pdf",
+          "page": 2,
+          "grade": 2,
+          "why": "lecture overview stating what a GLM is for"
+        },
+        {
+          "artifact": "Lecture 13 - Generalized Linear Models.pdf",
+          "page": 18,
+          "grade": 1,
+          "why": "logistic regression, one instance of a GLM"
+        },
+        {
+          "artifact": "Lecture 13 - Generalized Linear Models.pdf",
+          "grade": 1
         }
       ]
     },
@@ -389,13 +450,31 @@
       "relevant": [
         {
           "artifact": "Lecture 14 - Subset Selection.pdf",
-          "page": 27,
+          "page": 13,
           "grade": 3,
-          "why": "summarises model goals, bias-variance, subset selection"
+          "why": "'The Subset Selection Problem': the algorithm and its cost"
         },
         {
           "artifact": "Lecture 14 - Subset Selection.pdf",
-          "grade": 2
+          "page": 5,
+          "grade": 3,
+          "why": "the bias-variance decomposition, the second half of the question"
+        },
+        {
+          "artifact": "Lecture 14 - Subset Selection.pdf",
+          "page": 6,
+          "grade": 2,
+          "why": "bias-variance against model complexity, visualised"
+        },
+        {
+          "artifact": "Lecture 14 - Subset Selection.pdf",
+          "page": 27,
+          "grade": 1,
+          "why": "a recap slide, not an explanation"
+        },
+        {
+          "artifact": "Lecture 14 - Subset Selection.pdf",
+          "grade": 1
         }
       ]
     },
@@ -606,15 +685,31 @@
           "grade": 2
         },
         {
+          "artifact": "Midterm 3 and Final Exam Practice Problems - Solutions.pdf",
+          "grade": 2
+        },
+        {
           "artifact": "Econ10A_Spring2026_FinalExamSolutions.pdf",
           "grade": 2
         },
         {
           "artifact": "Econ10A_Review Session Slides.pdf",
           "grade": 2
+        },
+        {
+          "artifact": "Review Sessions and Final Exam",
+          "grade": 1,
+          "why": "announcement naming the review sessions"
         }
       ],
-      "note": "The one intent where past exams and review material SHOULD outrank lectures, which is why EXAM_PREP_AUTHORITY exists. No forbidden clause here on purpose."
+      "note": "The one intent where past exams and review material SHOULD outrank lectures, which is why EXAM_PREP_AUTHORITY exists.",
+      "relevantPatterns": [
+        {
+          "pattern": "^Final exam - ",
+          "grade": 2,
+          "why": "a past final is what the final will look like"
+        }
+      ]
     },
     {
       "id": "econ-midterm1-practice",
@@ -632,6 +727,14 @@
           "grade": 3
         },
         {
+          "artifact": "Preparation for Midterm 1 and Midterm 2 - Solutions.pdf",
+          "grade": 2
+        },
+        {
+          "artifact": "Midterm 1 and Midterm 2 - Additional Problems - Solutions.pdf",
+          "grade": 2
+        },
+        {
           "artifact": "ReviewSheetMT1.pdf",
           "grade": 2
         },
@@ -643,7 +746,15 @@
           "artifact": "Econ_10A_Review_Session_MT1_Spring_2026.pdf",
           "grade": 2
         }
-      ]
+      ],
+      "relevantPatterns": [
+        {
+          "pattern": "^Midterm 1 - ",
+          "grade": 2,
+          "why": "a past Midterm 1 paper is practice for Midterm 1"
+        }
+      ],
+      "note": "The first pass listed only the review sheets, so the past Midterm 1 papers this returned counted as noise. They are the most practice-shaped material in the course."
     },
     {
       "id": "out-of-scope-france",

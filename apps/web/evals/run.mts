@@ -79,6 +79,17 @@ interface Question {
   expectAuthority?: "off" | "on" | "strong";
   expectEmpty?: boolean;
   relevant: GoldEntry[];
+  /**
+   * Judgments over an equivalence class, expanded against the corpus at load.
+   *
+   * Some questions have a class of acceptable answers too large to enumerate:
+   * every past Midterm 1 paper is practice material for midterm 1, and there
+   * are forty of them. Writing them out by hand guarantees the list goes stale
+   * the next time the student syncs, and leaving them unjudged scores a correct
+   * answer as noise, which is exactly how this eval first misread its own
+   * results.
+   */
+  relevantPatterns?: { pattern: string; grade: number; why?: string }[];
   forbidden?: { kind: string; rank: number; why?: string }[];
   note?: string;
 }
@@ -166,6 +177,24 @@ for (const q of qrels.questions as Question[]) {
   }
   if (q.course && !courseIdByCode.has(q.course)) badLabels.push(`${q.id}: course "${q.course}"`);
 }
+// Expand pattern judgments into concrete ones, so everything downstream sees a
+// single flat list and the metrics need no special case.
+for (const q of qrels.questions as Question[]) {
+  for (const p of q.relevantPatterns ?? []) {
+    const re = new RegExp(p.pattern);
+    const matched = [...titles].filter((t) => re.test(t));
+    if (!matched.length) {
+      badLabels.push(`${q.id}: pattern /${p.pattern}/ matches nothing`);
+      continue;
+    }
+    for (const t of matched) {
+      // An explicit judgment always wins over a pattern.
+      if (q.relevant.some((g) => g.artifact === t && g.page == null)) continue;
+      q.relevant.push({ artifact: t, grade: p.grade, why: p.why ?? `matches /${p.pattern}/` });
+    }
+  }
+}
+
 if (badLabels.length) {
   console.error(red(`\n${badLabels.length} judgment(s) reference things not in the corpus:\n`));
   for (const b of badLabels) console.error(`  ${b}`);

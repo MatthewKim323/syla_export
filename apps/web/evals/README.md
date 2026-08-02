@@ -23,12 +23,47 @@ Run it before any change to `intent.ts`, `rank.ts`, `retrieval.ts`, `rerank.ts`,
 | `router.test.mts` | 26 routing cases, offline and instant |
 | `baseline.json` | the committed reference run |
 
+## Read this before trusting a low score
+
+The first run reported six weak questions. **All six were labelling failures,
+not retrieval failures.** Retrieval was returning better answers than the gold
+said existed.
+
+- `pstat-lasso-vs-ridge` scored 0.14. It had returned the two slides literally
+  titled *"Ridge vs. Lasso: Geometry"* and *"Ridge vs. Lasso — Practical
+  Guidance"*. The gold marked page 39, a table of test-MSE numbers, as the
+  only grade-3 answer, so the two best passages in the corpus counted as noise.
+- `pstat-glm` returned *"The Three Components of a GLM"*, the definition. The
+  gold marked the page that motivates GLMs instead.
+- `econ-midterm1-practice` returned real past Midterm 1 papers for "give me
+  practice problems for midterm 1". None of them were judged at all.
+
+The cause was the labelling method. Finding gold by searching for the query's
+own words favours pages that **mention** a term over pages that **teach** it,
+and a summary slide mentions everything. That is the same failure mode the
+ranker is accused of, committed by the person writing the answer key.
+
+Two consequences:
+
+**Diagnose a low score by reading the passages, not by tuning the ranker.**
+Every one of those six would have been "fixed" by making retrieval prefer
+mention-heavy pages, which would have made the product worse while the number
+went up.
+
+**A high recall with a low nDCG usually means the labels are too narrow.** The
+right document came back; the disagreement is about which page of it counts.
+Check that the judged page really is the better answer before believing it.
+
 ## The three rules this depends on
 
 **1. Labels never come from the ranker.** Every gold passage was found by
 literal text search over the chunks table, the way a person would Ctrl-F the
 PDF. Labels derived from the system under test grade it against its own
 opinion, and always look excellent.
+
+Finding candidates that way is fine. **Grading them requires reading them**,
+and grading on what a page teaches rather than on which words it contains. The
+six corrections above are all cases where the first pass skipped that step.
 
 **2. Judgments are matched by title and page, not chunk id.** Chunk ids change
 whenever the chunker changes, which is exactly when the eval matters most.
@@ -99,12 +134,19 @@ means would drown the signal from the questions that do have gold.
 
 ## Adding a question
 
-1. Find the passage that answers it by searching the chunk text directly. Do
-   not run the ranker and copy what it returns.
-2. Add an entry to `qrels.json` with grades 3/2/1 and a `why` for anything
-   above 1.
-3. Run `pnpm eval --only=<id>` and read the stage trace.
-4. `pnpm eval --update` once the result is understood, and commit the baseline
+1. Find candidate passages by searching the chunk text directly. Do not run the
+   ranker and copy what it returns.
+2. **Read them.** Grade on what the page teaches, not on whether it contains
+   the query's words. A recap slide mentions every topic in the lecture and
+   answers none of them.
+3. Add an entry to `qrels.json` with grades 3/2/1 and a `why` for anything
+   above 1. When the acceptable answers are an open class, such as "any past
+   Midterm 1 paper", use `relevantPatterns` instead of listing forty files that
+   will go stale on the next sync.
+4. Run `pnpm eval --only=<id>` and read the stage trace. If it returns
+   something you did not judge, decide whether that is noise or a gap in your
+   answer key before assuming the former.
+5. `pnpm eval --update` once the result is understood, and commit the baseline
    alongside the change that caused it.
 
 The runner refuses to score if any judgment names an artifact or course that
