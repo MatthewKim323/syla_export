@@ -8,3 +8,4 @@ export * from "./intent";
 export * from "./classify";
 export * from "./changes";
 export * from "./workload";
+export * from "./mathtext";
