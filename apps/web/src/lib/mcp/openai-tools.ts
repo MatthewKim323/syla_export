@@ -53,7 +53,15 @@ export const OPENAI_TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        query: { type: "string", description: "What to look for." },
+        query: {
+          type: "string",
+          description:
+            "The topic to look for, as a short phrase: 'ridge regression', " +
+            "'substitution effect', 'grading policy'. Not the student's whole " +
+            "message. Conversational text drags the search toward whatever " +
+            "shares its incidental words, which is usually syllabus and " +
+            "announcement boilerplate rather than the subject being asked about.",
+        },
       },
       required: ["query"],
     },

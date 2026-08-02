@@ -56,6 +56,33 @@ import { rerank } from "@/lib/rerank";
  */
 export const RELEVANCE_FLOOR = 0.2;
 
+/**
+ * Minimum true cosine for an individual passage to be returned.
+ *
+ * RELEVANCE_FLOOR decides whether to answer at all, judged on the best
+ * candidate. It said nothing about the other seven, so a question with one
+ * strong match came back with one strong match and a tail of whatever ranked
+ * next. In ChatGPT that renders as a source card listing eight documents, six
+ * of which have nothing to do with the question, which reads as Syla not
+ * knowing what it holds.
+ *
+ * Measured per passage on the real corpus:
+ *
+ *   0.436 - 0.505   "ridge regression", every passage genuinely on topic
+ *   0.585 - 0.661   "substitution effect", the five that answer it
+ *   0.349 - 0.395   the tail of that same query: problem sets that mention it
+ *   0.160 - 0.314   "search my classes", which has no topic at all
+ *
+ * 0.40 sits in the gap between the passages that answer a question and the
+ * ones that merely share vocabulary with it.
+ *
+ * Note this cannot be a ratio to the best passage. A query with no topic
+ * scores uniformly mediocre, so its worst passage is 0.92 of its best, while a
+ * good query's honest tail is 0.53 of its best. Relative scoring keeps exactly
+ * the wrong ones.
+ */
+export const PASSAGE_FLOOR = 0.4;
+
 export interface RetrievalOptions {
   userId: string;
   query: string;
@@ -100,6 +127,8 @@ export interface RetrievalDebug {
    * degradation debuggable instead of invisible.
    */
   stageErrors: Record<string, string>;
+  /** How many passages ranked well enough to survive dedup but not to be shown. */
+  passagesBelowFloor?: number;
   /** Present only when RetrievalOptions.trace is set. Ordered per stage. */
   trace?: Record<string, TracedCandidate[]>;
 }
@@ -340,8 +369,39 @@ export async function retrieve(options: RetrievalOptions): Promise<RetrievalOutc
 
   mark("deduped", deduped);
 
+  // --- per-passage relevance ------------------------------------------------
+  // Trim the tail. Everything above decided the ordering; this decides whether
+  // a passage earns a place in the answer at all.
+  let finalCandidates = deduped;
+  if (queryEmbedding && deduped.length > 1) {
+    try {
+      const embeddings = await fetchEmbeddings(
+        admin,
+        userId,
+        deduped.map((c) => c.chunkId)
+      );
+      const scored = deduped.map((c) => {
+        const e = embeddings.get(c.chunkId);
+        return { candidate: c, cosine: e ? cosineSimilarity(queryEmbedding, e) : 0 };
+      });
+      const kept = scored.filter((s) => s.cosine >= PASSAGE_FLOOR);
+
+      // Never drop everything here. RELEVANCE_FLOOR has already ruled that this
+      // question is worth answering, and returning nothing after that decision
+      // would silently contradict it. The single best passage survives so a
+      // weak but real answer degrades to one citation rather than to none.
+      finalCandidates = kept.length
+        ? kept.map((s) => s.candidate)
+        : [scored.reduce((a, b) => (b.cosine > a.cosine ? b : a)).candidate];
+
+      debug.passagesBelowFloor = deduped.length - finalCandidates.length;
+    } catch {
+      // Cannot measure, so do not trim. An imperfect answer beats none.
+    }
+  }
+
   debug.latencyMs = Date.now() - started;
-  return { passages: deduped.map(toPassage), coverage, debug };
+  return { passages: finalCandidates.map(toPassage), coverage, debug };
 }
 
 function toPassage(c: Candidate): Passage {

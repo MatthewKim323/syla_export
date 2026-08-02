@@ -1,21 +1,21 @@
 {
-  "recordedAt": "2026-08-02T02:22:28.338Z",
+  "recordedAt": "2026-08-02T06:28:49.833Z",
   "summary": {
     "questions": 35,
     "scored": 29,
-    "ndcg10": 0.9146,
-    "recall10": 0.8575,
+    "ndcg10": 0.9189,
+    "recall10": 0.8747,
     "mrr": 0.9425,
-    "p3": 0.4885,
+    "p3": 0.6322,
     "intentAccuracy": 1,
     "examPrepAccuracy": 1,
     "authorityAccuracy": 1,
     "emptyCorrectness": 1,
     "forbiddenViolations": 0,
-    "latencyP50": 1207,
-    "latencyP95": 3001,
-    "costUsdTotal": 0.0076,
-    "costUsdPerQuery": 0.000217
+    "latencyP50": 1286,
+    "latencyP95": 2850,
+    "costUsdTotal": 0.00682,
+    "costUsdPerQuery": 0.000195
   },
   "perQuestion": {
     "econ-subst-effect": {
@@ -73,8 +73,8 @@
       "intentOk": true
     },
     "econ-present-value": {
-      "ndcg": 0.9173,
-      "recall": 0.5,
+      "ndcg": 1,
+      "recall": 1,
       "emptyOk": true,
       "intentOk": true
     },
@@ -175,7 +175,7 @@
       "intentOk": true
     },
     "pstat-final-project": {
-      "ndcg": 0.9673,
+      "ndcg": 0.98,
       "recall": 1,
       "emptyOk": true,
       "intentOk": true
@@ -187,7 +187,7 @@
       "intentOk": true
     },
     "econ-midterm1-practice": {
-      "ndcg": 0.5518,
+      "ndcg": 0.5798,
       "recall": 0.4,
       "emptyOk": true,
       "intentOk": true
