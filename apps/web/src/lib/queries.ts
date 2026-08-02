@@ -1,5 +1,12 @@
 import "server-only";
-import { limitsFor, type NoteStatus, type PlanLimits, type Tier } from "@syla/core";
+import {
+  LectureNote,
+  NotePrefs,
+  limitsFor,
+  type NoteStatus,
+  type PlanLimits,
+  type Tier,
+} from "@syla/core";
 import { createClient } from "@/lib/supabase/server";
 
 /**
@@ -20,6 +27,8 @@ export interface Account {
   subscriptionStatus: string;
   /** Authentication proves identity; this is the separate question of entitlement. */
   accessStatus: "pending" | "approved" | "denied";
+  /** How this student wants notes rendered. Applied at render, never at generation. */
+  notePrefs: NotePrefs;
 }
 
 export interface CourseRow {
@@ -52,7 +61,7 @@ export async function getAccount(): Promise<Account | null> {
 
   const { data } = await supabase
     .from("users")
-    .select("id, email, tier, subscription_status, access_status")
+    .select("id, email, tier, subscription_status, access_status, note_prefs")
     .eq("auth_user_id", user.id)
     .single();
 
@@ -65,6 +74,9 @@ export async function getAccount(): Promise<Account | null> {
     limits: limitsFor(tier),
     subscriptionStatus: data.subscription_status ?? "none",
     accessStatus: data.access_status,
+    // Parsed rather than trusted: a column written by an older client should
+    // fall back to defaults, not render an unrecognised layer as blank.
+    notePrefs: NotePrefs.parse(data.note_prefs ?? {}),
   };
 }
 
@@ -399,4 +411,70 @@ export async function getRailTree(): Promise<RailTerm[]> {
   if (terms.length) terms[0].isCurrent = true;
 
   return terms;
+}
+
+export interface LectureNoteDetail {
+  id: string;
+  status: NoteStatus;
+  doc: LectureNote;
+  courseId: string;
+  courseCode: string | null;
+  courseName: string;
+  professor: string | null;
+  lectureDate: string | null;
+  /** The deck this was written from. Every citation chip points at it. */
+  deckTitle: string;
+  deckUrl: string | null;
+  deckPages: number | null;
+  model: string | null;
+}
+
+/**
+ * One note, with everything the reader header needs.
+ *
+ * The document is parsed rather than cast. A note written by an older prompt
+ * can be missing fields the renderer now expects, and a schema default is a
+ * much better outcome than a component reading undefined halfway down the page.
+ */
+export async function getLectureNote(noteId: string): Promise<LectureNoteDetail | null> {
+  const supabase = await createClient();
+
+  const { data } = await supabase
+    .from("lecture_notes")
+    .select(
+      "id, status, doc, lecture_date, model, course_id, courses(code, name, professor), artifacts(title, source_url, page_count)"
+    )
+    .eq("id", noteId)
+    .single();
+
+  if (!data?.doc) return null;
+
+  const parsed = LectureNote.safeParse(data.doc);
+  if (!parsed.success) return null;
+
+  const course = data.courses as unknown as {
+    code: string | null;
+    name: string;
+    professor: string | null;
+  } | null;
+  const deck = data.artifacts as unknown as {
+    title: string;
+    source_url: string | null;
+    page_count: number | null;
+  } | null;
+
+  return {
+    id: data.id,
+    status: data.status as NoteStatus,
+    doc: parsed.data,
+    courseId: data.course_id,
+    courseCode: course?.code ?? null,
+    courseName: course?.name ?? "",
+    professor: course?.professor ?? null,
+    lectureDate: data.lecture_date,
+    deckTitle: deck?.title ?? "",
+    deckUrl: deck?.source_url ?? null,
+    deckPages: deck?.page_count ?? null,
+    model: data.model,
+  };
 }

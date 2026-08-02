@@ -255,3 +255,115 @@ body {
     background: rgba(13, 30, 62, 0.05);
   }
 }
+
+/* Reader.
+ *
+ * The one surface in the product that is read rather than scanned, so it is
+ * set as a document: a measure, a real leading, and callouts that sit inside
+ * the column instead of floating over it.
+ *
+ * In @layer components for the reason .skeleton is: unlayered CSS outranks
+ * everything Tailwind emits, so a border-radius here would beat a rounded-*
+ * utility on the same element.
+ */
+@layer components {
+  .note-prose p,
+  .note-prose li {
+    font-size: 16px;
+    line-height: 1.72;
+    color: var(--color-ink-soft);
+  }
+  .note-prose strong {
+    color: var(--color-ink);
+    font-weight: 600;
+  }
+
+  /* A slide citation. Quiet by default: it should be findable when you want to
+   * check a claim and invisible while you are reading past it. */
+  .cite {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    color: var(--color-ink-faint);
+    background: var(--color-surface-2);
+    padding: 1.5px 6px;
+    border-radius: 5px;
+    margin-left: 6px;
+    vertical-align: 1.5px;
+    white-space: nowrap;
+  }
+  a.cite:hover {
+    color: var(--color-accent-ink);
+    background: var(--color-accent-soft);
+  }
+
+  .callout {
+    background: var(--color-card);
+    border: 1px solid var(--color-line);
+    border-left-width: 3px;
+    border-radius: 10px;
+    padding: 15px 18px;
+    margin: 22px 0;
+  }
+  .callout-concept {
+    border-left-color: var(--color-accent);
+  }
+  .callout-formula {
+    border-left-color: var(--color-cyan-deep);
+  }
+  .callout-figure {
+    border-left-color: var(--color-azure-deep);
+  }
+  .callout-example {
+    border-left-color: var(--color-sky-deep);
+  }
+  /* Traps are the highest-value content in a note and the only place the
+   * palette leaves the blue family, because "you will lose marks here" should
+   * not look like every other paragraph. */
+  .callout-trap {
+    border-left-color: #b45309;
+    background: #fef6e7;
+  }
+  .callout-trap .label-mono {
+    color: #b45309;
+  }
+  .callout-trap p {
+    color: var(--color-ink);
+  }
+
+  /* Rendered maths. KaTeX ships its own colours, so inherit deliberately. */
+  .eq {
+    display: block;
+    overflow-x: auto;
+    overflow-y: hidden;
+    background: #f8fafe;
+    border: 1px solid var(--color-line-soft);
+    border-radius: 9px;
+    padding: 15px 14px;
+    margin: 13px 0;
+  }
+  .eq .katex {
+    color: var(--color-ink);
+    font-size: 1.06em;
+  }
+  .eq .katex-display {
+    margin: 0;
+  }
+}
+
+/* The preference layer.
+ *
+ * Every layer of a note is rendered into the document once, and a class on the
+ * container decides which are visible. Preference changes are a class swap, so
+ * they are instant and cost nothing. Generating per preference would mean a
+ * second bill and a thirty-second wait for content already written, and on the
+ * text-first path output tokens are about 79% of that bill.
+ */
+.note-layers:not(.show-formal) .layer-formal {
+  display: none;
+}
+.note-layers.cram .layer-optional {
+  display: none;
+}
