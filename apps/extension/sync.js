@@ -133,6 +133,97 @@ async function sylaFetchFileBytes({ tabId, origin, canvasId, fallbackUrl }) {
   return { bytes };
 }
 
+/**
+ * Read a response without assuming it is JSON.
+ *
+ * A platform-level rejection is not our JSON error. Vercel answers an oversized
+ * request with the plaintext "Request Entity Too Large", and calling .json() on
+ * it threw `Unexpected token 'R'`, which is what a student actually saw instead
+ * of being told their file was too big. Anything that fails to parse is
+ * reported with its status and the first line of whatever did arrive.
+ */
+async function sylaReadResponse(res) {
+  const text = await res.text().catch(() => "");
+  try {
+    return { ok: res.ok, status: res.status, body: JSON.parse(text) };
+  } catch {
+    return {
+      ok: res.ok,
+      status: res.status,
+      body: null,
+      raw: text.slice(0, 120).replace(/\s+/g, " ").trim(),
+    };
+  }
+}
+
+const SYLA_MB = 1024 * 1024;
+
+/** sha256 of the bytes, hex, computed in the browser so unchanged files never upload. */
+async function sylaHash(bytes) {
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Send one file to Syla.
+ *
+ * Bytes go straight to storage rather than through the API. A serverless
+ * function caps request bodies at 4.5MB, which silently killed every lecture
+ * PDF above that while the plan advertised far more.
+ */
+async function sylaSendFile({ token, artifactId, bytes }) {
+  const contentHash = await sylaHash(bytes);
+
+  const signed = await sylaReadResponse(
+    await fetch(`${globalThis.SYLA_API}/api/artifacts/upload-url`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ artifactId, byteSize: bytes.length, contentHash }),
+    })
+  );
+
+  if (!signed.ok) {
+    if (signed.body?.error === "file_too_large") {
+      return {
+        error: `too large for your plan (over ${Math.round(signed.body.limitBytes / SYLA_MB)}MB)`,
+      };
+    }
+    return { error: signed.body?.error ?? signed.raw ?? `upload-url HTTP ${signed.status}` };
+  }
+
+  // Already have this exact file. Nothing to send.
+  if (signed.body.status === "unchanged") return { status: "unchanged" };
+
+  const put = await fetch(signed.body.uploadUrl, {
+    method: "PUT",
+    headers: { "Content-Type": "application/octet-stream" },
+    body: bytes,
+  });
+  if (!put.ok) {
+    const detail = await put.text().catch(() => "");
+    return { error: `storage upload HTTP ${put.status}: ${detail.slice(0, 60)}` };
+  }
+
+  const processed = await sylaReadResponse(
+    await fetch(`${globalThis.SYLA_API}/api/artifacts/process`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ artifactId }),
+    })
+  );
+
+  if (!processed.ok) {
+    if (processed.body?.error === "file_too_large") {
+      return {
+        error: `too large for your plan (over ${Math.round(processed.body.limitBytes / SYLA_MB)}MB)`,
+      };
+    }
+    return { error: processed.body?.error ?? processed.raw ?? `process HTTP ${processed.status}` };
+  }
+
+  return processed.body;
+}
+
 async function sylaUploadFiles({ tabId, origin, token, label, needFiles, on }) {
   let parsed = 0;
   let chunks = 0;
@@ -156,17 +247,12 @@ async function sylaUploadFiles({ tabId, origin, token, label, needFiles, on }) {
         continue;
       }
 
-      const res = await fetch(`${globalThis.SYLA_API}/api/artifacts/upload`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/octet-stream",
-          "X-Syla-Artifact-Id": file.artifactId,
-        },
-        body: download.bytes,
+      const body = await sylaSendFile({
+        token,
+        artifactId: file.artifactId,
+        bytes: download.bytes,
       });
 
-      const body = await res.json();
       if (body.status === "parsed") {
         parsed += 1;
         chunks += body.chunks ?? 0;
@@ -174,14 +260,10 @@ async function sylaUploadFiles({ tabId, origin, token, label, needFiles, on }) {
         parsed += 1;
       } else {
         failed += 1;
-        // "file_too_large" on its own tells a student nothing actionable. Say
-        // the ceiling, since it is the plan's and they can do something about
-        // it, and the server sends it precisely so we do not hardcode it here.
-        if (body.error === "file_too_large") {
-          note(`too large for your plan (over ${Math.round(body.limitBytes / (1024 * 1024))}MB)`);
-        } else {
-          note(body.status ?? body.error ?? `upload HTTP ${res.status}`);
-        }
+        // Already phrased for a student by sylaSendFile: the ceiling comes from
+        // the server so it is never hardcoded here, and a platform-level
+        // rejection arrives as its status rather than as a JSON parse error.
+        note(body.error ?? body.status ?? "upload failed");
       }
     } catch (e) {
       failed += 1;

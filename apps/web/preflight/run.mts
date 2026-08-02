@@ -192,20 +192,80 @@ async function main() {
     .from("chunks").select("id", { count: "exact", head: true }).eq("user_id", userId).not("embedding", "is", null);
   check("chunks embedded", (embeddedCount ?? 0) > 0, `${embeddedCount} embedded`);
 
-  // --- 5. plan limits -------------------------------------------------------
-  stage("5. Plan limits");
-  const { data: anyArtifact } = await admin
-    .from("artifacts").select("id").eq("user_id", userId).limit(1).single();
-  const oversized = await fetch(`${BASE}/api/artifacts/upload`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${deviceToken}`,
-      "Content-Type": "application/octet-stream",
-      "X-Syla-Artifact-Id": anyArtifact!.id as string,
-    },
-    body: new Uint8Array(70 * 1024 * 1024),
-  });
-  check("an oversized upload is refused", oversized.status === 413, `HTTP ${oversized.status}`);
+  // --- 5. file upload and plan limits ---------------------------------------
+  //
+  // The large-file case is here because its absence is what let a real bug
+  // ship: bytes used to be POSTed through a serverless function, which Vercel
+  // caps at 4.5MB, so every lecture PDF above that was rejected by the platform
+  // before our code ran. The extension then called .json() on a plaintext
+  // "Request Entity Too Large" and reported `Unexpected token 'R'`. Nothing in
+  // the suite covered a file big enough to notice.
+  stage("5. File upload and plan limits");
+
+  const { data: bigArtifact } = await admin
+    .from("artifacts")
+    .insert({
+      user_id: userId, course_id: courseId, canvas_id: `preflight-big-${TAG}`,
+      kind: "slides", title: "Large Lecture.txt", mime: "text/plain", parse_status: "pending",
+    })
+    .select("id")
+    .single();
+
+  const sendFile = async (artifactId: string, bytes: Uint8Array) => {
+    const signRes = await fetch(`${BASE}/api/artifacts/upload-url`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${deviceToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ artifactId, byteSize: bytes.length }),
+    });
+    const signText = await signRes.text();
+    let signed: Record<string, unknown> = {};
+    let parsedJson = true;
+    try { signed = JSON.parse(signText); } catch { parsedJson = false; }
+    if (!signRes.ok) return { stage: "sign", status: signRes.status, parsedJson, body: signed };
+
+    const put = await fetch(signed.uploadUrl as string, {
+      method: "PUT",
+      headers: { "Content-Type": "application/octet-stream" },
+      // Cast because the DOM lib's BodyInit does not admit a Uint8Array over a
+      // generic ArrayBufferLike, which is what TextEncoder returns.
+      body: bytes as unknown as BodyInit,
+    });
+    if (!put.ok) return { stage: "put", status: put.status, parsedJson: true, body: {} };
+
+    const procRes = await fetch(`${BASE}/api/artifacts/process`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${deviceToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ artifactId }),
+    });
+    const procText = await procRes.text();
+    let processed: Record<string, unknown> = {};
+    let procJson = true;
+    try { processed = JSON.parse(procText); } catch { procJson = false; }
+    return { stage: "process", status: procRes.status, parsedJson: procJson, body: processed };
+  };
+
+  // Well past the 4.5MB function payload ceiling, which is the whole point.
+  const bigText = new TextEncoder().encode(
+    ("Elasticity of demand measures how quantity responds to price. ".repeat(20) + "\n\n").repeat(4200)
+  );
+  check("test file exceeds the serverless payload ceiling", bigText.length > 4.5 * 1024 * 1024,
+    `${(bigText.length / (1024 * 1024)).toFixed(1)}MB`);
+
+  const big = await sendFile(bigArtifact!.id as string, bigText);
+  check("a file larger than 4.5MB uploads and parses", big.status === 200 && big.body.status === "parsed",
+    `${big.stage} HTTP ${big.status} ${JSON.stringify(big.body).slice(0, 70)}`);
+  check("and produced chunks", Number(big.body.chunks ?? 0) > 0, `${big.body.chunks} chunks`);
+
+  // Re-sending the same bytes must cost nothing.
+  const again = await sendFile(bigArtifact!.id as string, bigText);
+  check("re-sending an unchanged file is free", again.body.status === "unchanged", JSON.stringify(again.body).slice(0, 60));
+
+  const oversized = await sendFile(bigArtifact!.id as string, new Uint8Array(70 * 1024 * 1024));
+  check("a file over the plan ceiling is refused", oversized.status === 413, `HTTP ${oversized.status}`);
+  check("and refused as JSON, not as a platform error page", oversized.parsedJson === true,
+    oversized.parsedJson ? "" : "unparseable body");
+  check("with the ceiling named so the client can explain it",
+    typeof oversized.body.limitBytes === "number", JSON.stringify(oversized.body).slice(0, 60));
 
   // --- 6. OAuth 2.1 ---------------------------------------------------------
   stage("6. OAuth 2.1 and MCP");
@@ -349,7 +409,6 @@ async function main() {
   const { data: orphanTokens } = await admin.from("oauth_tokens").select("id").eq("user_id", userId);
   check("and takes its OAuth tokens with it", (orphanTokens ?? []).length === 0, `${(orphanTokens ?? []).length} left`);
 
-  void courseId;
   void embedded;
 }
 
