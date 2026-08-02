@@ -199,8 +199,13 @@ async function backgroundSync() {
  * the device token never goes there. It asks; this answers.
  */
 async function panelState() {
-  const { device } = await chrome.storage.local.get("device");
+  const { device, panelEnabled } = await chrome.storage.local.get(["device", "panelEnabled"]);
   if (!device?.token) return { signedIn: false };
+
+  // Turning the pill off is a setting that survives tabs and restarts, so it is
+  // answered here rather than in the page: a content script's memory dies with
+  // the tab, and the student expects "off" to mean off everywhere.
+  if (panelEnabled === false) return { signedIn: true, enabled: false };
 
   try {
     const res = await fetch(`${globalThis.SYLA_API}/api/devices/panel`, {
@@ -213,7 +218,7 @@ async function panelState() {
       return { signedIn: false };
     }
     if (!res.ok) return { signedIn: false };
-    return await res.json();
+    return { ...(await res.json()), enabled: true };
   } catch {
     return { signedIn: false };
   }
@@ -241,6 +246,14 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
   if (message?.type === "syla:setActiveCourse") {
     setActiveCourse(message.courseId ?? null).then(sendResponse);
+    return true;
+  }
+  if (message?.type === "syla:setPanelEnabled") {
+    // The host permission is deliberately left in place. Coming back should be
+    // one click in the popup, not another Chrome permission prompt.
+    chrome.storage.local
+      .set({ panelEnabled: message.enabled !== false })
+      .then(() => sendResponse({ ok: true }));
     return true;
   }
   return false;

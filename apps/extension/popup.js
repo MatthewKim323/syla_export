@@ -804,22 +804,34 @@ async function renderAutoSync() {
  */
 async function renderPanelToggle() {
   const granted = await chrome.permissions.contains({ origins: [SYLA_CHATGPT_ORIGIN] });
-  el.panel.checked = granted;
-  el.panelNote.textContent = granted
-    ? "A Syla bar shows your class and next deadline while you chat."
-    : "Adds a small Syla bar to chatgpt.com with your class and deadlines.";
+  const { panelEnabled } = await chrome.storage.local.get("panelEnabled");
+  const on = granted && panelEnabled !== false;
+
+  el.panel.checked = on;
+  el.panelNote.textContent = on
+    ? "A small Syla pill sits bottom-right while you chat."
+    : granted
+      ? "Turned off from inside ChatGPT. Tick to bring it back."
+      : "Adds a small Syla pill to chatgpt.com with your class and deadlines.";
 }
 
 el.panel.addEventListener("change", async () => {
   if (el.panel.checked) {
-    let granted = false;
-    try {
-      granted = await chrome.permissions.request({ origins: [SYLA_CHATGPT_ORIGIN] });
-    } catch (e) {
-      setStatus(`Could not request permission: ${e.message}`);
+    // Two separate things: Chrome's permission, and whether the student wants
+    // it shown. Turning it off inside ChatGPT clears the second and keeps the
+    // first, so coming back here does not trigger another permission prompt.
+    let granted = await chrome.permissions.contains({ origins: [SYLA_CHATGPT_ORIGIN] });
+    if (!granted) {
+      try {
+        granted = await chrome.permissions.request({ origins: [SYLA_CHATGPT_ORIGIN] });
+      } catch (e) {
+        setStatus(`Could not request permission: ${e.message}`);
+      }
     }
-    if (!granted) setStatus("The Syla bar needs permission to appear on ChatGPT.");
+    await chrome.storage.local.set({ panelEnabled: granted });
+    if (!granted) setStatus("The Syla pill needs permission to appear on ChatGPT.");
   } else {
+    await chrome.storage.local.set({ panelEnabled: false });
     // Hand it back rather than keeping access to a site we have stopped using.
     try {
       await chrome.permissions.remove({ origins: [SYLA_CHATGPT_ORIGIN] });
