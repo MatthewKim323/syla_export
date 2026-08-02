@@ -1,5 +1,5 @@
 import "server-only";
-import { limitsFor, type PlanLimits, type Tier } from "@syla/core";
+import { limitsFor, type NoteStatus, type PlanLimits, type Tier } from "@syla/core";
 import { createClient } from "@/lib/supabase/server";
 
 /**
@@ -257,4 +257,146 @@ export async function getAssistantConnections(): Promise<AssistantConnection[]> 
     }
   }
   return [...byClient.values()];
+}
+
+// ---------------------------------------------------------------------------
+// The sidebar tree
+// ---------------------------------------------------------------------------
+
+export interface RailNote {
+  id: string;
+  title: string;
+  lectureNumber: number | null;
+  lectureDate: string | null;
+  status: NoteStatus;
+}
+
+export interface RailCourse {
+  id: string;
+  code: string | null;
+  name: string;
+  notesReady: number;
+  /** Parsed slide decks. The gap against notesReady is what could be written. */
+  slideDecks: number;
+  notes: RailNote[];
+}
+
+export interface RailTerm {
+  name: string;
+  /** The newest term by academic calendar, not by whichever synced last. */
+  isCurrent: boolean;
+  courses: RailCourse[];
+}
+
+const SEASON_ORDER: Record<string, number> = {
+  winter: 0,
+  spring: 1,
+  summer: 2,
+  fall: 3,
+  autumn: 3,
+};
+
+/**
+ * Sortable rank for a Canvas term string like "Spring 2026".
+ *
+ * Which term is current has to be decided from the academic calendar rather
+ * than from `last_synced_at`, because re-syncing a finished course would
+ * otherwise promote it back to the top of the sidebar and bury the classes the
+ * student is actually taking.
+ *
+ * Unparseable terms sort last and keep their own group rather than being
+ * folded into one, since two unrecognised term names are not evidence that
+ * they are the same term.
+ */
+export function termRank(term: string | null): number {
+  if (!term) return -1;
+  const year = term.match(/\b(20\d{2})\b/)?.[1];
+  if (!year) return -1;
+  const season = term.toLowerCase().match(/winter|spring|summer|fall|autumn/)?.[0];
+  return Number(year) * 10 + (season ? SEASON_ORDER[season] : 0);
+}
+
+/**
+ * Everything the sidebar renders, in one call.
+ *
+ * `semesters` exists in the schema but nothing writes to it, so the grouping
+ * key is the `term` string Canvas returns on the course. If semesters ever
+ * gets populated this should switch to the foreign key, which is stable
+ * against a school renaming its terms.
+ */
+export async function getRailTree(): Promise<RailTerm[]> {
+  const supabase = await createClient();
+
+  const { data: courses } = await supabase
+    .from("courses")
+    .select("id, code, name, term")
+    .order("code", { ascending: true });
+
+  if (!courses?.length) return [];
+  const ids = courses.map((c) => c.id);
+
+  const [{ data: stats }, { data: notes }] = await Promise.all([
+    supabase
+      .from("course_note_stats")
+      .select("course_id, notes_ready, slide_decks")
+      .in("course_id", ids),
+    // Newest first. The rail truncates in the component rather than here, so
+    // expanding "+N more" never needs another round trip.
+    supabase
+      .from("lecture_notes")
+      .select("id, course_id, doc, lecture_number, lecture_date, status")
+      .in("course_id", ids)
+      .neq("status", "failed")
+      .order("lecture_date", { ascending: false, nullsFirst: false }),
+  ]);
+
+  const statsBy = new Map(
+    (stats ?? []).map((s) => [
+      s.course_id as string,
+      s as { notes_ready: number; slide_decks: number },
+    ])
+  );
+
+  const notesBy = new Map<string, RailNote[]>();
+  for (const n of notes ?? []) {
+    const list = notesBy.get(n.course_id) ?? [];
+    list.push({
+      id: n.id,
+      // The title lives inside the document. Falling back to the lecture
+      // number keeps a still-generating row from rendering as blank.
+      title:
+        (n.doc as { title?: string } | null)?.title ??
+        (n.lecture_number ? `Lecture ${n.lecture_number}` : "Untitled lecture"),
+      lectureNumber: n.lecture_number,
+      lectureDate: n.lecture_date,
+      status: n.status as NoteStatus,
+    });
+    notesBy.set(n.course_id, list);
+  }
+
+  const byTerm = new Map<string, RailCourse[]>();
+  for (const c of courses) {
+    const term = c.term ?? "Unsorted";
+    const list = byTerm.get(term) ?? [];
+    list.push({
+      id: c.id,
+      code: c.code,
+      name: c.name,
+      notesReady: statsBy.get(c.id)?.notes_ready ?? 0,
+      slideDecks: statsBy.get(c.id)?.slide_decks ?? 0,
+      notes: notesBy.get(c.id) ?? [],
+    });
+    byTerm.set(term, list);
+  }
+
+  const terms = [...byTerm.entries()]
+    .map(([name, courses]) => ({ name, isCurrent: false, courses }))
+    .sort((a, b) => termRank(b.name) - termRank(a.name));
+
+  // Exactly one term is current, and it is the newest one we could parse. When
+  // no term parses at all, the first group is current rather than none of
+  // them, so the sidebar is never entirely collapsed.
+  if (terms.length) terms[0].isCurrent = true;
+
+  return terms;
 }
