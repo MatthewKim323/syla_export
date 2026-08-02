@@ -72,7 +72,7 @@ export const DEVICE_CORS = {
   // extension actually calls fails in preflight, which surfaces as a bare
   // "Failed to fetch" with no server log at all: the same shape as the missing
   // X-Syla-Artifact-Id header that cost a full debugging cycle.
-  "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Syla-Artifact-Id",
   // Without this Chrome preflights every single upload, doubling the request
   // count on a sync that may run to hundreds of files.

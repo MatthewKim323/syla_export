@@ -36,8 +36,35 @@ async function resolveCourses(
   userId: string,
   course: unknown
 ): Promise<{ ids: string[] | null; label: string; notFound?: boolean }> {
-  if (typeof course !== "string" || !course.trim() || course.toLowerCase() === "all") {
-    return { ids: null, label: "all courses" };
+  const asked = typeof course === "string" ? course.trim() : "";
+
+  // "all" is an explicit request to look everywhere, and overrides the panel.
+  if (asked.toLowerCase() === "all") return { ids: null, label: "all courses" };
+
+  // No course named. Fall back to whichever one the student has selected in the
+  // Syla panel, so switching course there actually scopes the answer instead of
+  // decorating the page. This is the whole reason the setting exists: the
+  // assistant usually cannot tell which class "explain question 3" is about,
+  // and the student always can.
+  if (!asked) {
+    const admin = createAdminClient();
+    const { data: user } = await admin
+      .from("users")
+      .select("active_course_id, courses:active_course_id(code, name)")
+      .eq("id", userId)
+      .maybeSingle();
+
+    const activeId = user?.active_course_id as string | null | undefined;
+    if (!activeId) return { ids: null, label: "all courses" };
+
+    const c = user?.courses as unknown;
+    const code =
+      (Array.isArray(c)
+        ? (c[0] as { code?: string; name?: string })?.code ?? (c[0] as { name?: string })?.name
+        : (c as { code?: string; name?: string } | null)?.code ??
+          (c as { name?: string } | null)?.name) ?? "your selected course";
+
+    return { ids: [activeId], label: code };
   }
 
   // PostgREST `or()` takes a filter expression as a string, so anything
@@ -46,14 +73,14 @@ async function resolveCourses(
   // the filter: a real course called "MATH 3A, Section 2" would fail to
   // resolve, and `*` is a PostgREST wildcard alias that quietly matched every
   // course the student has.
-  const safe = course
+  const safe = asked
     .replace(/[,()]/g, " ")
     .replace(/[*%_\\]/g, " ")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 80);
 
-  if (!safe) return { ids: [], label: course, notFound: true };
+  if (!safe) return { ids: [], label: asked, notFound: true };
 
   const admin = createAdminClient();
   const { data } = await admin
@@ -62,7 +89,7 @@ async function resolveCourses(
     .eq("user_id", userId)
     .or(`code.ilike.%${safe}%,name.ilike.%${safe}%`);
 
-  if (!data?.length) return { ids: [], label: course, notFound: true };
+  if (!data?.length) return { ids: [], label: asked, notFound: true };
   return { ids: data.map((c) => c.id), label: data.map((c) => c.code ?? c.name).join(", ") };
 }
 

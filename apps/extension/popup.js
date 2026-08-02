@@ -20,7 +20,11 @@ const el = {
   run: document.getElementById("run"),
   autosync: document.getElementById("autosync"),
   autosyncNote: document.getElementById("autosync-note"),
+  panel: document.getElementById("panel"),
+  panelNote: document.getElementById("panel-note"),
 };
+
+const SYLA_CHATGPT_ORIGIN = "https://chatgpt.com/*";
 
 const setStatus = (text) => {
   el.status.textContent = text;
@@ -789,6 +793,43 @@ async function renderAutoSync() {
     : `Needs permission to read ${new URL(canvasOrigin).hostname} without a Canvas tab open.`;
 }
 
+/**
+ * The in-page panel on ChatGPT.
+ *
+ * Requested here rather than declared in the manifest. A declared content
+ * script is an install-time host permission, so every student would be asked
+ * to let Syla read and change their data on ChatGPT before they knew what the
+ * panel was. Asking at the moment they turn it on is both narrower and easier
+ * to say yes to.
+ */
+async function renderPanelToggle() {
+  const granted = await chrome.permissions.contains({ origins: [SYLA_CHATGPT_ORIGIN] });
+  el.panel.checked = granted;
+  el.panelNote.textContent = granted
+    ? "A Syla bar shows your class and next deadline while you chat."
+    : "Adds a small Syla bar to chatgpt.com with your class and deadlines.";
+}
+
+el.panel.addEventListener("change", async () => {
+  if (el.panel.checked) {
+    let granted = false;
+    try {
+      granted = await chrome.permissions.request({ origins: [SYLA_CHATGPT_ORIGIN] });
+    } catch (e) {
+      setStatus(`Could not request permission: ${e.message}`);
+    }
+    if (!granted) setStatus("The Syla bar needs permission to appear on ChatGPT.");
+  } else {
+    // Hand it back rather than keeping access to a site we have stopped using.
+    try {
+      await chrome.permissions.remove({ origins: [SYLA_CHATGPT_ORIGIN] });
+    } catch {
+      /* already gone */
+    }
+  }
+  await renderPanelToggle();
+});
+
 el.autosync.addEventListener("change", async () => {
   const { canvasOrigin } = await chrome.storage.local.get("canvasOrigin");
   if (!canvasOrigin) return;
@@ -820,4 +861,5 @@ el.autosync.addEventListener("change", async () => {
 render()
   .then(resumePendingSignIn)
   .then(restoreRunLog)
-  .then(renderAutoSync);
+  .then(renderAutoSync)
+  .then(renderPanelToggle);

@@ -49,8 +49,14 @@ function scheduleAlarms() {
   chrome.alarms.create(SYNC_ALARM, { periodInMinutes: SYNC_CHECK_MINUTES });
 }
 
-chrome.runtime.onInstalled.addListener(scheduleAlarms);
-chrome.runtime.onStartup.addListener(scheduleAlarms);
+chrome.runtime.onInstalled.addListener(() => {
+  scheduleAlarms();
+  void syncPanelRegistration();
+});
+chrome.runtime.onStartup.addListener(() => {
+  scheduleAlarms();
+  void syncPanelRegistration();
+});
 
 function badge(text, color = "#2563eb") {
   chrome.action.setBadgeText({ text });
@@ -183,6 +189,131 @@ async function backgroundSync() {
     badge("!", "#b45309");
   }
 }
+
+// --- the in-page panel ------------------------------------------------------
+
+/**
+ * Serve the panel that runs on chatgpt.com.
+ *
+ * The content script shares a page with an application we do not control, so
+ * the device token never goes there. It asks; this answers.
+ */
+async function panelState() {
+  const { device } = await chrome.storage.local.get("device");
+  if (!device?.token) return { signedIn: false };
+
+  try {
+    const res = await fetch(`${globalThis.SYLA_API}/api/devices/panel`, {
+      headers: { Authorization: `Bearer ${device.token}` },
+    });
+    if (res.status === 401) {
+      // Revoked from the dashboard. Drop the dead credential rather than
+      // leaving the panel retrying it every two minutes.
+      await chrome.storage.local.remove("device");
+      return { signedIn: false };
+    }
+    if (!res.ok) return { signedIn: false };
+    return await res.json();
+  } catch {
+    return { signedIn: false };
+  }
+}
+
+async function setActiveCourse(courseId) {
+  const { device } = await chrome.storage.local.get("device");
+  if (!device?.token) return { ok: false };
+  try {
+    const res = await fetch(`${globalThis.SYLA_API}/api/devices/panel`, {
+      method: "PUT",
+      headers: { Authorization: `Bearer ${device.token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ courseId }),
+    });
+    return { ok: res.ok };
+  } catch {
+    return { ok: false };
+  }
+}
+
+chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  if (message?.type === "syla:panelState") {
+    panelState().then(sendResponse);
+    return true; // keeps the port open for the async reply
+  }
+  if (message?.type === "syla:setActiveCourse") {
+    setActiveCourse(message.courseId ?? null).then(sendResponse);
+    return true;
+  }
+  return false;
+});
+
+const PANEL_SCRIPT_ID = "syla-chatgpt-panel";
+const PANEL_ORIGIN = "https://chatgpt.com/*";
+
+/**
+ * Register the panel's content script, but only once the student has granted
+ * chatgpt.com.
+ *
+ * Declaring it in the manifest would make it an install-time host permission,
+ * so every student would be asked to let Syla read and change their data on
+ * ChatGPT before they had any idea what the panel was. Registering at runtime
+ * keeps the install narrow and the request tied to the moment they turn the
+ * feature on.
+ */
+async function syncPanelRegistration() {
+  const granted = await chrome.permissions.contains({ origins: [PANEL_ORIGIN] });
+  const existing = await chrome.scripting.getRegisteredContentScripts({ ids: [PANEL_SCRIPT_ID] })
+    .catch(() => []);
+
+  if (!granted) {
+    if (existing.length) {
+      await chrome.scripting.unregisterContentScripts({ ids: [PANEL_SCRIPT_ID] }).catch(() => {});
+    }
+    return;
+  }
+  if (existing.length) return;
+
+  await chrome.scripting
+    .registerContentScripts([
+      {
+        id: PANEL_SCRIPT_ID,
+        matches: [PANEL_ORIGIN],
+        js: ["panel.js"],
+        runAt: "document_idle",
+      },
+    ])
+    .catch(() => {});
+}
+
+/**
+ * Inject into tabs that are already open.
+ *
+ * A registered content script only runs on navigation, so a student who grants
+ * the permission while sitting on ChatGPT would see nothing until they
+ * reloaded, which reads as the feature not working.
+ */
+async function injectPanelIntoOpenTabs() {
+  const granted = await chrome.permissions.contains({ origins: [PANEL_ORIGIN] });
+  if (!granted) return;
+  const tabs = await chrome.tabs.query({ url: PANEL_ORIGIN });
+  for (const tab of tabs) {
+    if (!tab.id) continue;
+    try {
+      await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["panel.js"] });
+    } catch {
+      // Tab closed or still loading. It gets the panel on navigation.
+    }
+  }
+}
+
+chrome.permissions.onAdded.addListener(async (p) => {
+  if (!(p.origins ?? []).some((o) => o.includes("chatgpt.com"))) return;
+  await syncPanelRegistration();
+  await injectPanelIntoOpenTabs();
+});
+
+chrome.permissions.onRemoved.addListener(async (p) => {
+  if ((p.origins ?? []).some((o) => o.includes("chatgpt.com"))) await syncPanelRegistration();
+});
 
 chrome.alarms.onAlarm.addListener(async (alarm) => {
   if (alarm.name === CLAIM_ALARM) return claimPending();

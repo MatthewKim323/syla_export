@@ -361,6 +361,16 @@
           <em id="autosync-note"></em>
         </span>
       </label>
+
+      <!-- Also opt-in, and also a runtime permission: the panel runs on a page
+           Syla does not own, so nobody should be asked for it at install. -->
+      <label class="autosync" id="panel-row">
+        <input type="checkbox" id="panel" />
+        <span>
+          Show Syla in ChatGPT
+          <em id="panel-note"></em>
+        </span>
+      </label>
     </div>
 
     <!-- Course picker. Canvas keeps concluded courses active forever, so the
