@@ -10,3 +10,4 @@ export * from "./changes";
 export * from "./workload";
 export * from "./mathtext";
 export * from "./note";
+export * from "./palette";
