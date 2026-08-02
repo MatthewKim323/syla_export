@@ -15,6 +15,8 @@ import {
 } from "lucide-react";
 import type { Tier } from "@syla/core";
 import { createClient } from "@/lib/supabase/client";
+import { CourseTree } from "@/components/CourseTree";
+import type { RailTerm } from "@/lib/queries";
 
 const NAV = [
   { href: "/", label: "Semester", icon: LayoutGrid, exact: true },
@@ -73,7 +75,15 @@ function NavPending({
   return null;
 }
 
-export function Sidebar({ email, tier }: { email: string; tier: Tier }) {
+export function Sidebar({
+  email,
+  tier,
+  terms,
+}: {
+  email: string;
+  tier: Tier;
+  terms: RailTerm[];
+}) {
   const pathname = usePathname();
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
@@ -156,6 +166,21 @@ export function Sidebar({ email, tier }: { email: string; tier: Tier }) {
         </button>
       </motion.div>
 
+
+      {/* The semester, which is what the rail is actually for. Hidden rather
+          than squeezed when collapsed: a 60px rail cannot show a course tree,
+          and a truncated one is worse than none. */}
+      <motion.div
+        initial={false}
+        animate={{ opacity: collapsed ? 0 : 1, x: collapsed ? -10 : 0 }}
+        transition={contentTransition}
+        className="flex min-h-0 flex-1 flex-col overflow-hidden pt-3"
+        aria-hidden={collapsed}
+        style={{ pointerEvents: collapsed ? "none" : "auto" }}
+      >
+        {!collapsed && <CourseTree terms={terms} />}
+      </motion.div>
+
       <LayoutGroup id="sidebar-nav">
         <motion.nav
           initial={false}
@@ -165,7 +190,7 @@ export function Sidebar({ email, tier }: { email: string; tier: Tier }) {
             paddingTop: collapsed ? 14 : 16,
           }}
           transition={SIDEBAR_TRANSITION}
-          className="space-y-1 border-t border-line"
+          className="space-y-0.5 border-t border-line"
           onMouseLeave={() => setHovered(null)}
         >
           {NAV.map((item) => {
@@ -183,7 +208,7 @@ export function Sidebar({ email, tier }: { email: string; tier: Tier }) {
                 }}
                 onFocus={() => setHovered(item.href)}
                 onBlur={() => setHovered(null)}
-                className={`relative flex h-[38px] items-center overflow-hidden rounded-[14px] text-[13px] font-medium transition-[background-color,color,padding] duration-300 ${
+                className={`relative flex h-[32px] items-center overflow-hidden rounded-[11px] text-[12.5px] font-medium transition-[background-color,color,padding] duration-300 ${
                   collapsed ? "justify-center px-0" : "gap-3 px-3.5"
                 } ${active ? "text-ink" : "text-ink-soft hover:text-ink"}`}
               >
@@ -201,7 +226,7 @@ export function Sidebar({ email, tier }: { email: string; tier: Tier }) {
                     transition={HIGHLIGHT_TRANSITION}
                   />
                 )}
-                <item.icon className="relative z-10 shrink-0" size={17} strokeWidth={1.85} />
+                <item.icon className="relative z-10 shrink-0" size={15} strokeWidth={1.85} />
                 <motion.span
                   initial={false}
                   animate={{
@@ -222,8 +247,6 @@ export function Sidebar({ email, tier }: { email: string; tier: Tier }) {
           })}
         </motion.nav>
       </LayoutGroup>
-
-      <div className="flex-1" />
 
       {/* Account */}
       <motion.div
