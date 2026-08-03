@@ -48,7 +48,10 @@ function hash(value: string): number {
 
 /** The colour a course would like, before collisions are resolved. */
 export function courseColor(courseId: string): CourseColor {
-  return COURSE_COLORS[hash(courseId) % COURSE_COLORS.length];
+  // A modulo of the palette length is always in range. The fallback exists to
+  // satisfy noUncheckedIndexedAccess, and indexing the tuple at a literal 0 is
+  // the one access the compiler can prove.
+  return COURSE_COLORS[hash(courseId) % COURSE_COLORS.length] ?? COURSE_COLORS[0];
 }
 
 /**
@@ -69,13 +72,14 @@ export function assignCourseColors(courseIds: string[]): Map<string, CourseColor
   const out = new Map<string, CourseColor>();
 
   for (const id of courseIds) {
-    const preferred = COURSE_COLORS.findIndex((c) => c.name === courseColor(id).name);
-    let chosen = COURSE_COLORS[preferred];
+    const preference = courseColor(id);
+    const preferred = COURSE_COLORS.findIndex((c) => c.name === preference.name);
+    let chosen: CourseColor = preference;
 
     if (taken.size < COURSE_COLORS.length) {
       for (let step = 0; step < COURSE_COLORS.length; step++) {
         const candidate = COURSE_COLORS[(preferred + step) % COURSE_COLORS.length];
-        if (!taken.has(candidate.name)) {
+        if (candidate && !taken.has(candidate.name)) {
           chosen = candidate;
           break;
         }

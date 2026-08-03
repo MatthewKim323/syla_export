@@ -102,7 +102,10 @@ function median(xs: number[]): number {
   if (!xs.length) return 0;
   const s = [...xs].sort((a, b) => a - b);
   const mid = Math.floor(s.length / 2);
-  return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+  // Both indices are in range: the empty case returned above, and `mid - 1` is
+  // only read when the length is even, which means the length is at least 2.
+  const hi = s[mid]!;
+  return s.length % 2 ? hi : (s[mid - 1]! + hi) / 2;
 }
 
 function fmtDay(iso: string): string {
@@ -175,8 +178,7 @@ export function findCollisions(
   const found: Collision[] = [];
   const claimed = new Set<string>();
 
-  for (let i = 0; i < upcoming.length; i++) {
-    const anchor = upcoming[i];
+  for (const anchor of upcoming) {
     if (claimed.has(anchor.id)) continue;
 
     const start = new Date(anchor.dueAt).getTime();
@@ -221,16 +223,21 @@ export function findCollisions(
           ? `, roughly ${ratio.toFixed(1)}x your usual week`
           : "";
 
+    // The group always contains the anchor and at least one more item, so the
+    // last element exists. Falling back to the anchor keeps a one-item group
+    // describing itself rather than throwing, if that ever stops being true.
+    const last = group.at(-1) ?? anchor;
+
     found.push({
       start: anchor.dueAt,
-      end: group[group.length - 1].dueAt,
+      end: last.dueAt,
       items: group,
       courses,
       load: Number(load.toFixed(4)),
       severity,
       headline:
         `${group.length} deadlines across ${courses.length} courses between ` +
-        `${fmtDay(anchor.dueAt)} and ${fmtDay(group[group.length - 1].dueAt)}` +
+        `${fmtDay(anchor.dueAt)} and ${fmtDay(last.dueAt)}` +
         comparison,
     });
   }

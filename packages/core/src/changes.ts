@@ -356,7 +356,9 @@ function collapse(rows: ChangeRow[]): ChangeRow[] {
       (a, b) => new Date(a.detectedAt).getTime() - new Date(b.detectedAt).getTime()
     );
     const first = sorted[0];
-    const last = sorted[sorted.length - 1];
+    const last = sorted.at(-1);
+    // A group only exists because a row was put in it, so this cannot fire.
+    if (!first || !last) continue;
 
     if (sorted.length === 1) {
       out.push(first);
@@ -404,7 +406,9 @@ function digestHeadline(events: ChangeEvent[], courses: CourseChanges[]): string
   if (deadlines) parts.push(`${deadlines} deadline change${deadlines === 1 ? "" : "s"}`);
 
   const scope =
-    courses.length === 1 ? ` in ${courses[0].courseCode ?? "your course"}` : ` across ${courses.length} courses`;
+    courses.length === 1
+      ? ` in ${courses[0]?.courseCode ?? "your course"}`
+      : ` across ${courses.length} courses`;
 
   if (!parts.length) {
     return `${events.length} update${events.length === 1 ? "" : "s"}${scope}.`;

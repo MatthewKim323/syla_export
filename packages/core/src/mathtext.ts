@@ -103,8 +103,7 @@ function dominantSize(items: GlyphItem[]): number {
   }
 
   const sizes = [...counts.keys()].sort((a, b) => b - a);
-  for (let i = 0; i < sizes.length; i++) {
-    const size = sizes[i];
+  for (const [i, size] of sizes.entries()) {
     const next = sizes[i + 1];
     const isLoneDelimiter = counts.get(size) === 1 && next !== undefined && size > next * 1.5;
     if (!isLoneDelimiter) return size;
@@ -117,7 +116,8 @@ function dominantBaseline(items: GlyphItem[], size: number): number {
   const onSize = items.filter((i) => i.size >= size * SCRIPT_SIZE_RATIO);
   if (!onSize.length) return items[0]?.y ?? 0;
   const ys = onSize.map((i) => i.y).sort((a, b) => a - b);
-  return ys[Math.floor(ys.length / 2)];
+  // onSize is non-empty by the guard above, so the median index is in range.
+  return ys[Math.floor(ys.length / 2)]!;
 }
 
 type Role = "base" | "super" | "sub";
@@ -148,6 +148,17 @@ function roleOf(item: GlyphItem, size: number, baseline: number): Role {
  * Anything else is emitted as-is, because guessing at an unfamiliar shape is
  * how a wrong formula gets written.
  */
+/**
+ * Two numeric tokens and nothing else, which is what a fraction looks like once
+ * its bar is gone. Returns the linear form, or null when the run is something
+ * we should not guess at.
+ */
+function asFraction(parts: string[]): string | null {
+  const [num, den] = parts;
+  if (parts.length !== 2 || !num || !den) return null;
+  return isNumeric(num) && isNumeric(den) ? `${num}/${den}` : null;
+}
+
 function renderSuperscript(text: string): string {
   const cleaned = text.replace(/\s+/g, " ").trim();
   if (!cleaned) return "";
@@ -156,18 +167,14 @@ function renderSuperscript(text: string): string {
     // The marker is emitted before or after its operands depending on the
     // order the glyphs were laid down, so its position carries no meaning.
     const rest = cleaned.split(FRACTION_MARKER).join(" ").replace(/\s+/g, " ").trim();
-    const parts = rest.split(/\s+/);
-    if (parts.length === 2 && isNumeric(parts[0]) && isNumeric(parts[1])) {
-      return `^(${parts[0]}/${parts[1]})`;
-    }
+    const marked = asFraction(rest.split(/\s+/));
+    if (marked) return `^(${marked})`;
     return rest ? `^(${rest})` : "";
   }
 
   // A bare "1 2" inside a superscript is a fraction whose marker was dropped.
-  const parts = cleaned.split(/\s+/);
-  if (parts.length === 2 && isNumeric(parts[0]) && isNumeric(parts[1])) {
-    return `^(${parts[0]}/${parts[1]})`;
-  }
+  const bare = asFraction(cleaned.split(/\s+/));
+  if (bare) return `^(${bare})`;
 
   return cleaned.length === 1 ? `^${cleaned}` : `^(${cleaned})`;
 }
@@ -209,13 +216,13 @@ function extractStackedFractions(
 
   for (let i = 0; i < items.length; i++) {
     const above = items[i];
-    if (used.has(i) || above.role !== "super") continue;
+    if (!above || used.has(i) || above.role !== "super") continue;
     const up = above.y - baseline;
     if (up < MIN_OFFSET) continue;
 
     for (let j = i + 1; j < items.length; j++) {
       const below = items[j];
-      if (used.has(j) || below.role !== "sub") continue;
+      if (!below || used.has(j) || below.role !== "sub") continue;
       // Same column, within half a character width.
       if (Math.abs(below.x - above.x) > size * 0.5) continue;
 
@@ -334,9 +341,9 @@ export function reconstructLine(items: GlyphItem[]): string {
     pendingScript = null;
   };
 
-  for (let i = 0; i < roled.length; i++) {
-    const item = roled[i];
-
+  // Indexed because the stacked-fraction map is keyed on position, and entries()
+  // rather than a counting loop so the item is known to exist.
+  for (const [i, item] of roled.entries()) {
     if (stacked.has(i)) {
       flush();
       out += stacked.get(i)!;
