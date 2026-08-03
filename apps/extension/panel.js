@@ -241,6 +241,38 @@
       .seg button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
       .danger { color: #ef4444; }
 
+      /* A switch rather than a link that says "turn off". The old control gave
+         no sense of state and no sense that it was reversible: it read as a
+         one-way exit, and it behaved like one. */
+      .switch {
+        width: 34px; height: 20px; border-radius: 999px; flex: 0 0 auto;
+        background: var(--line); position: relative; padding: 0;
+        transition: background var(--base) var(--spring);
+      }
+      .switch.on { background: var(--accent); }
+      .switch .knob {
+        position: absolute; top: 2px; left: 2px; width: 16px; height: 16px;
+        border-radius: 999px; background: #fff;
+        box-shadow: 0 1px 2px rgba(0,0,0,.28);
+        transition: transform var(--base) var(--spring);
+      }
+      .switch.on .knob { transform: translateX(14px); }
+      /* Off is a state worth seeing for the moment before the panel goes. */
+      .switch:not(.on) { background: #ef4444; }
+
+      .farewell {
+        display: flex; align-items: flex-start; gap: 8px;
+        padding: 8px 10px; border-radius: 10px; background: var(--bg-hover);
+      }
+      .fw-text { color: var(--muted); font-size: 11.5px; line-height: 1.45; }
+      .fw-text b { color: var(--text); font-weight: 600; }
+      .fw-undo {
+        flex: 0 0 auto; padding: 4px 9px; border-radius: 8px; font-size: 11.5px;
+        font-weight: 600; color: #fff; background: var(--accent);
+        transition: opacity var(--fast) ease;
+      }
+      .fw-undo:hover { opacity: .85; }
+
       @media (prefers-reduced-motion: reduce) {
         .card, .card .stagger, .menu, .pill, .icon-btn, .swatch { transition: none; }
         .pill:hover, .swatch:hover { transform: none; }
@@ -318,10 +350,18 @@
           </div>
 
           <div class="sep"></div>
-          <button class="row" id="turn-off">
-            <span class="danger">Turn Syla off here</span>
-            <span class="k">&#8250;</span>
-          </button>
+          <div class="row" id="show-row">
+            <span class="k">Show Syla here</span>
+            <button class="switch on" id="show-switch" role="switch" aria-checked="true"
+                    aria-label="Show Syla on this page"><span class="knob"></span></button>
+          </div>
+          <div class="farewell" id="farewell" hidden>
+            <div class="fw-text">
+              Hidden. Bring it back from the <b>Syla icon</b> in your Chrome toolbar,
+              then tick <b>Show Syla in ChatGPT</b>.
+            </div>
+            <button class="fw-undo" id="undo">Undo</button>
+          </div>
         </div>
       </div>
 
@@ -349,7 +389,8 @@
     changesValue: $("changes-value"), changesDot: $("changes-dot"),
     changesMenu: $("changes-menu"), changesList: $("changes-list"),
     swatches: $("swatches"), positions: $("positions"), collapsedModes: $("collapsed-modes"),
-    turnOff: $("turn-off"),
+    showRow: $("show-row"), showSwitch: $("show-switch"),
+    farewell: $("farewell"), undo: $("undo"),
   };
 
   let state = null;
@@ -723,11 +764,55 @@
    * host permission: coming back should be one click in the popup rather than
    * another Chrome permission prompt.
    */
-  el.turnOff.addEventListener("click", async (e) => {
+  /**
+   * Turning the panel off, reversibly.
+   *
+   * The old control hid the panel the instant it was clicked and persisted the
+   * choice, which meant the only way back was a checkbox in the toolbar popup
+   * that nothing had ever mentioned. That is not a setting, it is a trapdoor.
+   *
+   * Three changes, and the ordering of them is the point. The switch shows
+   * state and turns red before anything disappears, so the click is visibly a
+   * toggle rather than an exit. The panel then says exactly where to find it
+   * again, at the only moment the student is guaranteed to be looking. And it
+   * stays on screen long enough to undo, because the most common reason to want
+   * it back is having pressed it by accident.
+   */
+  const HOLD_MS = 4200;
+  let leaving = null;
+
+  el.showSwitch.addEventListener("click", async (e) => {
     e.stopPropagation();
-    setOpen(false);
-    el.wrap.classList.add("hidden");
+    if (leaving) return;
+
+    el.showSwitch.classList.remove("on");
+    el.showSwitch.setAttribute("aria-checked", "false");
+    el.showRow.hidden = true;
+    el.farewell.hidden = false;
+
+    // Persisted immediately rather than after the delay. If the tab is closed
+    // mid-countdown the student still gets what they asked for, and undo is a
+    // second write rather than a cancelled first one.
     await ask({ type: "syla:setPanelEnabled", enabled: false });
+
+    leaving = setTimeout(() => {
+      leaving = null;
+      setOpen(false);
+      el.wrap.classList.add("hidden");
+    }, HOLD_MS);
+  });
+
+  el.undo.addEventListener("click", async (e) => {
+    e.stopPropagation();
+    if (leaving) {
+      clearTimeout(leaving);
+      leaving = null;
+    }
+    el.showSwitch.classList.add("on");
+    el.showSwitch.setAttribute("aria-checked", "true");
+    el.showRow.hidden = false;
+    el.farewell.hidden = true;
+    await ask({ type: "syla:setPanelEnabled", enabled: true });
   });
 
   document.addEventListener("click", () => {
