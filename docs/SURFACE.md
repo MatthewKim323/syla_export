@@ -107,10 +107,23 @@ semibold, which in a long note reads as six competing headlines.
 
 ---
 
+### 3.7 The deck, in the dashboard
+
+Granola's notes sit next to their source. Syla's citations pointed at Canvas,
+which has no per-page anchor, so checking a claim about slide 14 meant landing
+on slide 1 of a 40-page PDF in a new tab and losing the note.
+
+The deck now opens in a panel beside the note, at the cited page. Serving it is
+the delicate part: course files are private and must stay so, so ownership is
+checked on the user-scoped client where RLS applies, and only then does the
+admin client mint a short-lived signed URL. See `api/artifacts/[id]/file`.
+
+---
+
 ## 4. WHAT SYLA DOES NOT TAKE
 
-**The floating "Ask anything" composer.** Granola has one; `PRODUCT.md` §2 is
-built on not having one. That is the fundamental product decision — Syla is not
+**The floating "Ask anything" composer. Decided 2026-08-03: not adopted.**
+Granola has one; `PRODUCT.md` §2 is built on not having one. That is the fundamental product decision — Syla is not
 a destination chatbot, the assistant lives in ChatGPT and Claude, and a chatbox
 in the control plane makes it a worse version of the thing it connects to. This
 is the one Granola pattern that is load-bearing for them and disqualifying for
