@@ -54,6 +54,53 @@ and they are now settled. Anything below inherits them.
 
 ---
 
+## 0.2 BUILD LOG, 2026-08-03
+
+Written during the overnight run so the state survives the session.
+
+**Two agents were working in this repo at once.** A second session was building
+the notes and study engine in `/Users/matthewkim/dev/syla` while this work was
+underway: it created `packages/core/src/study.ts`, a study-signals migration,
+and changes to `retrieval.ts`. Git branches do not isolate a working tree, so
+both sessions were writing the same files, and the two independently chose the
+migration number `0018`.
+
+This lane moved to a separate git worktree to stop that: branch `overhaul-ui`
+at `/Users/matthewkim/dev/syla-overhaul`. The division that fell out of it is a
+good one and worth keeping if a second session runs again:
+
+| lane | owns |
+|---|---|
+| engine | Phase 4 notes, Phase 5 study, retrieval, `lib/` and `api/` |
+| control plane | Phase 0 primitives, Phases 1, 2, 3, 8, and the `app/` routes |
+
+Migrations were renumbered around the collision: `0019_plus_tier.sql` and
+`0020_health_stats.sql` here, `0018_*` on the other branch.
+
+**Done in this lane.** The type gate (34 pre-existing violations of
+`noUncheckedIndexedAccess`, so `pnpm typecheck` had never passed at the root),
+the status vocabulary, the primitive layer, the semester rebuild with the plan
+band, the health page, and the four class surfaces. Every commit sits behind a
+green typecheck, a green build, and five green offline eval suites.
+
+**Found on the way, and fixed.** `subscription_tier` in Postgres held only
+`('free','pro')` while `plans.ts` has defined a priced Plus tier since notes
+landed, so writing `plus` would have failed at the database for the first person
+who bought it.
+
+**Deliberately not done, and why.** A retry button on the health page's
+unindexed-chunks notice: `/api/embed/run` authenticates by device token, so a
+browser session cannot start it, and widening a cost-bearing endpoint to session
+auth is not a 3am change. Per-artifact chunk counts on the materials tab: an
+honest one needs a grouped view, and the alternative is the exact saturating
+count `0011_course_stats.sql` exists to prevent.
+
+**Not verified.** Nothing here has been seen rendered. Every route builds and
+typechecks, and the pages are gated behind auth that a headless check cannot
+pass, so the first real look is yours.
+
+---
+
 ## 1. WHAT IS TRUE TODAY
 
 Grounding, so nothing below is planned against an imagined starting point.
