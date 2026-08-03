@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ExternalLink, Megaphone } from "lucide-react";
-import { getAnnouncements, getCourseHeader, getWork } from "@/lib/course";
+import { getAnnouncements, getCourseHeader, getWorkGroups } from "@/lib/course";
 import { CourseHeader } from "@/components/CourseHeader";
 import { RemoveCourse } from "@/components/RemoveCourse";
 import { timeAgo } from "@/lib/queries";
@@ -22,15 +22,12 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
   const { id } = await params;
   const [course, work, announcements] = await Promise.all([
     getCourseHeader(id),
-    getWork(id),
+    getWorkGroups(id),
     getAnnouncements(id),
   ]);
   if (!course) notFound();
 
-  const now = Date.now();
-  const upcoming = work
-    .filter((w) => w.dueAt && new Date(w.dueAt).getTime() >= now && !w.submittedAt)
-    .slice(0, 4);
+  const upcoming = work.upcoming.slice(0, 4);
 
   return (
     <Page>
@@ -56,9 +53,9 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
           />
           <Stat
             label="Open work"
-            value={work.filter((w) => !w.submittedAt).length}
+            value={work.upcoming.length + work.missed.length + work.undated.length}
             href={`/courses/${course.id}/work`}
-            hint={`${work.length} total`}
+            hint={`${work.all.length} total`}
           />
         </div>
       </Section>

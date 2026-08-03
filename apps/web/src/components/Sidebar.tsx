@@ -15,7 +15,6 @@ import {
   Menu,
   Plug,
   Settings,
-  Sparkles,
 } from "lucide-react";
 import type { Tier } from "@syla/core";
 import { createClient } from "@/lib/supabase/client";
@@ -105,9 +104,16 @@ export function Sidebar({
 
   // Navigating closes the sheet. Without this, tapping a class on a phone
   // leaves the rail sitting over the page it just opened.
-  useEffect(() => {
-    setSheetOpen(false);
-  }, [pathname]);
+  //
+  // Adjusted during render rather than in an effect. React's own guidance for
+  // "reset state when a prop changes" is exactly this shape: an effect would
+  // paint the new route with the sheet still over it and then close it a frame
+  // later, which is a visible flash rather than a clean transition.
+  const [lastPath, setLastPath] = useState(pathname);
+  if (pathname !== lastPath) {
+    setLastPath(pathname);
+    if (sheetOpen) setSheetOpen(false);
+  }
 
   // Stable, or NavPending's effect would re-fire every render and loop.
   const handlePending = useCallback((href: string, pending: boolean) => {

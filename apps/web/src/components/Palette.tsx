@@ -79,36 +79,35 @@ export function Palette({ terms }: { terms: RailTerm[] }) {
     return out;
   }, [terms]);
 
+  // Reset on open happens where the state changes rather than in an effect
+  // watching it, so there is no render with a stale query in the box.
+  const show = useCallback(() => {
+    setQuery("");
+    setRemote([]);
+    setCursor(0);
+    setOpen(true);
+    // Focused on the next frame: the input does not exist until this render
+    // commits, and focusing a node not yet in the document does nothing.
+    requestAnimationFrame(() => inputRef.current?.focus());
+  }, []);
+
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setOpen((v) => !v);
+        if (open) setOpen(false);
+        else show();
       }
       if (e.key === "Escape") setOpen(false);
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
-
-  useEffect(() => {
-    if (open) {
-      setQuery("");
-      setRemote([]);
-      setCursor(0);
-      // Focused on the next frame: the input does not exist until this render
-      // commits, and focusing a node that is not in the document does nothing.
-      requestAnimationFrame(() => inputRef.current?.focus());
-    }
-  }, [open]);
+  }, [open, show]);
 
   // Debounced, and only past three characters. Two characters matches most of a
   // corpus, which is a slow query returning nothing useful.
   useEffect(() => {
-    if (query.trim().length < 3) {
-      setRemote([]);
-      return;
-    }
+    if (query.trim().length < 3) return;
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
@@ -136,7 +135,12 @@ export function Palette({ terms }: { terms: RailTerm[] }) {
       ? local.filter((i) => match(i.title, q) || match(i.subtitle ?? "", q)).slice(0, 12)
       : local.slice(0, 6);
 
-    const fromServer: Item[] = remote.map((h) => ({
+    // Derived rather than cleared in an effect. Below the threshold the last
+    // response is simply not shown, so there is never a frame where stale hits
+    // sit under a query that no longer justifies them.
+    const fresh = q.length >= 3 ? remote : [];
+
+    const fromServer: Item[] = fresh.map((h) => ({
       id: `${h.kind}-${h.id}`,
       title: h.title,
       subtitle: h.courseCode,
@@ -149,11 +153,12 @@ export function Palette({ terms }: { terms: RailTerm[] }) {
     return [...matched, ...fromServer, ...destinations];
   }, [query, local, remote]);
 
-  useEffect(() => {
-    // Clamped rather than reset, so typing one more character does not throw
-    // the selection back to the top of a list the student was moving through.
-    setCursor((c) => Math.min(c, Math.max(0, results.length - 1)));
-  }, [results.length]);
+  // Clamped on read rather than corrected in an effect. Storing a cursor that
+  // can point past the end and fixing it a render later means one frame where
+  // nothing is highlighted; clamping here means the selection just stops at the
+  // last row. It is also why typing another character does not throw the
+  // selection back to the top of a list somebody was moving through.
+  const active = Math.min(cursor, Math.max(0, results.length - 1));
 
   const go = useCallback(
     (item: Item) => {
@@ -202,7 +207,7 @@ export function Palette({ terms }: { terms: RailTerm[] }) {
                 setCursor((c) => Math.max(c - 1, 0));
               } else if (e.key === "Enter") {
                 e.preventDefault();
-                const chosen = results[cursor];
+                const chosen = results[active];
                 if (chosen) go(chosen);
               }
             }}
@@ -224,7 +229,7 @@ export function Palette({ terms }: { terms: RailTerm[] }) {
                 <div className="label-mono px-3 pb-1 pt-2">{section.group}</div>
                 {section.items.map((item) => {
                   index += 1;
-                  const active = index === cursor;
+                  const isActive = index === active;
                   const at = index;
                   return (
                     <button
@@ -232,7 +237,7 @@ export function Palette({ terms }: { terms: RailTerm[] }) {
                       onClick={() => go(item)}
                       onMouseEnter={() => setCursor(at)}
                       className={`flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2 text-left transition ${
-                        active ? "bg-[color:rgba(13,30,62,0.06)]" : ""
+                        isActive ? "bg-[color:rgba(13,30,62,0.06)]" : ""
                       }`}
                     >
                       <item.icon size={14} className="shrink-0 text-ink-faint" />

@@ -1,6 +1,12 @@
 import Link from "next/link";
 import { AlertTriangle, CalendarClock } from "lucide-react";
-import { assignCourseColors, type Collision, type DayGroup, type WeightedItem } from "@syla/core";
+import {
+  assignCourseColors,
+  COURSE_COLORS,
+  type Collision,
+  type DayGroup,
+  type WeightedItem,
+} from "@syla/core";
 import { Card, CardList, CourseDot, EmptyLine, Section } from "@/components/ui";
 
 /**
@@ -93,7 +99,10 @@ export function Plan({
     ...new Set([...days.flatMap((d) => d.items), ...missed].map((i) => i.courseId)),
   ];
   const colors = assignCourseColors(ids);
-  const dot = (courseId: string) => colors.get(courseId)?.dot ?? "#93c0fb";
+  // assignCourseColors returns an entry for every id it was given, so the
+  // fallback is unreachable. It reads from the palette rather than repeating a
+  // hex, because a duplicated colour is one that drifts.
+  const dot = (courseId: string) => colors.get(courseId)?.dot ?? COURSE_COLORS[0].dot;
 
   return (
     <>

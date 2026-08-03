@@ -123,6 +123,33 @@ export interface Work {
   htmlUrl: string | null;
 }
 
+export interface WorkGroups {
+  all: Work[];
+  upcoming: Work[];
+  missed: Work[];
+  done: Work[];
+  undated: Work[];
+}
+
+/**
+ * Split work into the four states a student reacts to differently.
+ *
+ * Pure, and separate from the query, so "what counts as missed" is one rule
+ * rather than a filter re-typed on every page that shows assignments. It also
+ * keeps `Date.now()` out of a component body, where React treats it as an
+ * impure read during render.
+ */
+export function groupWork(work: Work[], now: number): WorkGroups {
+  const at = (w: Work) => (w.dueAt ? new Date(w.dueAt).getTime() : null);
+  return {
+    all: work,
+    upcoming: work.filter((w) => !w.submittedAt && (at(w) ?? -Infinity) >= now),
+    missed: work.filter((w) => !w.submittedAt && (at(w) ?? Infinity) < now),
+    done: work.filter((w) => w.submittedAt),
+    undated: work.filter((w) => !w.submittedAt && !w.dueAt),
+  };
+}
+
 export async function getWork(courseId: string): Promise<Work[]> {
   const supabase = await createClient();
 
@@ -144,6 +171,11 @@ export async function getWork(courseId: string): Promise<Work[]> {
     submissionTypes: (a.submission_types as string | null) ?? null,
     htmlUrl: (a.html_url as string | null) ?? null,
   }));
+}
+
+/** Work already split. The time read happens here rather than in a component. */
+export async function getWorkGroups(courseId: string): Promise<WorkGroups> {
+  return groupWork(await getWork(courseId), Date.now());
 }
 
 export interface Lecture {

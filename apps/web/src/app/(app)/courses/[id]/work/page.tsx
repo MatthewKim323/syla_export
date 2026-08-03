@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { ClipboardList, ExternalLink } from "lucide-react";
-import { getCourseHeader, getWork, type Work } from "@/lib/course";
+import { getCourseHeader, getWorkGroups, type Work } from "@/lib/course";
 import { CourseHeader } from "@/components/CourseHeader";
 import { Card, CardList, Chip, Empty, Page, Section } from "@/components/ui";
 
@@ -62,14 +62,10 @@ function Row({ item }: { item: Work }) {
 
 export default async function WorkPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [course, work] = await Promise.all([getCourseHeader(id), getWork(id)]);
+  const [course, groups] = await Promise.all([getCourseHeader(id), getWorkGroups(id)]);
   if (!course) notFound();
 
-  const now = Date.now();
-  const upcoming = work.filter((w) => w.dueAt && new Date(w.dueAt).getTime() >= now && !w.submittedAt);
-  const missed = work.filter((w) => w.dueAt && new Date(w.dueAt).getTime() < now && !w.submittedAt);
-  const done = work.filter((w) => w.submittedAt);
-  const undated = work.filter((w) => !w.dueAt && !w.submittedAt);
+  const { all: work, upcoming, missed, done, undated } = groups;
 
   return (
     <Page>
