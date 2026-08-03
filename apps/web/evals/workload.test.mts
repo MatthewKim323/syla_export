@@ -6,7 +6,14 @@
  * weight is per-course, severity is relative to the student, and a single
  * course stacking its own work is not news.
  */
-import { analyzeWorkload, weighItems, findCollisions, type WorkloadItem } from "@syla/core";
+import {
+  analyzeWorkload,
+  weighItems,
+  findCollisions,
+  upcomingByDay,
+  pastDue,
+  type WorkloadItem,
+} from "@syla/core";
 
 const NOW = new Date("2026-04-20T00:00:00Z");
 const at = (days: number) => new Date(NOW.getTime() + days * 86_400_000).toISOString();
@@ -141,6 +148,39 @@ check("a finished term reports no headline", finished.headline === null);
 check("and offers no quiet window", finished.quietWindows.length === 0, String(finished.quietWindows.length));
 check("and no open items", finished.openItems === 0);
 check("weights stay within [0,1]", mixed.every((i) => i.weight >= 0 && i.weight <= 1));
+
+// --- 5. the semester page's list -------------------------------------------
+// Grouped by day, upcoming only, submitted work gone. This is what replaced the
+// timeline: the shape a student plans from.
+const forList = weighItems([
+  item({ id: "u1", title: "Problem Set 4", dueAt: at(1) }),
+  item({ id: "u2", courseId: "econ", courseCode: "ECON 10A", title: "Midterm 2", dueAt: at(2) }),
+  item({ id: "u3", courseId: "cs", courseCode: "CS 24", title: "Lab 6", dueAt: at(2) }),
+  item({ id: "u4", title: "Handed in", dueAt: at(3), submitted: true }),
+  item({ id: "u5", title: "Way out", dueAt: at(40) }),
+  item({ id: "u6", title: "Missed it", dueAt: at(-2) }),
+]);
+
+const days = upcomingByDay(forList, NOW, 14);
+check("groups by day", days.length === 2, `${days.length} days`);
+check("two items land on the same day", days[1].items.length === 2, `${days[1].items.length}`);
+check("days come back in order", days[0].day < days[1].day);
+check("submitted work is not 'due'", days.every((d) => d.items.every((i) => !i.submitted)));
+check("past deadlines stay out of the plan", !days.some((d) => d.items.some((i) => i.id === "u6")));
+check("and so does work beyond the horizon", !days.some((d) => d.items.some((i) => i.id === "u5")));
+check("an empty day is omitted rather than rendered", days.every((d) => d.items.length > 0));
+
+const missed = pastDue(forList, NOW, 30);
+check("past due finds the missed item", missed.length === 1 && missed[0].id === "u6", `${missed.length}`);
+check("past due excludes submitted work", !missed.some((i) => i.submitted));
+const oldMiss = pastDue(weighItems([item({ id: "ancient", dueAt: at(-90) })]), NOW, 30);
+check("past due has a floor", oldMiss.length === 0, `${oldMiss.length}`);
+
+// The density line is the collision headline, which is why the list can stand
+// in for a timeline at all: the one thing a timeline does better is make a
+// pile-up visible, and this says it outright.
+const dense = analyzeWorkload(forList.map((i) => ({ ...i })), NOW);
+check("the pile-up is stated in words", /3 deadlines across 3 courses/.test(dense.collisions[0]?.headline ?? ""), dense.collisions[0]?.headline ?? "none");
 
 console.log(fail ? `\n${fail} FAILED` : "\nall passed");
 process.exit(fail ? 1 : 0);

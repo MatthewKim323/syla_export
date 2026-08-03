@@ -158,6 +158,76 @@ export function weighItems(items: WorkloadItem[]): WeightedItem[] {
   });
 }
 
+export interface DayGroup {
+  /** ISO instant at UTC midnight, so the key is stable across renders. */
+  day: string;
+  items: WeightedItem[];
+}
+
+/**
+ * Everything still open in the next N days, grouped by the day it is due.
+ *
+ * This is what the semester page reads. The deliberate decision behind it
+ * (docs/OVERHAUL.md §0.1) is that a grouped list beats a timeline as long as
+ * something states the density, because the only thing a timeline does better
+ * is make a pile-up visible as a shape. `analyzeWorkload` already computes that
+ * pile-up, so the list carries the collision headline and the timeline can wait
+ * until a real corpus proves it is needed.
+ *
+ * Submitted work is excluded. It is not "due"; it is done, and a list of things
+ * a student has already handed in is exactly the noise Canvas already gives
+ * them.
+ *
+ * Days with nothing due are omitted rather than rendered empty. A fortnight of
+ * blank rows to show three deadlines buries the three deadlines.
+ */
+export function upcomingByDay(
+  items: WeightedItem[],
+  now: Date,
+  horizonDays: number
+): DayGroup[] {
+  const end = now.getTime() + horizonDays * DAY_MS;
+  const groups = new Map<string, WeightedItem[]>();
+
+  for (const it of items) {
+    if (it.submitted) continue;
+    const due = new Date(it.dueAt).getTime();
+    // Anything already past is history, and the past-due surface is its own
+    // thing: mixing them puts a missed deadline in the middle of a plan.
+    if (due < now.getTime() || due > end) continue;
+
+    const key = startOfUtcDay(new Date(due)).toISOString();
+    const list = groups.get(key) ?? [];
+    list.push(it);
+    groups.set(key, list);
+  }
+
+  return [...groups.entries()]
+    .map(([day, list]) => ({
+      day,
+      items: list.sort((a, b) => a.dueAt.localeCompare(b.dueAt)),
+    }))
+    .sort((a, b) => a.day.localeCompare(b.day));
+}
+
+/**
+ * Work whose deadline has passed and which was never submitted.
+ *
+ * Kept separate from upcoming on purpose, and newest first: the useful question
+ * about missed work is "what did I just miss", not "what did I miss in week
+ * two".
+ */
+export function pastDue(items: WeightedItem[], now: Date, withinDays = 30): WeightedItem[] {
+  const floor = now.getTime() - withinDays * DAY_MS;
+  return items
+    .filter((it) => {
+      if (it.submitted) return false;
+      const due = new Date(it.dueAt).getTime();
+      return due < now.getTime() && due >= floor;
+    })
+    .sort((a, b) => b.dueAt.localeCompare(a.dueAt));
+}
+
 /**
  * Find windows where several deadlines land together.
  *

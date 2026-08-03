@@ -1,46 +1,44 @@
-import { BookOpen, FileText, Layers } from "lucide-react";
-import {
-  CourseCardsSkeleton,
-  LoadingShell,
-  Skeleton,
-  StatCardsSkeleton,
-  TitleSkeleton,
-} from "@/components/Skeleton";
+import { CourseCardsSkeleton, LoadingShell, Skeleton, TitleSkeleton } from "@/components/Skeleton";
 
 /**
- * Dashboard shell.
+ * Semester shell.
  *
  * The heading is the term name and the subtitle carries a sync timestamp, so
- * both have to be ghosts. Everything else here is fixed copy and renders for
- * real: the eyebrow, all three stat labels, and the section heading. Clicking
- * Semester lands on something that is recognisably the semester page before a
- * single row comes back from Postgres.
+ * both are ghosts. Everything else here is fixed copy and renders for real: the
+ * eyebrow and every section heading. Clicking Semester lands on something
+ * recognisably the semester page before a row comes back from Postgres.
+ *
+ * Kept in step with page.tsx. A shell describing an older version of the page
+ * is a worse lie than a grey box, and this one drifted once already: it was
+ * still ghosting three stat cards after they moved to Health.
  */
-
-const STATS = [
-  { label: "Courses", icon: BookOpen },
-  { label: "Materials", icon: FileText },
-  { label: "Chunks indexed", icon: Layers },
-];
-
 export default function Loading() {
   return (
     <LoadingShell>
-      <div className="mx-auto max-w-4xl px-8 py-12">
+      <div className="mx-auto max-w-[74rem] px-8 py-10">
         <div className="label-mono mb-3">Semester</div>
         <TitleSkeleton width="w-64" />
         <Skeleton className="mt-3.5 h-[15px] w-96 max-w-full" />
 
-        <StatCardsSkeleton labels={STATS} />
-
-        {/* Kept in step with page.tsx. A shell describing an older version of
-            the page is a worse lie than a grey box. */}
-        <div className="label-mono mb-3 mt-10">Pressure</div>
-        <div className="card p-5">
-          <Skeleton className="h-[14px] w-4/5" />
-          <div className="rule-fade my-3.5" />
-          <Skeleton className="h-[13px] w-2/3" />
-          <Skeleton className="mt-2 h-[13px] w-1/2" />
+        <div className="label-mono mb-3 mt-10">Next 14 days</div>
+        <div className="card p-1">
+          {Array.from({ length: 3 }, (_, i) => (
+            <div key={i} className="flex gap-3 border-b border-line-soft last:border-0">
+              <div className="w-[74px] shrink-0 py-3 pl-4">
+                <Skeleton className="h-[13px] w-8" />
+                <Skeleton className="mt-1.5 h-[12px] w-10" />
+              </div>
+              <div className="min-w-0 flex-1 py-1.5">
+                {Array.from({ length: i === 1 ? 2 : 1 }, (_, j) => (
+                  <div key={j} className="flex items-center gap-2.5 px-4 py-2.5">
+                    <Skeleton className="h-1.5 w-1.5 rounded-full" />
+                    <Skeleton className="h-[12.5px] w-[70px] shrink-0" />
+                    <Skeleton className="h-[14px] w-48" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
         </div>
 
         <div className="label-mono mb-3 mt-10">What changed</div>
@@ -57,7 +55,7 @@ export default function Loading() {
           ))}
         </div>
 
-        <div className="label-mono mb-3 mt-10">Classroom Brains</div>
+        <div className="label-mono mb-3 mt-10">Classes</div>
         <CourseCardsSkeleton />
       </div>
     </LoadingShell>
