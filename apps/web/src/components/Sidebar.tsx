@@ -12,6 +12,7 @@ import {
   LayoutGrid,
   LogOut,
   Loader2,
+  Menu,
   Plug,
   Settings,
   Sparkles,
@@ -93,11 +94,20 @@ export function Sidebar({
   const pathname = usePathname();
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
+  // Separate from `collapsed`, which is the desktop icon-rail state. Sharing
+  // one flag would mean collapsing on a laptop hid the rail on a phone.
+  const [sheetOpen, setSheetOpen] = useState(false);
   const [hovered, setHovered] = useState<string | null>(null);
   const [pendingHref, setPendingHref] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
 
   const contentTransition = collapsed ? HIDE : REVEAL;
+
+  // Navigating closes the sheet. Without this, tapping a class on a phone
+  // leaves the rail sitting over the page it just opened.
+  useEffect(() => {
+    setSheetOpen(false);
+  }, [pathname]);
 
   // Stable, or NavPending's effect would re-fire every render and loop.
   const handlePending = useCallback((href: string, pending: boolean) => {
@@ -122,13 +132,37 @@ export function Sidebar({
   }
 
   return (
-    <motion.aside
-      initial={false}
-      animate={{ width: collapsed ? SIDEBAR_COLLAPSED_WIDTH : SIDEBAR_WIDTH }}
-      transition={SIDEBAR_TRANSITION}
-      className="flex h-screen shrink-0 flex-col overflow-hidden border-r border-line bg-sidebar"
-      style={{ willChange: "width" }}
-    >
+    <>
+      {/* Below lg the rail is off-canvas, so something has to open it. A fixed
+          button rather than a bar: a full-width header would cost 56px of
+          vertical space on the screen that has the least of it. */}
+      <button
+        onClick={() => setSheetOpen(true)}
+        aria-label="Open navigation"
+        className="glass-strong fixed left-3 top-3 z-30 grid h-10 w-10 place-items-center rounded-[14px] text-ink-soft lg:hidden"
+      >
+        <Menu size={18} strokeWidth={1.9} />
+      </button>
+
+      {/* The scrim only exists on small screens, where the rail floats over the
+          content rather than sitting beside it. */}
+      {sheetOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-[color:rgba(13,30,62,0.22)] lg:hidden"
+          onClick={() => setSheetOpen(false)}
+          role="presentation"
+        />
+      )}
+
+      <motion.aside
+        initial={false}
+        animate={{ width: collapsed ? SIDEBAR_COLLAPSED_WIDTH : SIDEBAR_WIDTH }}
+        transition={SIDEBAR_TRANSITION}
+        className={`z-40 flex h-screen shrink-0 flex-col overflow-hidden border-r border-line bg-sidebar max-lg:fixed max-lg:inset-y-0 max-lg:left-0 max-lg:transition-transform max-lg:duration-300 ${
+          sheetOpen ? "max-lg:translate-x-0" : "max-lg:-translate-x-full"
+        }`}
+        style={{ willChange: "width" }}
+      >
       <motion.div
         initial={false}
         animate={{ paddingLeft: collapsed ? 10 : 16, paddingRight: collapsed ? 10 : 16 }}
@@ -324,6 +358,7 @@ export function Sidebar({
           </motion.span>
         </button>
       </motion.div>
-    </motion.aside>
+      </motion.aside>
+    </>
   );
 }

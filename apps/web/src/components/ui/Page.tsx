@@ -28,7 +28,9 @@ export function Page({
   measure?: Measure;
   children: React.ReactNode;
 }) {
-  return <div className={`mx-auto ${MEASURE[measure]} px-8 py-10`}>{children}</div>;
+  // Narrower gutters on a phone. 32px each side of a 390px screen spends a
+  // sixth of the width on nothing.
+  return <div className={`mx-auto ${MEASURE[measure]} px-5 py-10 sm:px-8`}>{children}</div>;
 }
 
 /**

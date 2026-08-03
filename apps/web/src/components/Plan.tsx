@@ -48,7 +48,7 @@ function ItemRow({ item, color }: { item: WeightedItem; color: string }) {
   const body = (
     <>
       <CourseDot color={color} />
-      <span className="w-[86px] shrink-0 truncate text-[12.5px] font-medium text-ink-soft">
+      <span className="w-[62px] shrink-0 truncate sm:w-[86px] text-[12.5px] font-medium text-ink-soft">
         {item.courseCode ?? "Course"}
       </span>
       <span className="min-w-0 flex-1 truncate text-[14px] text-ink">{item.title}</span>
@@ -120,7 +120,7 @@ export function Plan({
                 const label = dayLabel(group.day, now);
                 return (
                   <div key={group.day} className="flex gap-3 border-b border-line-soft last:border-0">
-                    <div className="w-[74px] shrink-0 py-3 pl-4">
+                    <div className="w-[58px] shrink-0 py-3 pl-3 sm:w-[74px] sm:pl-4">
                       <div className="text-[13px] font-medium text-ink">{label.weekday}</div>
                       <div className="text-[12px] text-ink-faint">{label.date}</div>
                       {label.relative && (
@@ -149,7 +149,7 @@ export function Plan({
             {missed.slice(0, 6).map((item) => (
               <div key={item.id} className="flex items-center gap-2.5 px-4 py-2.5">
                 <CourseDot color={dot(item.courseId)} />
-                <span className="w-[86px] shrink-0 truncate text-[12.5px] font-medium text-ink-soft">
+                <span className="w-[62px] shrink-0 truncate sm:w-[86px] text-[12.5px] font-medium text-ink-soft">
                   {item.courseCode ?? "Course"}
                 </span>
                 <span className="min-w-0 flex-1 truncate text-[14px] text-ink">{item.title}</span>

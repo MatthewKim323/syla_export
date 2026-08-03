@@ -15,7 +15,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="flex h-screen overflow-hidden bg-canvas">
       <Sidebar email={account.email} tier={account.tier} terms={terms} />
-      <main className="relative flex-1 overflow-y-auto">{children}</main>
+      {/* Padded at the top on small screens so the first heading clears the
+          floating menu button rather than sitting under it. */}
+      <main className="relative flex-1 overflow-y-auto max-lg:pt-14">{children}</main>
       {/* Reuses the rail's tree rather than fetching its own. Classes and
           lectures are already on the client, so the palette answers for them
           without touching the network. */}
