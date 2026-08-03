@@ -1,0 +1,62 @@
+/**
+ * The mark and the lockup, in whichever cut the current theme needs.
+ *
+ * Both use `<picture>` with a `prefers-color-scheme` source rather than two
+ * images toggled by a class. The browser picks before first paint, so there is
+ * no flash of the wrong cut and no JavaScript involved — which matters because
+ * the rail's mark is the first thing on screen.
+ *
+ * The dark cut of the mark is derived rather than drawn: measured on the source
+ * art the cube averages 40/255 luminance against a 25/255 canvas, so as drawn
+ * it is a black shape on a black field. See brand/build-icons.mjs.
+ */
+
+export function Mark({
+  size = 26,
+  className = "",
+  priority = false,
+}: {
+  size?: number;
+  className?: string;
+  /** Set on the rail's mark, which is above the fold on every route. */
+  priority?: boolean;
+}) {
+  // Deliberately a plain <picture>, not next/image. next/image cannot express
+  // an art-directed source swap, and at 26px the optimiser has nothing to win.
+  return (
+    <picture className={className}>
+      <source srcSet="/icon-64-dark.png" media="(prefers-color-scheme: dark)" />
+      <img
+        src="/icon-64.png"
+        alt=""
+        width={size}
+        height={size}
+        className="shrink-0"
+        fetchPriority={priority ? "high" : undefined}
+        decoding="async"
+      />
+    </picture>
+  );
+}
+
+export function Wordmark({
+  height = 34,
+  className = "",
+}: {
+  height?: number;
+  className?: string;
+}) {
+  return (
+    <picture className={className}>
+      <source srcSet="/wordmark-dark@2x.png" media="(prefers-color-scheme: dark)" />
+      <img
+        src="/wordmark-light@2x.png"
+        alt="Syla"
+        style={{ height }}
+        className="w-auto"
+        fetchPriority="high"
+        decoding="async"
+      />
+    </picture>
+  );
+}

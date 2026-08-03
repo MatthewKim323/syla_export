@@ -55,7 +55,15 @@ async function square(buf, size, pad) {
 }
 
 const mark = await trim("logo_transparent.png");
-const lockup = await trim("syla_transparent.png");
+
+/**
+ * The lockup exists in two cuts, and the file names are the confusing way
+ * round: `syla_light_transparent` is the *dark-ink* drawing, meant for a light
+ * ground. Named here by the theme each one is for, not by what colour it is,
+ * so the call sites read correctly.
+ */
+const lockupForLight = await trim("syla_light_transparent.png");
+const lockupForDark = await trim("syla_dark_transparent.png");
 
 // Web. 10% padding so the mark is not flush to the edge of a favicon or an
 // avatar crop.
@@ -64,12 +72,40 @@ for (const size of [32, 64, 128, 180, 512]) {
 }
 await sharp(await square(mark, 32, 0.1)).toFile(resolve(PUBLIC, "favicon.png"));
 
-// Wordmark, height-constrained for the login and waitlist pages.
-for (const [name, height] of [["wordmark.png", 96], ["wordmark@2x.png", 192]]) {
-  await sharp(lockup)
-    .resize({ height, fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } })
-    .png({ compressionLevel: 9 })
-    .toFile(resolve(PUBLIC, name));
+/**
+ * A lifted cut of the mark, for dark grounds.
+ *
+ * Measured on the source: the cube averages 40/255 luminance and peaks at 90.
+ * The dark canvas is 25. Placed as drawn it is a black shape on a black field,
+ * which is why the supplied dark lockup reads as a floating wordmark with
+ * nothing beside it.
+ *
+ * `linear(a, b)` applies `a·x + b` per channel, chosen to carry 40 to roughly
+ * 150 and 90 to roughly 230: bright enough to read at 26px in the rail, and
+ * short of white so the faceting and the navy face both survive.
+ *
+ * This is a derivation, not art direction. If the real dark-ground mark ever
+ * arrives, drop it in as logo_dark_transparent.png and read it here instead.
+ */
+const markOnDark = await sharp(mark).linear(1.6, 86).toBuffer();
+for (const size of [32, 64, 128]) {
+  await sharp(await square(markOnDark, size, 0.1)).toFile(
+    resolve(PUBLIC, `icon-${size}-dark.png`)
+  );
+}
+
+// Wordmark, one cut per theme, at 2x for the login and waitlist pages. The
+// swap happens in <picture> so there is no flash and no JavaScript.
+for (const [src, name] of [
+  [lockupForLight, "wordmark-light"],
+  [lockupForDark, "wordmark-dark"],
+]) {
+  for (const [suffix, height] of [["", 96], ["@2x", 192]]) {
+    await sharp(src)
+      .resize({ height, fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } })
+      .png({ compressionLevel: 9 })
+      .toFile(resolve(PUBLIC, `${name}${suffix}.png`));
+  }
 }
 
 // Extension. Tighter padding: Chrome already insets a toolbar icon, so matching

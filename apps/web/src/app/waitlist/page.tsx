@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
+import { Wordmark } from "@/components/ui";
 import { Check, Loader2 } from "lucide-react";
 
 export default function WaitlistPage() {
@@ -25,14 +25,7 @@ export default function WaitlistPage() {
   return (
     <div className="aurora grid min-h-dvh place-items-center px-6">
       <div className="w-full max-w-md">
-        <Image
-          src="/wordmark@2x.png"
-          alt="Syla"
-          width={516}
-          height={192}
-          priority
-          className="mb-7 h-[34px] w-auto"
-        />
+        <Wordmark height={34} className="mb-7 block" />
 
         {state === "done" ? (
           <div className="glass-strong rounded-2xl p-6">

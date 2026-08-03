@@ -1,10 +1,10 @@
 "use client";
 
 import { Suspense, useState } from "react";
-import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { Loader2, MailCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { Wordmark } from "@/components/ui";
 
 type State = { kind: "idle" } | { kind: "sending" } | { kind: "sent" } | { kind: "error"; message: string };
 
@@ -93,14 +93,7 @@ function LoginForm() {
       <div className="w-full max-w-sm">
         {/* The drawn lockup rather than a mark beside typed text. This is the
             first screen anybody sees, and the one place worth the bytes. */}
-        <Image
-          src="/wordmark@2x.png"
-          alt="Syla"
-          width={516}
-          height={192}
-          priority
-          className="mb-7 h-[34px] w-auto"
-        />
+        <Wordmark height={34} className="mb-7 block" />
 
         {state.kind === "sent" ? (
           <div className="glass-strong rounded-2xl p-6">
