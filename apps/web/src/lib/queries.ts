@@ -424,6 +424,8 @@ export interface LectureNoteDetail {
   lectureDate: string | null;
   /** The deck this was written from. Every citation chip points at it. */
   deckTitle: string;
+  /** The stored deck, for the in-app slide viewer. Null if it was never stored. */
+  deckId: string | null;
   deckUrl: string | null;
   deckPages: number | null;
   model: string | null;
@@ -442,7 +444,7 @@ export async function getLectureNote(noteId: string): Promise<LectureNoteDetail 
   const { data } = await supabase
     .from("lecture_notes")
     .select(
-      "id, status, doc, lecture_date, model, course_id, courses(code, name, professor), artifacts(title, source_url, page_count)"
+      "id, status, doc, lecture_date, model, course_id, courses(code, name, professor), artifact_id, artifacts(title, source_url, page_count, blob_key)"
     )
     .eq("id", noteId)
     .single();
@@ -461,6 +463,7 @@ export async function getLectureNote(noteId: string): Promise<LectureNoteDetail 
     title: string;
     source_url: string | null;
     page_count: number | null;
+    blob_key: string | null;
   } | null;
 
   return {
@@ -473,6 +476,9 @@ export async function getLectureNote(noteId: string): Promise<LectureNoteDetail 
     professor: course?.professor ?? null,
     lectureDate: data.lecture_date,
     deckTitle: deck?.title ?? "",
+    // Only when the bytes exist. Without a blob there is nothing to open, and
+    // the citation chip should fall back to Canvas rather than to a 404.
+    deckId: deck?.blob_key ? (data.artifact_id as string) : null,
     deckUrl: deck?.source_url ?? null,
     deckPages: deck?.page_count ?? null,
     model: data.model,

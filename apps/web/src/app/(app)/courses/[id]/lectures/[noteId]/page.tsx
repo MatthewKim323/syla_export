@@ -6,6 +6,7 @@ import { getAccount, getLectureNote } from "@/lib/queries";
 import { NoteReader } from "@/components/note/NoteReader";
 import { NoteLayers } from "@/components/note/NoteLayers";
 import { NoteOutline } from "@/components/note/NoteOutline";
+import { SlideViewerProvider } from "@/components/note/SlideViewer";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +23,7 @@ export default async function LecturePage({
   const dot = courseColor(note.courseId).dot;
 
   return (
+    <SlideViewerProvider>
     <div className="mx-auto grid max-w-[74rem] grid-cols-1 gap-10 px-8 py-10 xl:grid-cols-[minmax(0,1fr)_210px]">
       <main className="min-w-0 max-w-[44rem]">
         <Link
@@ -96,7 +98,12 @@ export default async function LecturePage({
 
         <div className="mt-8">
           <NoteLayers initialFormal={prefs.formal} initialCram={prefs.depth === "cram"}>
-            <NoteReader note={note.doc} deckUrl={note.deckUrl} />
+            <NoteReader
+              note={note.doc}
+              deckUrl={note.deckUrl}
+              deckId={note.deckId}
+              deckTitle={note.deckTitle}
+            />
           </NoteLayers>
         </div>
 
@@ -127,5 +134,6 @@ export default async function LecturePage({
 
       <NoteOutline note={note.doc} />
     </div>
+    </SlideViewerProvider>
   );
 }

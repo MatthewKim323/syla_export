@@ -1,5 +1,8 @@
+"use client";
+
 import type { Explained, LectureNote } from "@syla/core";
 import { Equation } from "./Math";
+import { useSlideViewer } from "./SlideViewer";
 
 /**
  * Renders a lecture note.
@@ -13,13 +16,47 @@ import { Equation } from "./Math";
  * change one, and a setting that takes a round trip is a setting nobody flips.
  */
 
-/** Slide pages, as a chip that links into the deck. */
-function Cite({ pages, url }: { pages: number[]; url?: string | null }) {
+/**
+ * Slide pages, as a chip that opens the deck at that page.
+ *
+ * This used to link to Canvas, which has no per-page anchor, so checking a
+ * claim about slide 14 meant landing on slide 1 of a 40-page PDF in a new tab
+ * and losing the note. A citation that cannot be checked in one action is
+ * decoration, and docs/NOTES.md treats provenance as the thing separating a
+ * study aid from a hallucination surface.
+ *
+ * Falls back to the Canvas link when the deck was never stored — some schools
+ * disable file downloads — so the chip is never dead.
+ */
+function Cite({
+  pages,
+  url,
+  artifactId,
+  deckTitle,
+}: {
+  pages: number[];
+  url?: string | null;
+  artifactId?: string | null;
+  deckTitle?: string;
+}) {
+  const viewer = useSlideViewer();
   if (!pages.length) return null;
-  const label = pages.length === 1 ? `p${pages[0]}` : `p${pages[0]}–${pages[pages.length - 1]}`;
+  const first = pages[0]!;
+  const label = pages.length === 1 ? `p${first}` : `p${first}–${pages[pages.length - 1]}`;
 
-  // Canvas has no per-page deep link, so this opens the deck. Better an honest
-  // link to the document than a fabricated anchor that lands in the wrong place.
+  if (viewer && artifactId) {
+    return (
+      <button
+        type="button"
+        className="cite"
+        onClick={() => viewer.open({ artifactId, page: first, title: deckTitle ?? "Slides", sourceUrl: url })}
+        title={`Open slide${pages.length > 1 ? "s" : ""} ${pages.join(", ")}`}
+      >
+        {label}
+      </button>
+    );
+  }
+
   if (!url) return <span className="cite">{label}</span>;
   return (
     <a className="cite" href={url} target="_blank" rel="noreferrer" title={`Slides ${pages.join(", ")}`}>
@@ -72,7 +109,18 @@ function Heading({ id, children }: { id: string; children: React.ReactNode }) {
   );
 }
 
-export function NoteReader({ note, deckUrl }: { note: LectureNote; deckUrl: string | null }) {
+export function NoteReader({
+  note,
+  deckUrl,
+  deckId,
+  deckTitle,
+}: {
+  note: LectureNote;
+  deckUrl: string | null;
+  /** The stored deck. Absent when the school blocked the download. */
+  deckId?: string | null;
+  deckTitle?: string;
+}) {
   return (
     <div className="note-prose">
       <p className="mt-0 text-[17px] leading-relaxed text-ink-soft">{note.oneLine}</p>
@@ -87,7 +135,7 @@ export function NoteReader({ note, deckUrl }: { note: LectureNote; deckUrl: stri
             >
               <h3 className="mb-1 flex items-baseline text-[15.5px] font-semibold text-ink">
                 {c.name}
-                <Cite pages={c.pages} url={deckUrl} />
+                <Cite pages={c.pages} url={deckUrl} artifactId={deckId} deckTitle={deckTitle} />
               </h3>
               <Layers explain={c.explain} />
             </div>
@@ -124,7 +172,7 @@ export function NoteReader({ note, deckUrl }: { note: LectureNote; deckUrl: stri
               {f.whenToUse && (
                 <p className="mt-2.5 text-[14px] text-ink-faint">{f.whenToUse}</p>
               )}
-              {f.page && <Cite pages={[f.page]} url={deckUrl} />}
+              {f.page && <Cite pages={[f.page]} url={deckUrl} artifactId={deckId} deckTitle={deckTitle} />}
             </div>
           ))}
         </section>
@@ -157,7 +205,7 @@ export function NoteReader({ note, deckUrl }: { note: LectureNote; deckUrl: stri
             <div key={s.heading} className={s.mustKnow ? "" : "layer-optional"}>
               <Heading id={`s-${s.heading.replace(/\W+/g, "-").toLowerCase()}`}>
                 {s.heading}
-                <Cite pages={s.pages} url={deckUrl} />
+                <Cite pages={s.pages} url={deckUrl} artifactId={deckId} deckTitle={deckTitle} />
               </Heading>
               <Layers explain={s.explain} />
             </div>
@@ -182,7 +230,7 @@ export function NoteReader({ note, deckUrl }: { note: LectureNote; deckUrl: stri
               {/* The point is why the professor chose this example, which is
                   usually the part a student skims past and the exam tests. */}
               {e.point && <p className="mt-3 font-medium text-ink">{e.point}</p>}
-              <Cite pages={e.pages} url={deckUrl} />
+              <Cite pages={e.pages} url={deckUrl} artifactId={deckId} deckTitle={deckTitle} />
             </div>
           ))}
         </section>
@@ -198,7 +246,7 @@ export function NoteReader({ note, deckUrl }: { note: LectureNote; deckUrl: stri
               <p className="layer-formal">{t.why}</p>
               <p>
                 <strong>{t.correction}</strong>
-                <Cite pages={t.pages} url={deckUrl} />
+                <Cite pages={t.pages} url={deckUrl} artifactId={deckId} deckTitle={deckTitle} />
               </p>
             </div>
           ))}
