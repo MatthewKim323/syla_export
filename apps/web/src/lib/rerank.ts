@@ -22,6 +22,27 @@ import type { Candidate } from "@syla/core";
 
 const RERANK_MODEL = "gpt-4.1-nano";
 const MAX_CANDIDATES = 30;
+
+/**
+ * How much of the final score comes from the judge rather than from retrieval.
+ *
+ * Blend rather than replace. The retrieval score carries authority and recency,
+ * which the judge cannot see; the judge carries relevance, which the retrieval
+ * score only approximates. Dropping either loses signal.
+ *
+ * The weight matters more than it looks, because the judge is the only
+ * nondeterministic stage in the pipeline. OpenAI honours `seed` on a best-effort
+ * basis and nothing more, so whatever share of the score comes from here is a
+ * share that can move between two identical runs. At 0.65 that was enough to
+ * flip a past exam into the top three for "what is a Giffen good" on about half
+ * of runs: the authority penalty on past exams is real but was being outvoted.
+ *
+ * Overridable so the sweep in evals/rerank-sweep.mts can measure alternatives
+ * against the full question set instead of one question and an opinion.
+ */
+const JUDGE_WEIGHT = Number(process.env.SYLA_JUDGE_WEIGHT ?? 0.65);
+/** Lifts the judge's 0..1 into the same range as boosted retrieval scores. */
+const JUDGE_SCALE = Number(process.env.SYLA_JUDGE_SCALE ?? 1.6);
 const SNIPPET_CHARS = 420;
 
 /**
@@ -194,15 +215,12 @@ export async function rerank(
 
     const byIndex = new Map(scores.map((s) => [s.i, s.score]));
 
-    // Blend rather than replace. The retrieval score carries authority and
-    // recency, which the judge cannot see; the judge carries relevance, which
-    // the retrieval score only approximates. Dropping either loses signal.
     const reranked = pool
       .map((c, i) => {
         const judged = byIndex.get(i);
         if (judged === undefined) return c;
         const normalized = Math.max(0, Math.min(10, judged)) / 10;
-        return { ...c, score: 0.35 * c.score + 0.65 * normalized * 1.6 };
+        return { ...c, score: (1 - JUDGE_WEIGHT) * c.score + JUDGE_WEIGHT * normalized * JUDGE_SCALE };
       })
       .sort((a, b) => b.score - a.score);
 

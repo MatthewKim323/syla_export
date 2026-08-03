@@ -28,6 +28,25 @@ check("talks to the worker instead", source.includes("chrome.runtime.sendMessage
 check("hides when signed out", /signedIn\s*\|\|\s*state\.enabled === false/.test(source) || source.includes("!state?.signedIn"));
 check("respects the persistent off switch", source.includes("state.enabled === false"));
 check("turn off is persisted through the worker", source.includes("syla:setPanelEnabled"));
+
+// --- what changed ----------------------------------------------------------
+// The proactive surface. Its whole value is that it is quiet, so the checks are
+// mostly about restraint: no row when there is nothing, no second click to
+// dismiss, and no permission the install did not already have.
+check("shows changes when there are any", source.includes("changes-block"));
+check("hides the row entirely when there are none", /changesBlock\.hidden = changes\.length === 0/.test(source));
+check("opening the list is the acknowledgement", source.includes("syla:seenChanges"));
+check("clears its dot without waiting for the server", /acknowledged = true[\s\S]{0,120}display = "none"/.test(source));
+check("links out to Canvas only when there is somewhere to go", source.includes('c.url ? "a" : "div"'));
+check("opens Canvas links safely", source.includes('rel = "noreferrer noopener"'));
+check("escapes change text from Canvas", /escape\(c\.headline\)/.test(source));
+
+const worker = readFileSync(join(here, "../../extension/background.js"), "utf8");
+const manifest = JSON.parse(readFileSync(join(here, "../../extension/manifest.json"), "utf8"));
+check("the badge needs no new permission", !(manifest.permissions ?? []).includes("notifications"));
+check("a sync problem outranks a change count", /if \(summary\.errors\.length\) badge\("!"/.test(worker));
+check("changes are re-checked when the laptop wakes", /onStartup[\s\S]{0,400}refreshChangeBadge/.test(worker));
+check("the badge caps rather than growing unbounded", worker.includes('n > 9 ? "9+"'));
 check("assignments can be picked", source.includes('type: "syla:updatePanel"') && source.includes("assignmentId"));
 check("picking one prefills rather than sends", source.includes("prefillComposer") && !/form\.requestSubmit|click\(\)/.test(source));
 check("prefill failure is survivable", /catch\s*{[^}]*context is set/.test(source));

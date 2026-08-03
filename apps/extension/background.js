@@ -56,11 +56,46 @@ chrome.runtime.onInstalled.addListener(() => {
 chrome.runtime.onStartup.addListener(() => {
   scheduleAlarms();
   void syncPanelRegistration();
+  // A laptop opened after a weekend has changes waiting from syncs that ran
+  // before it slept, and nothing else would put them back on the icon.
+  void refreshChangeBadge();
 });
 
 function badge(text, color = "#061a3b") {
   chrome.action.setBadgeText({ text });
   if (text) chrome.action.setBadgeBackgroundColor({ color });
+}
+
+/**
+ * Show how many changes are waiting, on the toolbar icon.
+ *
+ * This is the whole of the proactive surface, and it is deliberately the
+ * quietest one available. A desktop notification would need the `notifications`
+ * permission, which appears at install as "Display notifications" and is a
+ * strange thing to grant a tool that reads coursework. A badge needs no
+ * permission at all, survives the service worker being killed, and is already
+ * where a student looks when they wonder whether Syla is doing anything.
+ *
+ * The server decides what counts. It applies a higher salience bar than the
+ * dashboard and subtracts anything already acknowledged, so this only ever
+ * renders a number the student has not seen.
+ */
+async function refreshChangeBadge() {
+  const { device } = await chrome.storage.local.get("device");
+  if (!device?.token) return;
+  try {
+    const res = await fetch(`${globalThis.SYLA_API}/api/devices/panel`, {
+      headers: { Authorization: `Bearer ${device.token}` },
+    });
+    if (!res.ok) return;
+    const state = await res.json();
+    const n = Number(state.unseenChanges ?? 0);
+    // Amber rather than brand navy: this is asking for attention, and the navy
+    // badge already means "syncing". Two meanings on one colour is no meaning.
+    badge(n > 0 ? (n > 9 ? "9+" : String(n)) : "", "#b45309");
+  } catch {
+    // A badge that fails to update is not worth surfacing an error for.
+  }
 }
 
 // --- sign-in ---------------------------------------------------------------
@@ -170,7 +205,11 @@ async function backgroundSync() {
       },
     });
 
-    badge(summary.errors.length ? "!" : "", summary.errors.length ? "#b45309" : "#061a3b");
+    // A sync problem outranks a change count: the student needs to know Syla is
+    // broken before they need to know a deadline moved, because a broken Syla
+    // means the deadline it is reporting may already be stale.
+    if (summary.errors.length) badge("!", "#b45309");
+    else await refreshChangeBadge();
   } catch (e) {
     // Still schedule forward. A failure that retries every thirty minutes is
     // both louder than the sync it replaces and no more likely to succeed.
@@ -246,6 +285,14 @@ async function updatePanel(body) {
 }
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  if (message?.type === "syla:seenChanges") {
+    // Clear the badge immediately rather than waiting for the round trip. The
+    // student has just read them; leaving the number up while the server agrees
+    // reads as the dismissal not working.
+    badge("");
+    updatePanel({ seenChanges: true }).then(sendResponse);
+    return true;
+  }
   if (message?.type === "syla:panelState") {
     panelState().then(sendResponse);
     return true; // keeps the port open for the async reply

@@ -203,6 +203,21 @@
 
       .sep { height: 1px; background: var(--line); margin: 8px 0 6px; }
 
+      /* Amber, matching the toolbar badge, so the thing that pulled them here
+         and the thing they find are visibly the same thing. */
+      .new-dot {
+        display: inline-block; width: 6px; height: 6px; border-radius: 999px;
+        background: #b45309; margin-left: 5px; vertical-align: 1px;
+      }
+      .change { display: block; padding: 7px 10px; border-radius: 9px; text-align: left;
+                transition: background var(--fast) ease; }
+      .change:hover { background: var(--bg-hover); }
+      .change .ch-head { display: block; overflow: hidden; text-overflow: ellipsis;
+                         white-space: nowrap; }
+      .change .ch-sub { display: block; color: var(--faint); font-size: 11.5px;
+                        margin-top: 1px; overflow: hidden; text-overflow: ellipsis;
+                        white-space: nowrap; }
+
       /* Sync is context, not a fact worth its own row. */
       .foot { display: flex; align-items: center; justify-content: space-between;
               gap: 8px; padding: 0 2px; color: var(--faint); font-size: 11.5px; }
@@ -268,6 +283,14 @@
             <div class="menu" id="work-menu"><div><div class="menu-inner" id="work-list"></div></div></div>
           </div>
 
+          <div class="stagger" id="changes-block" hidden>
+            <button class="row" id="changes-row">
+              <span class="k">Changed<span class="new-dot" id="changes-dot"></span></span>
+              <span class="v" id="changes-value"><span class="chev">&#9662;</span></span>
+            </button>
+            <div class="menu" id="changes-menu"><div><div class="menu-inner" id="changes-list"></div></div></div>
+          </div>
+
           <div class="sep stagger"></div>
           <div class="foot stagger">
             <span id="scope-note">Answers use every class</span>
@@ -322,6 +345,9 @@
     workRow: $("work-row"), workValue: $("work-value"),
     workMenu: $("work-menu"), workList: $("work-list"),
     scopeNote: $("scope-note"), syncValue: $("sync-value"),
+    changesBlock: $("changes-block"), changesRow: $("changes-row"),
+    changesValue: $("changes-value"), changesDot: $("changes-dot"),
+    changesMenu: $("changes-menu"), changesList: $("changes-list"),
     swatches: $("swatches"), positions: $("positions"), collapsedModes: $("collapsed-modes"),
     turnOff: $("turn-off"),
   };
@@ -329,6 +355,14 @@
   let state = null;
   let open = false;
   let showingSettings = false;
+  /**
+   * Whether this student has opened the change list since it last refreshed.
+   *
+   * Tracked in the page as well as on the server so the dot clears the instant
+   * they look, instead of on the next poll. The server remains the authority:
+   * this only ever hides a dot early, never shows one that should be gone.
+   */
+  let acknowledged = false;
 
   /**
    * Follow ChatGPT's theme, not the operating system's.
@@ -426,6 +460,18 @@
     el.dot.className = staleHours > 24 ? "dot stale" : "dot";
     el.dot.title = staleHours > 24 ? "Course material may be out of date" : "Syla is active";
 
+    // The whole row disappears when there is nothing, rather than sitting there
+    // saying "no changes". A panel this small cannot afford a line that is
+    // usually empty, and an absent row reads as calm where "0 updates" reads as
+    // a thing to check.
+    const changes = state.changes ?? [];
+    el.changesBlock.hidden = changes.length === 0;
+    if (changes.length) {
+      const n = state.unseenChanges ?? changes.length;
+      el.changesValue.innerHTML = `${n} ${n === 1 ? "update" : "updates"}<span class="chev">&#9662;</span>`;
+      el.changesDot.style.display = acknowledged ? "none" : "";
+    }
+
     renderSettings();
   }
 
@@ -493,6 +539,7 @@
   function closeMenus() {
     el.courseMenu.classList.remove("open");
     el.workMenu.classList.remove("open");
+    el.changesMenu.classList.remove("open");
   }
 
   el.pill.addEventListener("click", (e) => {
@@ -507,6 +554,42 @@
   el.settingsBtn.addEventListener("click", (e) => {
     e.stopPropagation();
     showSettings(!showingSettings);
+  });
+
+  // --- what changed ---------------------------------------------------------
+  el.changesRow.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const wasOpen = el.changesMenu.classList.contains("open");
+    closeMenus();
+    if (wasOpen) return;
+
+    el.changesList.innerHTML = "";
+    for (const c of state?.changes ?? []) {
+      // An anchor when Canvas has somewhere to send them, a plain div when it
+      // does not. A link that goes nowhere is worse than text.
+      const node = document.createElement(c.url ? "a" : "div");
+      node.className = "change";
+      if (c.url) {
+        node.href = c.url;
+        node.target = "_blank";
+        node.rel = "noreferrer noopener";
+      }
+      const where = c.course ? `${escape(c.course)} · ` : "";
+      node.innerHTML =
+        `<span class="ch-head">${escape(c.headline)}</span>` +
+        `<span class="ch-sub">${where}${escape(c.detail || relative(c.at) || "")}</span>`;
+      el.changesList.appendChild(node);
+    }
+
+    el.changesMenu.classList.add("open");
+
+    // Opening the list is the acknowledgement. Nothing to dismiss, and no
+    // second action needed to make the badge stop: reading them was the point.
+    if (!acknowledged) {
+      acknowledged = true;
+      el.changesDot.style.display = "none";
+      void ask({ type: "syla:seenChanges" });
+    }
   });
 
   // --- class ----------------------------------------------------------------

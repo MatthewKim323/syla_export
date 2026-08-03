@@ -22,7 +22,9 @@
     "costs": "tsx --conditions=react-server --env-file=.env.local tools/costs.mts",
     "embed-all": "tsx --conditions=react-server --env-file=.env.local tools/embed-all.mts",
     "eval:study": "tsx evals/study.test.mts",
-    "preflight:memory": "tsx --conditions=react-server --env-file=.env.local preflight/memory.mts"
+    "preflight:memory": "tsx --conditions=react-server --env-file=.env.local preflight/memory.mts",
+    "eval:sweep": "tsx --env-file=.env.local evals/rerank-sweep.mts",
+    "preflight:changes": "tsx --conditions=react-server --env-file=.env.local preflight/changes.mts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.4",
