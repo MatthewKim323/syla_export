@@ -257,19 +257,16 @@ export function Sidebar({
                 onBlur={() => setHovered(null)}
                 className={`relative flex h-[32px] items-center overflow-hidden rounded-[11px] text-[12.5px] font-medium transition-[background-color,color,padding] duration-300 ${
                   collapsed ? "justify-center px-0" : "gap-3 px-3.5"
-                } ${active ? "text-ink" : "text-ink-soft hover:text-ink"}`}
+                } ${active ? "font-semibold text-ink" : "text-ink-soft hover:text-ink"}`}
               >
+                {/* Hover is a tint; active is weight and colour.
+                    A filled white pill made the rail compete with the content
+                    it is meant to lead to, and the point of a sidebar is to
+                    recede. The active row is now simply the one set in ink. */}
                 {isHovered && !active && (
                   <motion.span
                     layoutId="nav-hover-highlight"
-                    className="absolute inset-0 rounded-[14px] bg-[color:rgba(13,30,62,0.04)]"
-                    transition={HIGHLIGHT_TRANSITION}
-                  />
-                )}
-                {active && (
-                  <motion.span
-                    layoutId="nav-highlight"
-                    className="absolute inset-0 rounded-[14px] bg-white shadow-[inset_0_0_0_1px_rgba(13,30,62,0.06)]"
+                    className="absolute inset-0 rounded-[11px] bg-[color:var(--row-hover)]"
                     transition={HIGHLIGHT_TRANSITION}
                   />
                 )}
