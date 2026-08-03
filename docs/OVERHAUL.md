@@ -74,8 +74,13 @@ good one and worth keeping if a second session runs again:
 | engine | Phase 4 notes, Phase 5 study, retrieval, `lib/` and `api/` |
 | control plane | Phase 0 primitives, Phases 1, 2, 3, 8, and the `app/` routes |
 
-Migrations were renumbered around the collision: `0019_plus_tier.sql` and
-`0020_health_stats.sql` here, `0018_*` on the other branch.
+Migrations collided twice and were renumbered both times. This lane now owns
+`0019_plus_tier.sql`, `0023_health_stats.sql`, and `0024_assistant_activity.sql`.
+
+**Two numbers were duplicated across the lanes before that** (`0020` and
+`0021`), which is the predictable cost of two sessions numbering migrations
+against the same tree. Worth a convention if it happens again: claim the number
+by creating an empty file the moment the work starts.
 
 **Done in this lane.** The type gate (34 pre-existing violations of
 `noUncheckedIndexedAccess`, so `pnpm typecheck` had never passed at the root),
