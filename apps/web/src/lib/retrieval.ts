@@ -138,6 +138,14 @@ export interface RetrievalOutcome {
   passages: Passage[];
   coverage: Coverage;
   debug: RetrievalDebug;
+  /**
+   * The query vector this search already paid for.
+   *
+   * Handed back so learning memory can cluster recurring questions without
+   * embedding anything a second time. Not for display, and deliberately not on
+   * `debug`, which gets serialised into trace responses.
+   */
+  queryEmbedding?: number[] | null;
 }
 
 interface Row {
@@ -270,7 +278,7 @@ export async function retrieve(options: RetrievalOptions): Promise<RetrievalOutc
 
   if (!keyword.length && !vector.length) {
     debug.latencyMs = Date.now() - started;
-    return { passages: [], coverage, debug };
+    return { passages: [], coverage, debug, queryEmbedding };
   }
 
   // --- fuse ---------------------------------------------------------------
@@ -335,7 +343,7 @@ export async function retrieve(options: RetrievalOptions): Promise<RetrievalOutc
       if (best < RELEVANCE_FLOOR) {
         debug.latencyMs = Date.now() - started;
         debug.stageErrors.floor = `top cosine ${best.toFixed(3)} below ${RELEVANCE_FLOOR}`;
-        return { passages: [], coverage, debug };
+        return { passages: [], coverage, debug, queryEmbedding };
       }
     } catch {
       // Cannot measure, so do not gate. Returning something imperfect beats
@@ -410,7 +418,7 @@ export async function retrieve(options: RetrievalOptions): Promise<RetrievalOutc
   }
 
   debug.latencyMs = Date.now() - started;
-  return { passages: finalCandidates.map(toPassage), coverage, debug };
+  return { passages: finalCandidates.map(toPassage), coverage, debug, queryEmbedding };
 }
 
 function toPassage(c: Candidate): Passage {

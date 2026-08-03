@@ -5,9 +5,12 @@ import {
   limitsFor,
   type NoteStatus,
   type PlanLimits,
+  summarizeStudy,
+  type StudyProfile,
   type Tier,
 } from "@syla/core";
 import { createClient } from "@/lib/supabase/server";
+import { loadStudyProfile } from "@/lib/study";
 
 /**
  * Server-side reads for the control plane.
@@ -477,4 +480,29 @@ export async function getLectureNote(noteId: string): Promise<LectureNoteDetail 
     deckPages: deck?.page_count ?? null,
     model: data.model,
   };
+}
+
+/**
+ * The student's own study profile.
+ *
+ * Deliberately its own read rather than a field on `getAccount`: it is only
+ * rendered on the one page that can also erase it, and loading a memory into
+ * every page that happens to need an email address is how a feature ends up
+ * being computed for people who never look at it.
+ */
+export async function getStudyProfile(): Promise<StudyProfile> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return summarizeStudy([]);
+
+  const { data } = await supabase
+    .from("users")
+    .select("id, tier")
+    .eq("auth_user_id", user.id)
+    .maybeSingle();
+  if (!data) return summarizeStudy([]);
+
+  return loadStudyProfile(data.id as string, data.tier as Tier);
 }

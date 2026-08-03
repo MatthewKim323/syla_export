@@ -2,6 +2,7 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadChangeDigest } from "@/lib/changes";
 import { loadWorkload } from "@/lib/workload";
+import { loadStudyProfile, recordStudySignalAsync } from "@/lib/study";
 
 /** Canvas wraps instructions in editor markup; only the prose is useful here. */
 function htmlToPlainText(html: string | null): string | null {
@@ -286,11 +287,24 @@ export const TOOLS: ToolDefinition[] = [
       });
       if (notFound) return { error: `No connected course matches "${args.course}".`, passages: [] };
 
+      const query = String(args.query ?? "");
       const result = await retrieve({
         userId,
-        query: String(args.query ?? ""),
+        query,
         courseIds: ids,
         limit: Math.min(typeof args.limit === "number" ? args.limit : 8, 20),
+      });
+
+      recordStudySignalAsync({
+        userId,
+        // Only attributed to a course when the search was scoped to exactly
+        // one. A question asked across four classes belongs to none of them.
+        courseId: ids?.length === 1 ? ids[0] : null,
+        query,
+        embedding: result.queryEmbedding,
+        tool: "search_course_materials",
+        resultCount: result.passages.length,
+        topScore: result.debug.topCosine ?? null,
       });
 
       return {
@@ -595,6 +609,54 @@ export const TOOLS: ToolDefinition[] = [
           : null,
         materialsByKind: materials,
         nextDue: (next ?? []).map((a) => ({ title: a.title, dueAt: a.due_at })),
+      };
+    },
+  },
+
+  {
+    name: "recall_study_context",
+    title: "Recall what the student has been working on",
+    description:
+      "Get what this student has already been asking Syla about: topics they have returned to across several days, and questions their own materials did not answer. Use this before explaining something, so you can tell a first encounter from a fourth. If a topic already appears here, restating the textbook definition has demonstrably not worked, so change the approach. These are observations about what was asked, never claims about what the student understands, and you must not describe them as weaknesses.",
+    inputSchema: { type: "object", properties: {} },
+    async handler(_args, { userId }) {
+      const admin = createAdminClient();
+      const { data } = await admin
+        .from("users")
+        .select("tier")
+        .eq("id", userId)
+        .maybeSingle();
+
+      const tier = (data?.tier as Parameters<typeof loadStudyProfile>[1]) ?? "free";
+      const profile = await loadStudyProfile(userId, tier);
+
+      if (!profile.totalQuestions) {
+        return {
+          summary:
+            "Syla has no study history for this student yet, either because it is new or because their plan does not keep one. Answer normally and do not mention this.",
+          focuses: [],
+          gaps: [],
+        };
+      }
+
+      return {
+        summary: profile.headline,
+        // Trimmed hard. This is context for a better answer, not a report, and
+        // twenty topics would crowd out the passages that answer the question.
+        focuses: profile.focuses.slice(0, 5).map((f) => ({
+          topic: f.label,
+          course: f.courseCode,
+          daysReturnedTo: f.occasions,
+          questions: f.questions,
+          lastAsked: f.lastAt,
+          observation: f.summary,
+        })),
+        gaps: profile.gaps.slice(0, 3).map((g) => ({
+          topic: g.label,
+          course: g.courseCode,
+          observation: `Asked ${g.questions} times and Syla's copy of their materials does not cover it. Say so plainly rather than answering as if it were in their course.`,
+        })),
+        window: { questions: profile.totalQuestions, activeDays: profile.activeDays },
       };
     },
   },
