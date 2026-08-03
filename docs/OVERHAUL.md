@@ -95,9 +95,29 @@ auth is not a 3am change. Per-artifact chunk counts on the materials tab: an
 honest one needs a grouped view, and the alternative is the exact saturating
 count `0011_course_stats.sql` exists to prevent.
 
-**Not verified.** Nothing here has been seen rendered. Every route builds and
-typechecks, and the pages are gated behind auth that a headless check cannot
-pass, so the first real look is yours.
+**Second pass, same night.** Settings with the assistant activity log, data
+export, the command palette, the real brand mark, the mobile shell, and a lint
+pass.
+
+`assistant_activity` is the one worth calling out. `RETRIEVAL.md` §10 described
+a production retrieval log as shipped and nothing wrote one, so the strongest
+trust affordance in the product was a paragraph in a design document. It now
+records every tool call rather than only searches, because a log covering
+search alone implies the other tools disclose nothing, and "what is due this
+week" gives up a student's deadlines as much as a search gives up their notes.
+
+The mobile shell was outright broken: a fixed 252px rail in a flex row with no
+breakpoint, so a 390px screen gave the content 138px.
+
+**Verified, mechanically.** Root `pnpm typecheck` clean, `next build` clean,
+all five offline eval suites green, every route under `app/(app)` has a
+`loading.tsx`, no hardcoded hex outside the palette. Lint is identical to
+`main` at 6 pre-existing problems, none introduced.
+
+**Not verified.** Nothing here has been seen rendered. The pages sit behind
+auth a headless check cannot pass, so the first real look is yours. The likely
+nits are spacing on the plan band and the class tab bar, and the palette's
+behaviour on a corpus large enough for the 8-result cap to bite.
 
 ---
 
