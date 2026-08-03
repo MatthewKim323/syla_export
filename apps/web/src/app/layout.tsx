@@ -1,5 +1,5 @@
-import type { Metadata } from "next";
-import { Hanken_Grotesk, Inter } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Hanken_Grotesk, Inter, Newsreader } from "next/font/google";
 import "./globals.css";
 
 // Brand fonts, self-hosted by next/font. Hanken Grotesk is the body face.
@@ -14,6 +14,21 @@ const inter = Inter({
   variable: "--font-inter",
   subsets: ["latin"],
   display: "swap",
+});
+
+/**
+ * Titles only.
+ *
+ * One serif against an interface set in a grotesk is the contrast that makes a
+ * study note read as a document rather than as a dashboard, which is the whole
+ * bar docs/NOTES.md §0 sets. Newsreader carries an optical-size axis, so a
+ * 34px page title and a 20px section heading are not the same drawing scaled.
+ */
+const newsreader = Newsreader({
+  variable: "--font-newsreader",
+  subsets: ["latin"],
+  display: "swap",
+  style: ["normal", "italic"],
 });
 
 /**
@@ -53,11 +68,25 @@ export const metadata: Metadata = {
   },
 };
 
+/**
+ * Tells the browser both themes are supported, so form controls, scrollbars,
+ * and the address bar follow along rather than staying light under a dark page.
+ */
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#faf9f6" },
+    { media: "(prefers-color-scheme: dark)", color: "#191817" },
+  ],
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${hanken.variable} ${inter.variable} h-full`}>
+    <html
+      lang="en"
+      className={`${hanken.variable} ${inter.variable} ${newsreader.variable} h-full`}
+    >
       <body className="min-h-full">{children}</body>
     </html>
   );

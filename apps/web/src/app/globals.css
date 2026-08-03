@@ -3,77 +3,241 @@
 /*
   Syla design tokens.
 
-  Same architecture as the Kali console (Hanken body face, Inter for small-caps
-  labels and technical metadata, hairline cards, calm motion), with the palette
-  moved from warm paper to cool white and blue.
+  See docs/SURFACE.md. Three faces (Newsreader for titles, Hanken for body,
+  Inter for labels), a warm-neutral paper ground, and a navy that is the one
+  fixed point in the system.
 
-  Three depth layers, used deliberately:
-    1. canvas - the aurora field, soft blue light over near-white
-    2. card   - opaque white, hairline border, the default surface for content
-    3. glass  - translucent and blurred, only for things that float
-                (nav, popovers, sheets, sticky headers)
+  ── Theme follows the operating system ──────────────────────────────────────
 
-  Glass is a garnish, not a default. It only reads as glass when there is
-  something behind it worth blurring, so it lives over the aurora field or over
-  scrolling content. Never glass on glass.
+  Every colour is declared twice: once on :root and once inside a
+  prefers-color-scheme block. Tailwind's names are bound to those variables
+  through `@theme inline`, which is the whole trick.
+
+  The alternative was a `dark:` variant on every colour class in the codebase.
+  That is several hundred edits, it has to be repeated on every new screen, and
+  it guarantees a surface that somebody forgets. With flipping variables
+  `bg-canvas` is simply correct in both themes and no component knows a theme
+  exists.
+
+  data-theme on the root element overrides the system preference, so a manual
+  switch can be added later without touching any of this.
+
+  ── Depth ───────────────────────────────────────────────────────────────────
+
+  Content sits flat on the canvas. Rows have no border and no container; a list
+  is held together by alignment and a hover tint, not by boxes. Cards survive
+  in two places only: callouts inside a note, which are insets in prose, and
+  stat tiles, which are genuinely objects.
+
+  The aurora moved to the signed-out surfaces (login, waitlist, consent). A
+  gradient field behind flat borderless content makes the content look
+  unfinished rather than calm, and those pages have no dense content to fight.
+
+  Glass survives on the two things that actually float: the command palette and
+  the mobile rail sheet.
 */
 
-@theme {
+@theme inline {
   --font-sans: var(--font-hanken), ui-sans-serif, system-ui, -apple-system, sans-serif;
-  /* "mono" token is a clean sans (Inter) for uppercase labels and numerics, not monospace */
+  /* "mono" is a clean sans (Inter) for uppercase labels and numerics. */
   --font-mono: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  /* Titles only. The one contrast that carries most of the product's character. */
+  --font-serif: var(--font-newsreader), ui-serif, Georgia, serif;
 
-  /* surfaces: cool near-white world */
-  --color-canvas: #f5f8fd;
-  --color-sidebar: #eef3fb;
-  --color-surface-2: #e4ecf8;
-  --color-card: #ffffff;
+  --color-canvas: var(--canvas);
+  --color-sidebar: var(--sidebar);
+  --color-surface-2: var(--surface-2);
+  --color-card: var(--card);
 
-  /* ink: near-black carrying a blue cast so it never looks warm against the canvas */
-  --color-ink: #0d1421;
-  --color-ink-soft: #47546b;
-  --color-ink-faint: #8593ab;
-  --color-mute: #5f6c82;
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-ink-faint: var(--ink-faint);
+  --color-mute: var(--mute);
 
-  --color-line: rgba(13, 30, 62, 0.1);
-  --color-line-soft: rgba(13, 30, 62, 0.06);
+  --color-line: var(--line);
+  --color-line-soft: var(--line-soft);
+
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+
+  --color-sky: var(--sky);
+  --color-azure: var(--azure);
+  --color-cyan: var(--cyan);
+  --color-sky-deep: var(--sky-deep);
+  --color-azure-deep: var(--azure-deep);
+  --color-cyan-deep: var(--cyan-deep);
+
+  --shadow-card: var(--shadow-card-v);
+  --shadow-lift: var(--shadow-lift-v);
+  --shadow-glass: var(--shadow-glass-v);
+}
+
+:root {
+  color-scheme: light dark;
+
+  /* Paper rather than white, and warm rather than cool. Not as warm as the
+   * reference: navy is a deeply cool colour, and on a strongly warm ground it
+   * reads as a stain rather than as ink. Near-achromatic gives the paper
+   * quality without fighting the brand. */
+  --canvas: #faf9f6;
+  --sidebar: #f3f1ec;
+  --surface-2: #eae7e0;
+  --card: #ffffff;
+
+  --ink: #1a1917;
+  --ink-soft: #55524c;
+  --ink-faint: #8b8780;
+  --mute: #6b6862;
+
+  --line: rgba(26, 25, 23, 0.11);
+  --line-soft: rgba(26, 25, 23, 0.06);
 
   /* Brand.
    *
-   * #061A3B is Syla's navy and the one fixed point in this file. Everything
-   * else here is derived from it.
+   * #061A3B is Syla's navy and the one fixed point in this file.
    *
    * It cannot do every job on its own. Measured against the ink we set text
    * in, navy scores 1.07:1, which is to say they are the same colour to the
-   * eye: an inline link in navy on a white page is indistinguishable from the
-   * sentence around it. So the brand navy fills, borders, and marks, and a
-   * lifted navy carries anything that has to read as interactive text.
-   */
-  --color-accent: #061A3B;
-  /* Lifted navy. Links, hover, and text on accent-soft. 8.14:1 on the canvas
-   * and 2.13:1 against ink, so it separates without leaving the family. */
-  --color-accent-ink: #1b4a8f;
-  /* Navy tinted to a surface. Carries accent-ink at 9.3:1. */
-  --color-accent-soft: #e2e9f4;
+   * eye: an inline link in navy is indistinguishable from the sentence around
+   * it. So the brand navy fills, borders, and marks, and a lifted navy carries
+   * anything that has to read as interactive text. See apps/web/AGENTS.md. */
+  --accent: #061a3b;
+  --accent-ink: #1b4a8f;
+  --accent-soft: #e7ebf3;
 
-  /* the supporting trio, all in the blue family so the aurora stays coherent */
-  --color-sky: #bfdbfe;
-  --color-azure: #c7d9fd;
-  --color-cyan: #bae6fd;
-  --color-sky-deep: #93c0fb;
-  --color-azure-deep: #a5bdf9;
-  --color-cyan-deep: #8fd6f7;
+  /* Categorical, not brand. Their whole job is telling courses apart. */
+  --sky: #bfdbfe;
+  --azure: #c7d9fd;
+  --cyan: #bae6fd;
+  --sky-deep: #93c0fb;
+  --azure-deep: #a5bdf9;
+  --cyan-deep: #8fd6f7;
 
-  /* glass */
-  --glass-bg: rgba(255, 255, 255, 0.62);
-  --glass-bg-strong: rgba(255, 255, 255, 0.78);
+  --glass-bg: rgba(255, 255, 255, 0.66);
+  --glass-bg-strong: rgba(255, 255, 255, 0.82);
   --glass-line: rgba(255, 255, 255, 0.75);
   --glass-blur: saturate(180%) blur(20px);
 
-  /* shadows: cool tinted, low and wide. Nothing should look stamped on. */
-  --shadow-card: 0 1px 2px rgba(13, 30, 62, 0.04), 0 16px 38px -28px rgba(13, 30, 62, 0.24);
-  --shadow-lift: 0 1px 2px rgba(13, 30, 62, 0.05), 0 26px 52px -32px rgba(13, 30, 62, 0.28);
-  --shadow-glass: 0 1px 0 rgba(255, 255, 255, 0.6) inset, 0 18px 44px -26px rgba(13, 30, 62, 0.32);
+  /* Low and wide. Nothing should look stamped on. */
+  --shadow-card-v: 0 1px 2px rgba(26, 25, 23, 0.04), 0 16px 38px -28px rgba(26, 25, 23, 0.2);
+  --shadow-lift-v: 0 1px 2px rgba(26, 25, 23, 0.05), 0 26px 52px -32px rgba(26, 25, 23, 0.26);
+  --shadow-glass-v: 0 1px 0 rgba(255, 255, 255, 0.6) inset, 0 18px 44px -26px rgba(26, 25, 23, 0.3);
+
+  /* Surfaces that are not colours: used by the note reader and the skeleton. */
+  --eq-bg: #f7f6f2;
+  --trap-bg: #fdf6e8;
+  --trap-line: #b45309;
+  --trap-ink: #8a4a08;
+  --skeleton-a: rgba(26, 25, 23, 0.055);
+  --skeleton-b: rgba(26, 25, 23, 0.028);
+  --row-hover: rgba(26, 25, 23, 0.035);
+  --scrollbar: #dedad2;
+
+  /* Aurora, on the signed-out surfaces only. Blue light over paper. */
+  --aurora-a: rgba(101, 141, 205, 0.34);
+  --aurora-b: rgba(120, 168, 214, 0.28);
+  --aurora-c: rgba(88, 122, 186, 0.24);
+}
+
+/* The dark theme is a warm near-black, not slate. A cool grey under warm paper
+ * reads as two different products depending on the time of day. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --canvas: #191817;
+    --sidebar: #131211;
+    --surface-2: #2c2a27;
+    --card: #222120;
+
+    --ink: #f0eee9;
+    --ink-soft: #b2ada4;
+    --ink-faint: #7c776f;
+    --mute: #938e85;
+
+    --line: rgba(240, 238, 233, 0.12);
+    --line-soft: rgba(240, 238, 233, 0.07);
+
+    /* Navy disappears on a near-black ground, so the accent lifts. This is not
+     * a new rule: the ChatGPT widget's dark theme already does exactly this,
+     * for exactly this reason. */
+    --accent: #86a9e8;
+    --accent-ink: #a8c3f0;
+    --accent-soft: #232b3d;
+
+    /* Held back from the light values. A pale pastel that reads as calm on
+     * paper glows on near-black, and six glowing dots in a rail is a christmas
+     * tree rather than a way to tell classes apart. */
+    --sky: #3f5a7d;
+    --azure: #44557e;
+    --cyan: #3c5f74;
+    --sky-deep: #7ba4dd;
+    --azure-deep: #8fa3dc;
+    --cyan-deep: #79b8d6;
+
+    --glass-bg: rgba(34, 33, 32, 0.72);
+    --glass-bg-strong: rgba(34, 33, 32, 0.88);
+    --glass-line: rgba(240, 238, 233, 0.1);
+
+    --shadow-card-v: 0 1px 2px rgba(0, 0, 0, 0.3), 0 16px 38px -28px rgba(0, 0, 0, 0.6);
+    --shadow-lift-v: 0 1px 2px rgba(0, 0, 0, 0.35), 0 26px 52px -32px rgba(0, 0, 0, 0.7);
+    --shadow-glass-v: 0 1px 0 rgba(240, 238, 233, 0.06) inset, 0 18px 44px -26px rgba(0, 0, 0, 0.7);
+
+    --eq-bg: #1e1d1c;
+    --trap-bg: #2a2116;
+    --trap-line: #d08b2c;
+    --trap-ink: #e0a951;
+    --skeleton-a: rgba(240, 238, 233, 0.06);
+    --skeleton-b: rgba(240, 238, 233, 0.03);
+    --row-hover: rgba(240, 238, 233, 0.045);
+    --scrollbar: #3a3835;
+
+    /* Much weaker on a dark ground. The same alpha that reads as soft light
+     * over paper reads as three bruises over near-black. */
+    --aurora-a: rgba(96, 132, 190, 0.2);
+    --aurora-b: rgba(104, 148, 190, 0.16);
+    --aurora-c: rgba(84, 114, 172, 0.14);
+  }
+}
+
+/* Explicit override, for a manual switch that does not exist yet. Declared now
+ * so adding one later is a button rather than a refactor. */
+:root[data-theme="dark"] {
+  --canvas: #191817;
+  --sidebar: #131211;
+  --surface-2: #2c2a27;
+  --card: #222120;
+  --ink: #f0eee9;
+  --ink-soft: #b2ada4;
+  --ink-faint: #7c776f;
+  --mute: #938e85;
+  --line: rgba(240, 238, 233, 0.12);
+  --line-soft: rgba(240, 238, 233, 0.07);
+  --accent: #86a9e8;
+  --accent-ink: #a8c3f0;
+  --accent-soft: #232b3d;
+  --sky: #3f5a7d;
+  --azure: #44557e;
+  --cyan: #3c5f74;
+  --sky-deep: #7ba4dd;
+  --azure-deep: #8fa3dc;
+  --cyan-deep: #79b8d6;
+  --glass-bg: rgba(34, 33, 32, 0.72);
+  --glass-bg-strong: rgba(34, 33, 32, 0.88);
+  --glass-line: rgba(240, 238, 233, 0.1);
+  --shadow-card-v: 0 1px 2px rgba(0, 0, 0, 0.3), 0 16px 38px -28px rgba(0, 0, 0, 0.6);
+  --shadow-lift-v: 0 1px 2px rgba(0, 0, 0, 0.35), 0 26px 52px -32px rgba(0, 0, 0, 0.7);
+  --shadow-glass-v: 0 1px 0 rgba(240, 238, 233, 0.06) inset, 0 18px 44px -26px rgba(0, 0, 0, 0.7);
+  --eq-bg: #1e1d1c;
+  --trap-bg: #2a2116;
+  --trap-line: #d08b2c;
+  --trap-ink: #e0a951;
+  --skeleton-a: rgba(240, 238, 233, 0.06);
+  --skeleton-b: rgba(240, 238, 233, 0.03);
+  --row-hover: rgba(240, 238, 233, 0.045);
+  --scrollbar: #3a3835;
+  --aurora-a: rgba(96, 132, 190, 0.2);
+  --aurora-b: rgba(104, 148, 190, 0.16);
+  --aurora-c: rgba(84, 114, 172, 0.14);
 }
 
 html,
@@ -100,7 +264,7 @@ body {
   height: 8px;
 }
 *::-webkit-scrollbar-thumb {
-  background: #cfdcef;
+  background: var(--scrollbar);
   border-radius: 999px;
 }
 *::-webkit-scrollbar-track {
@@ -119,12 +283,38 @@ body {
     color: var(--color-mute);
   }
 
-  /* default content surface: opaque, hairline, quietly lifted */
+  /* Titles. Page headings, course names, note titles, section headings inside
+   * a note. Nothing else: a serif on a label or a chip reads as a mistake. */
+  .display {
+    font-family: var(--font-serif);
+    font-weight: 400;
+    letter-spacing: -0.014em;
+  }
+
+  /* An object: a callout inside prose, a stat tile. Deliberately not the
+   * default wrapper for a list any more. See docs/SURFACE.md §3.1. */
   .card {
     background: var(--color-card);
     border: 1px solid var(--color-line);
     border-radius: 16px;
     box-shadow: var(--shadow-card);
+  }
+
+  /* A row in a list. No border, no container, no divider: structure comes from
+   * alignment, and the only feedback is the ground warming under the cursor. */
+  .row {
+    border-radius: 10px;
+    transition: background-color 120ms ease;
+  }
+  .row:hover {
+    background: var(--row-hover);
+  }
+
+  /* Separates two sections without a rule, by shifting the ground under one of
+   * them across the full width. The value is deliberately almost invisible;
+   * it should register as a change of register rather than as a box. */
+  .band {
+    background: var(--color-sidebar);
   }
 
   /* floating surfaces only: nav bars, popovers, sheets, sticky headers */
@@ -148,7 +338,12 @@ body {
     border-color: var(--color-line);
   }
 
-  /* the field glass sits on: three soft blue lights over near-white */
+  /* Three soft lights over the ground.
+   *
+   * Signed-out surfaces only now: login, waitlist, consent, pending. A gradient
+   * field behind flat borderless content makes the content look unfinished
+   * rather than calm, and those pages have no dense content to fight and a
+   * first impression to make. See docs/SURFACE.md §6. */
   .aurora {
     position: relative;
     isolation: isolate;
@@ -161,21 +356,22 @@ body {
     z-index: -1;
     pointer-events: none;
     background:
-      radial-gradient(42% 46% at 14% 8%, rgba(101, 141, 205, 0.36) 0%, transparent 62%),
-      radial-gradient(38% 42% at 86% 4%, rgba(120, 168, 214, 0.3) 0%, transparent 60%),
-      radial-gradient(46% 50% at 52% 42%, rgba(88, 122, 186, 0.26) 0%, transparent 66%);
+      radial-gradient(42% 46% at 14% 8%, var(--aurora-a) 0%, transparent 62%),
+      radial-gradient(38% 42% at 86% 4%, var(--aurora-b) 0%, transparent 60%),
+      radial-gradient(46% 50% at 52% 42%, var(--aurora-c) 0%, transparent 66%);
     filter: blur(12px);
   }
 
   .dot-field {
-    background-image: radial-gradient(circle, rgba(13, 30, 62, 0.09) 1px, transparent 1px);
+    background-image: radial-gradient(circle, var(--line) 1px, transparent 1px);
     background-size: 13px 13px;
   }
 
-  /* hairline gradient rule, separates sections without a hard line */
+  /* Hairline gradient rule. Rare now: sections are separated by space and by
+   * `band`, not by lines. Kept for the two places a real division is meant. */
   .rule-fade {
     height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(13, 30, 62, 0.12), transparent);
+    background: linear-gradient(90deg, transparent, var(--line), transparent);
   }
 }
 
@@ -211,9 +407,19 @@ body {
   }
 }
 
-/* used while a Classroom Brain is syncing or thinking */
+/* Used while a Classroom Brain is syncing or thinking.
+ *
+ * The sweep keeps lifted tones at both ends in either theme: a gradient that is
+ * entirely near-black does not read as motion on paper, and one that is
+ * entirely pale does not read as motion on near-black. */
 .syla-glow-text {
-  background: linear-gradient(90deg, #2e5c9e 0%, #061a3b 42%, #5a8ad0 72%, #2e5c9e 100%);
+  background: linear-gradient(
+    90deg,
+    var(--accent-ink) 0%,
+    var(--accent) 42%,
+    var(--accent-ink) 72%,
+    var(--accent-ink) 100%
+  );
   background-size: 240% 100%;
   background-clip: text;
   -webkit-background-clip: text;
@@ -248,9 +454,9 @@ body {
     background:
       linear-gradient(
         90deg,
-        rgba(13, 30, 62, 0.055) 25%,
-        rgba(13, 30, 62, 0.028) 37%,
-        rgba(13, 30, 62, 0.055) 63%
+        var(--skeleton-a) 25%,
+        var(--skeleton-b) 37%,
+        var(--skeleton-a) 63%
       );
     background-size: 400% 100%;
     animation: syla-shimmer 1.5s ease-in-out infinite;
@@ -265,7 +471,7 @@ body {
   }
   .skeleton {
     animation: none;
-    background: rgba(13, 30, 62, 0.05);
+    background: var(--skeleton-a);
   }
 }
 
@@ -336,11 +542,11 @@ body {
    * palette leaves the blue family, because "you will lose marks here" should
    * not look like every other paragraph. */
   .callout-trap {
-    border-left-color: #b45309;
-    background: #fef6e7;
+    border-left-color: var(--trap-line);
+    background: var(--trap-bg);
   }
   .callout-trap .label-mono {
-    color: #b45309;
+    color: var(--trap-ink);
   }
   .callout-trap p {
     color: var(--color-ink);
@@ -351,7 +557,7 @@ body {
     display: block;
     overflow-x: auto;
     overflow-y: hidden;
-    background: #f6f8fc;
+    background: var(--eq-bg);
     border: 1px solid var(--color-line-soft);
     border-radius: 9px;
     padding: 15px 14px;

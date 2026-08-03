@@ -50,6 +50,28 @@ function Label({ children }: { children: React.ReactNode }) {
   return <span className="label-mono mb-2 block">{children}</span>;
 }
 
+/**
+ * A section heading, with its level marked in the gutter.
+ *
+ * The `#` sits in the left margin rather than the heading being made enormous.
+ * Six 21px semibold headings down a long note read as six competing headlines
+ * and flatten the hierarchy they are supposed to create; a quiet marker plus a
+ * serif keeps the structure legible while the page stays calm.
+ */
+function Heading({ id, children }: { id: string; children: React.ReactNode }) {
+  return (
+    <h2 id={id} className="group relative mt-11 flex items-baseline">
+      <span
+        aria-hidden
+        className="absolute -left-6 select-none font-mono text-[13px] text-ink-faint opacity-40"
+      >
+        #
+      </span>
+      <span className="display text-[22px] text-ink">{children}</span>
+    </h2>
+  );
+}
+
 export function NoteReader({ note, deckUrl }: { note: LectureNote; deckUrl: string | null }) {
   return (
     <div className="note-prose">
@@ -57,9 +79,7 @@ export function NoteReader({ note, deckUrl }: { note: LectureNote; deckUrl: stri
 
       {note.concepts.length > 0 && (
         <section>
-          <h2 id="concepts" className="mt-11 text-[21px] font-semibold tracking-[-0.015em] text-ink">
-            The ideas
-          </h2>
+          <Heading id="concepts">The ideas</Heading>
           {note.concepts.map((c) => (
             <div
               key={c.name}
@@ -77,9 +97,7 @@ export function NoteReader({ note, deckUrl }: { note: LectureNote; deckUrl: stri
 
       {note.formulas.length > 0 && (
         <section>
-          <h2 id="formulas" className="mt-11 text-[21px] font-semibold tracking-[-0.015em] text-ink">
-            The maths
-          </h2>
+          <Heading id="formulas">The maths</Heading>
           {note.formulas.map((f) => (
             <div
               key={f.name}
@@ -114,9 +132,7 @@ export function NoteReader({ note, deckUrl }: { note: LectureNote; deckUrl: stri
 
       {note.figures.length > 0 && (
         <section>
-          <h2 id="figures" className="mt-11 text-[21px] font-semibold tracking-[-0.015em] text-ink">
-            The pictures
-          </h2>
+          <Heading id="figures">The pictures</Heading>
           {note.figures.map((fig) => (
             <div key={fig.page} className="callout callout-figure">
               <Label>
@@ -139,13 +155,10 @@ export function NoteReader({ note, deckUrl }: { note: LectureNote; deckUrl: stri
         <section>
           {note.sections.map((s) => (
             <div key={s.heading} className={s.mustKnow ? "" : "layer-optional"}>
-              <h2
-                id={`s-${s.heading.replace(/\W+/g, "-").toLowerCase()}`}
-                className="mt-11 flex items-baseline text-[21px] font-semibold tracking-[-0.015em] text-ink"
-              >
+              <Heading id={`s-${s.heading.replace(/\W+/g, "-").toLowerCase()}`}>
                 {s.heading}
                 <Cite pages={s.pages} url={deckUrl} />
-              </h2>
+              </Heading>
               <Layers explain={s.explain} />
             </div>
           ))}
@@ -154,9 +167,7 @@ export function NoteReader({ note, deckUrl }: { note: LectureNote; deckUrl: stri
 
       {note.examples.length > 0 && (
         <section>
-          <h2 id="examples" className="mt-11 text-[21px] font-semibold tracking-[-0.015em] text-ink">
-            What happened when he ran it
-          </h2>
+          <Heading id="examples">What happened when he ran it</Heading>
           {note.examples.map((e, i) => (
             <div key={i} className="callout callout-example">
               <p className="mt-0">{e.setup}</p>
@@ -179,9 +190,7 @@ export function NoteReader({ note, deckUrl }: { note: LectureNote; deckUrl: stri
 
       {note.traps.length > 0 && (
         <section>
-          <h2 id="traps" className="mt-11 text-[21px] font-semibold tracking-[-0.015em] text-ink">
-            Where marks go
-          </h2>
+          <Heading id="traps">Where marks go</Heading>
           {note.traps.map((t, i) => (
             <div key={i} className="callout callout-trap">
               <Label>Trap</Label>
@@ -197,9 +206,7 @@ export function NoteReader({ note, deckUrl }: { note: LectureNote; deckUrl: stri
       )}
 
       <section>
-        <h2 id="study" className="mt-11 text-[21px] font-semibold tracking-[-0.015em] text-ink">
-          Before the exam
-        </h2>
+        <Heading id="study">Before the exam</Heading>
         {(
           [
             ["Know cold", note.studyGuide.mustKnow],

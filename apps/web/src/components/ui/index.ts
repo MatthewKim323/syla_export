@@ -4,8 +4,8 @@
  * Import from here rather than from the file, so moving a component between
  * files is not a change to fifty screens.
  */
-export { Page, PageHeader, Section } from "./Page";
-export { Card, CardList, CardRow } from "./Card";
+export { Page, PageHeader, Section, Band } from "./Page";
+export { Card, CardList, CardRow, DateChip } from "./Card";
 export { Chip, StatusChip, StatusDot, CourseDot } from "./Chip";
 export { Button, ButtonLink, IconButton } from "./Button";
 export { Empty, EmptyLine, ErrorState, Notice } from "./Empty";

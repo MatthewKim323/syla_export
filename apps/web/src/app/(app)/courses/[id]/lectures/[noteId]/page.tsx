@@ -57,9 +57,10 @@ export default async function LecturePage({
           )}
         </div>
 
-        <h1 className="mt-4 text-[34px] font-medium leading-tight tracking-[-0.022em] text-ink">
-          {note.doc.title}
-        </h1>
+        {/* Serif, like every other title. This is the surface docs/NOTES.md
+            sets a Granola bar for, and a study note that opens in interface
+            type reads as a dashboard rather than as something written. */}
+        <h1 className="display mt-4 text-[34px] leading-[1.15] text-ink">{note.doc.title}</h1>
 
         {/* Provenance is not decoration. A student reading AI-written notes
             about their own exam needs to know what they were made from, and it
