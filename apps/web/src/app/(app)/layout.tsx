@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { Sidebar } from "@/components/Sidebar";
+import { Palette } from "@/components/Palette";
 import { getAccount, getRailTree } from "@/lib/queries";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -15,6 +16,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="flex h-screen overflow-hidden bg-canvas">
       <Sidebar email={account.email} tier={account.tier} terms={terms} />
       <main className="relative flex-1 overflow-y-auto">{children}</main>
+      {/* Reuses the rail's tree rather than fetching its own. Classes and
+          lectures are already on the client, so the palette answers for them
+          without touching the network. */}
+      <Palette terms={terms} />
     </div>
   );
 }

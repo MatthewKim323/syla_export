@@ -1,0 +1,257 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Activity, BookOpen, ClipboardList, FileText, LayoutGrid, Plug, Search, Settings } from "lucide-react";
+import type { RailTerm } from "@/lib/queries";
+import type { PaletteHit } from "@/app/api/palette/route";
+
+/**
+ * Everything reachable, from one keystroke.
+ *
+ * The rail is bounded by the term on purpose (docs/DASHBOARD.md §7), so it
+ * cannot list a semester of files. This is how the other few hundred objects
+ * stay reachable without growing the navigation.
+ *
+ * Split deliberately: courses, lectures, and destinations match on the client
+ * against data the rail already holds, so they are instant. Materials and
+ * assignments are too large to ship, so they come from a debounced route. The
+ * two halves render as one list, and the client half never waits on the
+ * network half.
+ */
+
+type Item = {
+  id: string;
+  title: string;
+  subtitle?: string | null;
+  href: string;
+  external?: string | null;
+  icon: React.ComponentType<{ size?: number; className?: string }>;
+  group: string;
+};
+
+const DESTINATIONS: Item[] = [
+  { id: "d-semester", title: "Semester", href: "/", icon: LayoutGrid, group: "Go to" },
+  { id: "d-courses", title: "Courses", href: "/courses", icon: BookOpen, group: "Go to" },
+  { id: "d-health", title: "Health", href: "/health", icon: Activity, group: "Go to" },
+  { id: "d-connections", title: "Connections", href: "/connections", icon: Plug, group: "Go to" },
+  { id: "d-settings", title: "Settings", href: "/settings", icon: Settings, group: "Go to" },
+];
+
+function match(haystack: string, needle: string): boolean {
+  return haystack.toLowerCase().includes(needle.toLowerCase());
+}
+
+export function Palette({ terms }: { terms: RailTerm[] }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [remote, setRemote] = useState<PaletteHit[]>([]);
+  const [cursor, setCursor] = useState(0);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // Flattened once. The rail tree is small (a term of classes) and rebuilding
+  // this per keystroke would be the only expensive thing in the component.
+  const local = useMemo<Item[]>(() => {
+    const out: Item[] = [];
+    for (const term of terms) {
+      for (const course of term.courses) {
+        out.push({
+          id: `c-${course.id}`,
+          title: course.code ?? course.name,
+          subtitle: course.code ? course.name : term.name,
+          href: `/courses/${course.id}`,
+          icon: BookOpen,
+          group: "Classes",
+        });
+        for (const note of course.notes) {
+          out.push({
+            id: `n-${note.id}`,
+            title: note.lectureNumber ? `Lecture ${note.lectureNumber} — ${note.title}` : note.title,
+            subtitle: course.code ?? course.name,
+            href: `/courses/${course.id}/lectures/${note.id}`,
+            icon: FileText,
+            group: "Lectures",
+          });
+        }
+      }
+    }
+    return out;
+  }, [terms]);
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setOpen((v) => !v);
+      }
+      if (e.key === "Escape") setOpen(false);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  useEffect(() => {
+    if (open) {
+      setQuery("");
+      setRemote([]);
+      setCursor(0);
+      // Focused on the next frame: the input does not exist until this render
+      // commits, and focusing a node that is not in the document does nothing.
+      requestAnimationFrame(() => inputRef.current?.focus());
+    }
+  }, [open]);
+
+  // Debounced, and only past three characters. Two characters matches most of a
+  // corpus, which is a slow query returning nothing useful.
+  useEffect(() => {
+    if (query.trim().length < 3) {
+      setRemote([]);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/palette?q=${encodeURIComponent(query)}`, {
+          signal: controller.signal,
+        });
+        if (res.ok) setRemote(((await res.json()) as { hits: PaletteHit[] }).hits ?? []);
+      } catch {
+        // An aborted or failed lookup leaves the local half working, which is
+        // the whole reason the two are separate.
+      }
+    }, 160);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query]);
+
+  const results = useMemo<Item[]>(() => {
+    const q = query.trim();
+    const destinations = q
+      ? DESTINATIONS.filter((d) => match(d.title, q))
+      : DESTINATIONS;
+    const matched = q
+      ? local.filter((i) => match(i.title, q) || match(i.subtitle ?? "", q)).slice(0, 12)
+      : local.slice(0, 6);
+
+    const fromServer: Item[] = remote.map((h) => ({
+      id: `${h.kind}-${h.id}`,
+      title: h.title,
+      subtitle: h.courseCode,
+      href: h.href,
+      external: h.external,
+      icon: h.kind === "work" ? ClipboardList : FileText,
+      group: h.kind === "work" ? "Work" : "Materials",
+    }));
+
+    return [...matched, ...fromServer, ...destinations];
+  }, [query, local, remote]);
+
+  useEffect(() => {
+    // Clamped rather than reset, so typing one more character does not throw
+    // the selection back to the top of a list the student was moving through.
+    setCursor((c) => Math.min(c, Math.max(0, results.length - 1)));
+  }, [results.length]);
+
+  const go = useCallback(
+    (item: Item) => {
+      setOpen(false);
+      router.push(item.href);
+    },
+    [router]
+  );
+
+  if (!open) return null;
+
+  const grouped: { group: string; items: Item[] }[] = [];
+  for (const item of results) {
+    const last = grouped.at(-1);
+    if (last?.group === item.group) last.items.push(item);
+    else grouped.push({ group: item.group, items: [item] });
+  }
+
+  let index = -1;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-start justify-center bg-[color:rgba(13,30,62,0.18)] px-4 pt-[12vh]"
+      onClick={() => setOpen(false)}
+      role="presentation"
+    >
+      <div
+        className="glass-strong w-full max-w-lg overflow-hidden rounded-2xl"
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Search Syla"
+      >
+        <div className="flex items-center gap-2.5 border-b border-line-soft px-4">
+          <Search size={16} className="shrink-0 text-ink-faint" />
+          <input
+            ref={inputRef}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowDown") {
+                e.preventDefault();
+                setCursor((c) => Math.min(c + 1, results.length - 1));
+              } else if (e.key === "ArrowUp") {
+                e.preventDefault();
+                setCursor((c) => Math.max(c - 1, 0));
+              } else if (e.key === "Enter") {
+                e.preventDefault();
+                const chosen = results[cursor];
+                if (chosen) go(chosen);
+              }
+            }}
+            placeholder="Search classes, lectures, files, assignments"
+            className="h-12 w-full bg-transparent text-[14.5px] text-ink outline-none placeholder:text-ink-faint"
+            aria-label="Search"
+          />
+          <kbd className="label-mono shrink-0 rounded border border-line px-1.5 py-0.5">esc</kbd>
+        </div>
+
+        <div className="max-h-[52vh] overflow-y-auto p-1.5">
+          {results.length === 0 ? (
+            <p className="px-3 py-6 text-center text-[13.5px] text-ink-soft">
+              Nothing matching “{query}”.
+            </p>
+          ) : (
+            grouped.map((section) => (
+              <div key={section.group} className="mb-1 last:mb-0">
+                <div className="label-mono px-3 pb-1 pt-2">{section.group}</div>
+                {section.items.map((item) => {
+                  index += 1;
+                  const active = index === cursor;
+                  const at = index;
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => go(item)}
+                      onMouseEnter={() => setCursor(at)}
+                      className={`flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2 text-left transition ${
+                        active ? "bg-[color:rgba(13,30,62,0.06)]" : ""
+                      }`}
+                    >
+                      <item.icon size={14} className="shrink-0 text-ink-faint" />
+                      <span className="min-w-0 flex-1 truncate text-[13.5px] text-ink">
+                        {item.title}
+                      </span>
+                      {item.subtitle && (
+                        <span className="shrink-0 truncate text-[12px] text-ink-faint">
+                          {item.subtitle}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -135,8 +135,16 @@ export function CourseTree({ terms }: { terms: RailTerm[] }) {
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search classes and lectures"
           aria-label="Search classes and lectures"
-          className="w-full rounded-[11px] border border-line bg-card py-1.5 pl-8 pr-2.5 text-[12.5px] text-ink outline-none placeholder:text-ink-faint focus:border-accent"
+          className="w-full rounded-[11px] border border-line bg-card py-1.5 pl-8 pr-10 text-[12.5px] text-ink outline-none placeholder:text-ink-faint focus:border-accent"
         />
+        {/* The palette searches files and assignments too, which this box does
+            not. An undiscoverable shortcut is not a feature, and the place to
+            advertise it is the box a student reaches for instead. */}
+        {!query && (
+          <kbd className="label-mono pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-line px-1 py-0.5 text-ink-faint">
+            ⌘K
+          </kbd>
+        )}
       </label>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
