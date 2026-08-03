@@ -1,14 +1,19 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ExternalLink, FileText } from "lucide-react";
-import { getCourseDetail, timeAgo } from "@/lib/queries";
+import { ArrowLeft, ExternalLink } from "lucide-react";
+import { getCourseDetail, getCourseSources, getSyncRuns, timeAgo } from "@/lib/queries";
 import { RemoveCourse } from "@/components/RemoveCourse";
+import { SourceBrowser, SyncHistory } from "@/components/SourceBrowser";
 
 export const dynamic = "force-dynamic";
 
 export default async function CoursePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const course = await getCourseDetail(id);
+  const [course, sources, runs] = await Promise.all([
+    getCourseDetail(id),
+    getCourseSources(id),
+    getSyncRuns(id),
+  ]);
   if (!course) notFound();
 
   return (
@@ -69,37 +74,11 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
       )}
 
       <div className="label-mono mb-3 mt-9">Sources</div>
-      {course.artifacts.length === 0 ? (
-        <div className="card px-5 py-4 text-[13.5px] text-ink-soft">
-          Nothing indexed yet. Course materials appear here once the extension syncs them, and this
-          list is the honest answer to what Syla actually knows about this class.
-        </div>
-      ) : (
-        <div className="card divide-y divide-[var(--color-line-soft)] p-1">
-          {course.artifacts.map((a) => (
-            <div key={a.id} className="flex items-center justify-between gap-4 px-4 py-3">
-              <div className="flex min-w-0 items-center gap-2.5">
-                <FileText size={14} className="shrink-0 text-ink-faint" />
-                <span className="truncate text-[14px] text-ink">{a.title}</span>
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <span className="label-mono">{a.kind}</span>
-                {a.parseStatus !== "parsed" && (
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                      a.parseStatus === "failed"
-                        ? "bg-red-100 text-red-800"
-                        : "bg-surface-2 text-ink-faint"
-                    }`}
-                  >
-                    {a.parseStatus}
-                  </span>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+      <SourceBrowser report={sources} />
+
+      <div className="label-mono mb-3 mt-9">Recent syncs</div>
+      <SyncHistory runs={runs} />
+
       <div className="mt-10">
         <div className="rule-fade mb-5" />
         <RemoveCourse courseId={course.id} label={course.code ?? course.name} />

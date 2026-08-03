@@ -6,6 +6,8 @@ import {
   type NoteStatus,
   type PlanLimits,
   summarizeStudy,
+  summarizeSources,
+  type SourceReport,
   type StudyProfile,
   type Tier,
 } from "@syla/core";
@@ -505,4 +507,71 @@ export async function getStudyProfile(): Promise<StudyProfile> {
   if (!data) return summarizeStudy([]);
 
   return loadStudyProfile(data.id as string, data.tier as Tier);
+}
+
+/**
+ * Everything Syla holds for one course, and what it cannot reach.
+ *
+ * Reads `artifact_index_status` rather than `artifacts` because the question is
+ * whether a file is findable, and that is a fact about its chunks rather than
+ * about a status column written before the work finished.
+ */
+export async function getCourseSources(courseId: string): Promise<SourceReport> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("artifact_index_status")
+    .select(
+      "artifact_id, title, kind, page_count, byte_size, mime, source_url, ingested_at, chunks, embedded, parse_status, parse_error"
+    )
+    .eq("course_id", courseId)
+    .order("ingested_at", { ascending: false })
+    .limit(500);
+
+  return summarizeSources(
+    (data ?? []).map((r) => ({
+      artifactId: r.artifact_id as string,
+      title: r.title as string,
+      kind: r.kind as string,
+      pageCount: (r.page_count as number | null) ?? null,
+      byteSize: (r.byte_size as number | null) ?? null,
+      mime: (r.mime as string | null) ?? null,
+      sourceUrl: (r.source_url as string | null) ?? null,
+      ingestedAt: r.ingested_at as string,
+      chunks: Number(r.chunks ?? 0),
+      embedded: Number(r.embedded ?? 0),
+      parseStatus: r.parse_status as string,
+      parseError: (r.parse_error as string | null) ?? null,
+    }))
+  );
+}
+
+export interface SyncRunRow {
+  id: string;
+  status: string;
+  startedAt: string;
+  finishedAt: string | null;
+  counts: Record<string, number> | null;
+  error: string | null;
+  filesVia: string | null;
+}
+
+/** Recent sync attempts for a course, newest first. */
+export async function getSyncRuns(courseId: string, limit = 6): Promise<SyncRunRow[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("sync_runs")
+    .select("id, status, started_at, finished_at, counts_json, error, files_via")
+    .eq("course_id", courseId)
+    .order("started_at", { ascending: false })
+    .limit(limit);
+
+  return (data ?? []).map((r) => ({
+    id: r.id as string,
+    status: r.status as string,
+    startedAt: r.started_at as string,
+    finishedAt: (r.finished_at as string | null) ?? null,
+    counts: (r.counts_json as Record<string, number> | null) ?? null,
+    error: (r.error as string | null) ?? null,
+    filesVia: (r.files_via as string | null) ?? null,
+  }));
 }
