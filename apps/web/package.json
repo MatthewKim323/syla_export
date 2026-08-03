@@ -26,7 +26,8 @@
     "eval:sweep": "tsx --env-file=.env.local evals/rerank-sweep.mts",
     "preflight:changes": "tsx --conditions=react-server --env-file=.env.local preflight/changes.mts",
     "capture": "tsx --conditions=react-server --env-file=.env.local tools/capture.mts",
-    "preflight:capture": "tsx --conditions=react-server --env-file=.env.local preflight/capture.mts"
+    "preflight:capture": "tsx --conditions=react-server --env-file=.env.local preflight/capture.mts",
+    "preflight:wrongclass": "tsx --conditions=react-server --env-file=.env.local preflight/wrongclass.mts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.4",

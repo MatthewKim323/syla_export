@@ -24,7 +24,7 @@ function htmlToPlainText(html: string | null): string | null {
     .replace(/\n{3,}/g, "\n\n")
     .trim() || null;
 }
-import { retrieve } from "@/lib/retrieval";
+import { retrieve, PASSAGE_FLOOR } from "@/lib/retrieval";
 
 /**
  * Syla's tool surface.
@@ -72,7 +72,13 @@ async function resolveCourses(
   userId: string,
   course: unknown,
   { useActiveCourse = false }: { useActiveCourse?: boolean } = {}
-): Promise<{ ids: string[] | null; label: string; notFound?: boolean }> {
+): Promise<{
+  ids: string[] | null;
+  label: string;
+  notFound?: boolean;
+  /** True only when the scope came from the panel rather than from the question. */
+  fromPanel?: boolean;
+}> {
   const asked = typeof course === "string" ? course.trim() : "";
 
   // "all" is an explicit request to look everywhere, and overrides the panel.
@@ -103,7 +109,11 @@ async function resolveCourses(
         : (c as { code?: string; name?: string } | null)?.code ??
           (c as { name?: string } | null)?.name) ?? "your selected course";
 
-    return { ids: [activeId], label: code };
+    // `fromPanel` matters downstream: a scope the student chose in the panel is
+    // a standing preference they may have forgotten about, while a course named
+    // in the question is a deliberate instruction for that question. Answering
+    // badly is forgivable in the second case and misleading in the first.
+    return { ids: [activeId], label: code, fromPanel: true };
   }
 
   // PostgREST `or()` takes a filter expression as a string, so anything
@@ -283,7 +293,7 @@ export const TOOLS: ToolDefinition[] = [
       required: ["query"],
     },
     async handler(args, { userId }) {
-      const { ids, label, notFound } = await resolveCourses(userId, args.course, {
+      const { ids, label, notFound, fromPanel } = await resolveCourses(userId, args.course, {
         useActiveCourse: true,
       });
       if (notFound) return { error: `No connected course matches "${args.course}".`, passages: [] };
@@ -295,6 +305,37 @@ export const TOOLS: ToolDefinition[] = [
         courseIds: ids,
         limit: Math.min(typeof args.limit === "number" ? args.limit : 8, 20),
       });
+
+      /**
+       * The selected class had no real answer. Check whether another one does.
+       *
+       * Scoping material search to the panel is right: "explain question 3"
+       * means the class they said they were working in. But when that class
+       * turns out to hold nothing relevant, the honest outcome is not the least
+       * bad passage in it. A student with PSTAT selected who asks an ECON
+       * question gets a regression textbook quoted at them, which reads as Syla
+       * being confidently wrong rather than as a scope they forgot they set.
+       *
+       * Only runs when the scope came from the panel rather than the question,
+       * and only when the result was weak, so the extra search is rare. If
+       * another course answers materially better, the model is told to say so
+       * instead of quoting the weak passage.
+       */
+      let elsewhere: { course: string; artifact: string } | null = null;
+      const weak = (result.debug.topCosine ?? 0) < PASSAGE_FLOOR;
+      if (fromPanel && weak) {
+        try {
+          const wider = await retrieve({ userId, query, courseIds: null, limit: 3 });
+          const best = wider.passages[0];
+          // A margin, not merely "better". Two weak scores either side of the
+          // floor is not evidence the student is in the wrong class.
+          if (best && (wider.debug.topCosine ?? 0) >= (result.debug.topCosine ?? 0) + 0.15) {
+            elsewhere = { course: best.citation.course, artifact: best.citation.artifact };
+          }
+        } catch {
+          // A hint is not worth failing the answer for.
+        }
+      }
 
       recordStudySignalAsync({
         userId,
@@ -318,6 +359,15 @@ export const TOOLS: ToolDefinition[] = [
 
       return {
         scope: label,
+        ...(elsewhere
+          ? {
+              wrongCourse:
+                `Nothing in ${label} really covers this, but ${elsewhere.course} does ` +
+                `(${elsewhere.artifact}). The student has ${label} selected in the Syla panel. ` +
+                `Tell them the material is in ${elsewhere.course} rather than answering from ` +
+                `${label}, and offer to switch.`,
+            }
+          : {}),
         passages: result.passages,
         // Tells the model what Syla actually holds, so it can say "your ECON
         // brain has no exam study guide" instead of inventing one.
