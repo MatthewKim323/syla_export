@@ -3,6 +3,7 @@ import { TOOLS, TOOLS_BY_NAME } from "@/lib/mcp/tools";
 import { OPENAI_TOOLS, isStructured } from "@/lib/mcp/openai-tools";
 import { WIDGET_HTML, WIDGET_MIME, WIDGET_URI } from "@/lib/mcp/widget";
 import { LIMITS, rateLimit } from "@/lib/rate-limit";
+import { recordActivity } from "@/lib/activity";
 
 /**
  * The MCP protocol itself, independent of how the caller authenticated.
@@ -36,6 +37,40 @@ export interface McpIdentity {
   userId: string;
   /** Whatever the rate limiter should meter: a grant id, or a client id. */
   rateKey: string;
+  /**
+   * The OAuth client, for the activity log.
+   *
+   * Absent on the legacy secret-URL route, which genuinely cannot say which
+   * client held the token. The log renders that as "An assistant" rather than
+   * guessing, because a wrong name in an audit trail is worse than no name.
+   */
+  clientId?: string | null;
+}
+
+/**
+ * How many things a tool handed back, for the activity log.
+ *
+ * Every tool returns a different shape and none of them share a "count" field.
+ * Rather than teach this function about all eight, it looks for the first array
+ * at the top level, which is what each of them actually returns: passages,
+ * courses, assignments, announcements, changes.
+ *
+ * Returns null rather than 0 when it cannot tell, because "found nothing" and
+ * "we did not measure" are different facts and a log that conflates them is
+ * lying about the more alarming one.
+ */
+function countResults(result: unknown): number | null {
+  if (!result || typeof result !== "object") return null;
+
+  const source = "structuredContent" in result
+    ? (result as { structuredContent: unknown }).structuredContent
+    : result;
+  if (!source || typeof source !== "object") return null;
+
+  for (const value of Object.values(source as Record<string, unknown>)) {
+    if (Array.isArray(value)) return value.length;
+  }
+  return null;
 }
 
 /** Handle one JSON-RPC message from an already-authenticated caller. */
@@ -166,7 +201,25 @@ export async function handleRpc(
       const args = (body.params?.arguments as Record<string, unknown>) ?? {};
 
       try {
+        const startedAt = Date.now();
         const result = await tool.handler(args, { userId: grant.userId });
+
+        // One insertion point covers every tool, which is the point. A log of
+        // material searches alone would imply the other tools disclose nothing,
+        // and "what is due this week" gives up a student's deadlines exactly as
+        // much as a search gives up their lecture notes.
+        //
+        // Fire-and-forget: an audit row must never cost the student latency or
+        // fail the call it is describing.
+        recordActivity({
+          userId: grant.userId,
+          clientId: grant.clientId ?? null,
+          tool: name,
+          query: typeof args.query === "string" ? args.query : null,
+          courseScope: typeof args.course === "string" ? args.course : "all courses",
+          resultCount: countResults(result),
+          latencyMs: Date.now() - startedAt,
+        });
 
         // search and fetch must be emitted exactly as OpenAI specifies:
         // structuredContent alongside a content array whose text is the raw

@@ -90,5 +90,9 @@ export async function POST(request: NextRequest) {
     return unauthorized(request, "This Syla account is not currently admitted.");
   }
 
-  return handleRpc(body, { userId: identity.userId, rateKey: identity.clientId });
+  return handleRpc(body, {
+    userId: identity.userId,
+    rateKey: identity.clientId,
+    clientId: identity.clientId,
+  });
 }

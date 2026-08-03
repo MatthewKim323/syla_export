@@ -12,6 +12,7 @@ import {
   LogOut,
   Loader2,
   Plug,
+  Settings,
   Sparkles,
 } from "lucide-react";
 import type { Tier } from "@syla/core";
@@ -25,6 +26,7 @@ const NAV = [
   // Where the counts went when the semester page stopped opening with them.
   { href: "/health", label: "Health", icon: Activity },
   { href: "/connections", label: "Connections", icon: Plug },
+  { href: "/settings", label: "Settings", icon: Settings },
 ];
 
 const SIDEBAR_WIDTH = 252;
