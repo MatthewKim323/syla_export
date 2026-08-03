@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { authenticateDevice, DEVICE_CORS } from "@/lib/device-auth";
 import { LIMITS, rateLimit } from "@/lib/rate-limit";
 import { embedBatch, toVectorLiteral } from "@/lib/embed";
+import { recordUsage } from "@/lib/usage";
 
 /**
  * Index whatever is still pending for this user, a bounded slice at a time.
@@ -122,6 +123,13 @@ export async function POST(request: NextRequest) {
 
     tokens = result.promptTokens;
     costUsd = result.costUsd;
+    await recordUsage(admin, {
+      userId,
+      operation: "embed",
+      model: "text-embedding-3-large",
+      inputTokens: result.promptTokens ?? 0,
+      costUsd,
+    });
 
     // Written one row at a time. Batching these through PostgREST means an
     // upsert, and an upsert on a partial row set nulls every column it omits.

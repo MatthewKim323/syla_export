@@ -205,7 +205,7 @@ export default function ConnectPage() {
           <Check size={16} className="mt-0.5 shrink-0 text-accent" />
           <p className="text-[13px] leading-relaxed text-ink-soft">
             You can disconnect this browser at any time, from the extension or from{" "}
-            <Link href="/connections" className="text-accent hover:text-accent-ink">
+            <Link href="/connections" className="text-accent-ink hover:text-accent">
               Connections
             </Link>
             . Sync only runs while Chrome is open and your Canvas session is still valid.

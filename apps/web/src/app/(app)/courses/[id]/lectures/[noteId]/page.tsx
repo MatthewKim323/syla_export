@@ -75,7 +75,7 @@ export default async function LecturePage({
                 href={note.deckUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 text-accent hover:text-accent-ink"
+                className="inline-flex items-center gap-1 text-accent-ink hover:text-accent"
               >
                 Open the deck <ExternalLink size={10} />
               </a>

@@ -383,10 +383,24 @@ export async function POST(request: NextRequest) {
       .eq("user_id", userId);
 
     if (run) {
+      // "Partial" must mean data was lost, not that anything was said.
+      //
+      // Every warning used to make a run partial, and the most common warning
+      // is not a problem: many institutions restrict the Files tab while
+      // leaving Modules readable, so Syla reaches the files another way and
+      // says so. Two of three real courses emit that note on every sync, which
+      // meant every sync a student ever ran reported "partial" while being
+      // completely fine. A status that is always yellow tells them nothing, and
+      // trains them to ignore it on the day it turns yellow for a real reason.
+      const INFORMATIONAL = [/files reached through modules/i];
+      const lostData = payload.warnings.filter(
+        (w) => !INFORMATIONAL.some((p) => p.test(w))
+      );
+
       await admin
         .from("sync_runs")
         .update({
-          status: payload.warnings.length ? "partial" : "success",
+          status: lostData.length ? "partial" : "success",
           counts_json: counts,
           files_via: payload.warnings.some((w) => w.includes("modules")) ? "modules" : "files",
           finished_at: new Date().toISOString(),

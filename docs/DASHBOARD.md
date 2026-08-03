@@ -183,6 +183,13 @@ date are known from the rail); only the body ghosts.
 
 Inherits `apps/web/src/app/globals.css` unchanged. Three additions.
 
+**Brand.** Syla's colour is navy **#061A3B**, and it is the fixed point the rest
+of the system derives from. It fills, borders, and marks. It cannot carry
+interactive text: against the ink we set body copy in it measures 1.07:1, so a
+navy link inside a paragraph is the paragraph. Links use the lifted navy
+`accent-ink` (#1B4A8F) and deepen into the brand on hover. Full rule in
+`apps/web/AGENTS.md`.
+
 **Course colors.** The palette today is monochrome blue, which is coherent but
 makes five courses in a rail indistinguishable. Add a six-hue accent set
 derived from the existing tokens (sky, azure, cyan, plus three: violet, teal,

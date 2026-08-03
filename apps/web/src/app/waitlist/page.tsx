@@ -116,7 +116,7 @@ export default function WaitlistPage() {
 
         <p className="mt-4 px-1 text-[12.5px] leading-relaxed text-ink-faint">
           Already invited?{" "}
-          <Link href="/login" className="text-accent hover:text-accent-ink">
+          <Link href="/login" className="text-accent-ink hover:text-accent">
             Sign in
           </Link>
         </p>

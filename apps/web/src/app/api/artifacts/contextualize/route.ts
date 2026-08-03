@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { limitsFor, type Tier } from "@syla/core";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { recordUsage } from "@/lib/usage";
 import { authenticateDevice, DEVICE_CORS } from "@/lib/device-auth";
 import { CONTEXT_BATCH_SIZE, CONTEXTUAL_KINDS, contextualizeBatch } from "@/lib/contextualize";
 
@@ -103,6 +104,12 @@ export async function POST(request: NextRequest) {
         batch.map((c) => ({ id: c.id, text: c.text, page: c.page }))
       );
       costUsd += result.costUsd;
+      await recordUsage(admin, {
+        userId,
+        operation: "contextualize",
+        model: "gpt-4.1-nano",
+        costUsd: result.costUsd,
+      });
       if (result.error) {
         errors.push(result.error);
         continue;

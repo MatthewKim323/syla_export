@@ -107,7 +107,7 @@ function LoginForm() {
             </p>
             <button
               onClick={() => setState({ kind: "idle" })}
-              className="mt-4 text-[13px] font-medium text-accent hover:text-accent-ink"
+              className="mt-4 text-[13px] font-medium text-accent-ink hover:text-accent"
             >
               Use a different email
             </button>
@@ -176,7 +176,7 @@ function LoginForm() {
 
         <p className="mt-4 px-1 text-[12.5px] leading-relaxed text-ink-faint">
           Syla is invite-only right now.{" "}
-          <a href="/waitlist" className="text-accent hover:text-accent-ink">
+          <a href="/waitlist" className="text-accent-ink hover:text-accent">
             Request access
           </a>
           . It never receives your Canvas password.

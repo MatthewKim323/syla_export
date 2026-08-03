@@ -38,10 +38,23 @@
   --color-line: rgba(13, 30, 62, 0.1);
   --color-line-soft: rgba(13, 30, 62, 0.06);
 
-  /* brand accent: a confident, saturated blue */
-  --color-accent: #2563eb;
-  --color-accent-ink: #1d4ed8;
-  --color-accent-soft: #dbe8fe;
+  /* Brand.
+   *
+   * #061A3B is Syla's navy and the one fixed point in this file. Everything
+   * else here is derived from it.
+   *
+   * It cannot do every job on its own. Measured against the ink we set text
+   * in, navy scores 1.07:1, which is to say they are the same colour to the
+   * eye: an inline link in navy on a white page is indistinguishable from the
+   * sentence around it. So the brand navy fills, borders, and marks, and a
+   * lifted navy carries anything that has to read as interactive text.
+   */
+  --color-accent: #061A3B;
+  /* Lifted navy. Links, hover, and text on accent-soft. 8.14:1 on the canvas
+   * and 2.13:1 against ink, so it separates without leaving the family. */
+  --color-accent-ink: #1b4a8f;
+  /* Navy tinted to a surface. Carries accent-ink at 9.3:1. */
+  --color-accent-soft: #e2e9f4;
 
   /* the supporting trio, all in the blue family so the aurora stays coherent */
   --color-sky: #bfdbfe;
@@ -148,9 +161,9 @@ body {
     z-index: -1;
     pointer-events: none;
     background:
-      radial-gradient(42% 46% at 14% 8%, rgba(147, 192, 251, 0.42) 0%, transparent 62%),
-      radial-gradient(38% 42% at 86% 4%, rgba(143, 214, 247, 0.36) 0%, transparent 60%),
-      radial-gradient(46% 50% at 52% 42%, rgba(165, 189, 249, 0.3) 0%, transparent 66%);
+      radial-gradient(42% 46% at 14% 8%, rgba(101, 141, 205, 0.36) 0%, transparent 62%),
+      radial-gradient(38% 42% at 86% 4%, rgba(120, 168, 214, 0.3) 0%, transparent 60%),
+      radial-gradient(46% 50% at 52% 42%, rgba(88, 122, 186, 0.26) 0%, transparent 66%);
     filter: blur(12px);
   }
 
@@ -200,7 +213,7 @@ body {
 
 /* used while a Classroom Brain is syncing or thinking */
 .syla-glow-text {
-  background: linear-gradient(90deg, #8fd6f7 0%, #2563eb 42%, #a5bdf9 72%, #8fd6f7 100%);
+  background: linear-gradient(90deg, #2e5c9e 0%, #061a3b 42%, #5a8ad0 72%, #2e5c9e 100%);
   background-size: 240% 100%;
   background-clip: text;
   -webkit-background-clip: text;
@@ -338,7 +351,7 @@ body {
     display: block;
     overflow-x: auto;
     overflow-y: hidden;
-    background: #f8fafe;
+    background: #f6f8fc;
     border: 1px solid var(--color-line-soft);
     border-radius: 9px;
     padding: 15px 14px;

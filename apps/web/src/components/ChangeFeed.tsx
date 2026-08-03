@@ -96,7 +96,7 @@ export function ChangeFeed({ digest }: { digest: ChangeDigest }) {
         </p>
       )}
       {digest.events.length > 8 && (
-        <Link href="/courses" className="mt-2 inline-block px-1 text-[12.5px] text-accent hover:text-accent-ink">
+        <Link href="/courses" className="mt-2 inline-block px-1 text-[12.5px] text-accent-ink hover:text-accent">
           {digest.events.length - 8} more
         </Link>
       )}

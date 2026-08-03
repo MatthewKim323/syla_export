@@ -65,7 +65,7 @@ function Complete() {
           <p className="text-[14px] leading-relaxed text-ink-soft">{error}</p>
           <a
             href="/login"
-            className="mt-4 inline-block text-[13px] font-medium text-accent hover:text-accent-ink"
+            className="mt-4 inline-block text-[13px] font-medium text-accent-ink hover:text-accent"
           >
             Back to sign in
           </a>

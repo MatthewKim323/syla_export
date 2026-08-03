@@ -18,6 +18,7 @@ import {
 import { createAdminClient } from "@/lib/supabase/admin";
 import { embedBatch } from "@/lib/embed";
 import { rerank } from "@/lib/rerank";
+import { recordUsage } from "@/lib/usage";
 
 /**
  * The retrieval pipeline.
@@ -352,6 +353,14 @@ export async function retrieve(options: RetrievalOptions): Promise<RetrievalOutc
     mark("reranked", fused);
     debug.rerankApplied = outcome.applied;
     debug.rerankCostUsd = Number(outcome.costUsd.toFixed(6));
+    // Not awaited: retrieval is on the path a student is waiting on, and
+    // recording what it cost must not add latency to the answer.
+    void recordUsage(admin, {
+      userId,
+      operation: "rerank",
+      model: "gpt-4.1-nano",
+      costUsd: outcome.costUsd,
+    });
     if (!outcome.applied && outcome.reason) debug.stageErrors.rerank = outcome.reason;
   } catch (e) {
     debug.stageErrors.rerank = (e as Error).message;

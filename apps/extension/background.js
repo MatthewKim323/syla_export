@@ -58,7 +58,7 @@ chrome.runtime.onStartup.addListener(() => {
   void syncPanelRegistration();
 });
 
-function badge(text, color = "#2563eb") {
+function badge(text, color = "#061a3b") {
   chrome.action.setBadgeText({ text });
   if (text) chrome.action.setBadgeBackgroundColor({ color });
 }
@@ -142,7 +142,7 @@ async function backgroundSync() {
     return;
   }
 
-  badge("...", "#2563eb");
+  badge("...", "#061a3b");
   try {
     const summary = await globalThis.sylaRunSync({
       token: device.token,
@@ -170,7 +170,7 @@ async function backgroundSync() {
       },
     });
 
-    badge(summary.errors.length ? "!" : "", summary.errors.length ? "#b45309" : "#2563eb");
+    badge(summary.errors.length ? "!" : "", summary.errors.length ? "#b45309" : "#061a3b");
   } catch (e) {
     // Still schedule forward. A failure that retries every thirty minutes is
     // both louder than the sync it replaces and no more likely to succeed.

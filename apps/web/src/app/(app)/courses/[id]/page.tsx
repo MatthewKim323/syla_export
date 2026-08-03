@@ -37,7 +37,7 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
               href={course.canvasUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 text-accent hover:text-accent-ink"
+              className="inline-flex items-center gap-1 text-accent-ink hover:text-accent"
             >
               Canvas <ExternalLink size={11} />
             </a>

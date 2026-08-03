@@ -180,7 +180,7 @@ export default function PrivacyPage() {
           <p>
             Material changes to this policy will be announced in the product before they take
             effect. Questions, requests for a copy of your data, or deletion requests:{" "}
-            <a href="mailto:founders@kalilabs.ai" className="text-accent hover:text-accent-ink">
+            <a href="mailto:founders@kalilabs.ai" className="text-accent-ink hover:text-accent">
               founders@kalilabs.ai
             </a>
             .
