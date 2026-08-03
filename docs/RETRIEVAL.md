@@ -318,6 +318,44 @@ eval harness ships with the first retrieval code rather than after it.
 
 The day-12 quality pass in `docs/PLAN.md` is this harness, not a vibe check.
 
+### 10.1 What the harness caught, once it was pointed at itself
+
+The rerank blend shipped at 0.65 judge / 0.35 retrieval, on the reasoning that a
+model reading the passage judges relevance better than a score approximating it.
+That reasoning is sound and the number was still wrong. Swept over all 35
+questions, three runs per setting:
+
+```
+weight  nDCG@10   spread    MRR     P@3     noise
+0.65    0.9162    0.0426    0.9885  0.6494  1/3 runs
+0.50    0.9151    0.0168    0.9885  0.6647  2/3 runs
+0.35    0.9152    0.0075    1.0000  0.6609  0/3 runs
+0.20    0.9167    0.0035    1.0000  0.6724  0/3 runs
+0.00    0.8886    0.0000    1.0000  0.6724  0/3 runs
+```
+
+Two things fall out of this that no amount of reasoning would have produced.
+
+**Between 0.20 and 0.65 the judge buys no accuracy at all.** nDCG varies by
+0.0016 across that range, which is noise. What the extra weight does buy is
+variance: run-to-run spread grows twelvefold, and a past exam solution starts
+reaching the top three for "what is a Giffen good" on roughly half of runs. The
+authority prior that demotes past exams for definitional questions was real the
+whole time; it was simply being outvoted by a stage that cannot see it.
+
+**But the judge is not free to remove.** At weight 0 nDCG falls to 0.8886, and
+the run becomes perfectly deterministic, which incidentally confirms the judge
+is the only nondeterministic stage in the pipeline. OpenAI honours `seed` on a
+best-effort basis and nothing stronger, so any weight given to it is a share of
+the ranking that can move between two identical runs.
+
+The setting is now 0.20, and `pnpm eval:sweep` re-measures it rather than
+trusting this table.
+
+The general lesson is worth keeping: a single eval run cannot see variance, so a
+metric that only ever gets measured once will hide the difference between a
+pipeline that is good and one that is lucky.
+
 ---
 
 ## 11. LEARNING MEMORY, LATER

@@ -22,6 +22,43 @@ import type { Candidate } from "@syla/core";
 
 const RERANK_MODEL = "gpt-4.1-nano";
 const MAX_CANDIDATES = 30;
+
+/**
+ * How much of the final score comes from the judge rather than from retrieval.
+ *
+ * Blend rather than replace. The retrieval score carries authority and recency,
+ * which the judge cannot see; the judge carries relevance, which the retrieval
+ * score only approximates. Dropping either loses signal.
+ *
+ * The weight matters more than it looks, because the judge is the only
+ * nondeterministic stage in the pipeline. OpenAI honours `seed` on a best-effort
+ * basis and nothing more, so whatever share of the score comes from here is a
+ * share that can move between two identical runs.
+ *
+ * This was 0.65 on the assumption that the judge ranks better than retrieval
+ * does. Swept over the full question set, three runs each, that assumption is
+ * simply false:
+ *
+ *   weight  nDCG@10   spread    MRR     P@3     noise
+ *   0.65    0.9162    0.0426    0.9885  0.6494  1/3 runs
+ *   0.50    0.9151    0.0168    0.9885  0.6647  2/3 runs
+ *   0.35    0.9152    0.0075    1.0000  0.6609  0/3 runs
+ *   0.20    0.9167    0.0035    1.0000  0.6724  0/3 runs
+ *
+ * nDCG is flat across the entire range. What actually changes is reproducibility
+ * and noise: run-to-run spread falls twelvefold, MRR reaches 1.0, and a past
+ * exam solution stops reaching the top three for "what is a Giffen good". There
+ * was no quality being bought with that variance.
+ *
+ * Not zero, though. With the judge removed entirely nDCG drops to 0.8886, so it
+ * is doing real work and earning its $0.0002 a query. It just should not be
+ * outvoting a document-type prior it cannot see.
+ *
+ * Overridable so evals/rerank-sweep.mts can re-measure this rather than trust it.
+ */
+const JUDGE_WEIGHT = Number(process.env.SYLA_JUDGE_WEIGHT ?? 0.2);
+/** Lifts the judge's 0..1 into the same range as boosted retrieval scores. */
+const JUDGE_SCALE = Number(process.env.SYLA_JUDGE_SCALE ?? 1.6);
 const SNIPPET_CHARS = 420;
 
 /**
@@ -194,15 +231,12 @@ export async function rerank(
 
     const byIndex = new Map(scores.map((s) => [s.i, s.score]));
 
-    // Blend rather than replace. The retrieval score carries authority and
-    // recency, which the judge cannot see; the judge carries relevance, which
-    // the retrieval score only approximates. Dropping either loses signal.
     const reranked = pool
       .map((c, i) => {
         const judged = byIndex.get(i);
         if (judged === undefined) return c;
         const normalized = Math.max(0, Math.min(10, judged)) / 10;
-        return { ...c, score: 0.35 * c.score + 0.65 * normalized * 1.6 };
+        return { ...c, score: (1 - JUDGE_WEIGHT) * c.score + JUDGE_WEIGHT * normalized * JUDGE_SCALE };
       })
       .sort((a, b) => b.score - a.score);
 

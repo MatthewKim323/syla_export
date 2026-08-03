@@ -2,6 +2,8 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadChangeDigest } from "@/lib/changes";
 import { loadWorkload } from "@/lib/workload";
+import { loadStudyProfile, recordStudySignalAsync } from "@/lib/study";
+import { recordRetrievalAsync } from "@/lib/capture";
 
 /** Canvas wraps instructions in editor markup; only the prose is useful here. */
 function htmlToPlainText(html: string | null): string | null {
@@ -22,7 +24,7 @@ function htmlToPlainText(html: string | null): string | null {
     .replace(/\n{3,}/g, "\n\n")
     .trim() || null;
 }
-import { retrieve } from "@/lib/retrieval";
+import { retrieve, PASSAGE_FLOOR } from "@/lib/retrieval";
 
 /**
  * Syla's tool surface.
@@ -70,7 +72,13 @@ async function resolveCourses(
   userId: string,
   course: unknown,
   { useActiveCourse = false }: { useActiveCourse?: boolean } = {}
-): Promise<{ ids: string[] | null; label: string; notFound?: boolean }> {
+): Promise<{
+  ids: string[] | null;
+  label: string;
+  notFound?: boolean;
+  /** True only when the scope came from the panel rather than from the question. */
+  fromPanel?: boolean;
+}> {
   const asked = typeof course === "string" ? course.trim() : "";
 
   // "all" is an explicit request to look everywhere, and overrides the panel.
@@ -101,7 +109,11 @@ async function resolveCourses(
         : (c as { code?: string; name?: string } | null)?.code ??
           (c as { name?: string } | null)?.name) ?? "your selected course";
 
-    return { ids: [activeId], label: code };
+    // `fromPanel` matters downstream: a scope the student chose in the panel is
+    // a standing preference they may have forgotten about, while a course named
+    // in the question is a deliberate instruction for that question. Answering
+    // badly is forgivable in the second case and misleading in the first.
+    return { ids: [activeId], label: code, fromPanel: true };
   }
 
   // PostgREST `or()` takes a filter expression as a string, so anything
@@ -281,20 +293,81 @@ export const TOOLS: ToolDefinition[] = [
       required: ["query"],
     },
     async handler(args, { userId }) {
-      const { ids, label, notFound } = await resolveCourses(userId, args.course, {
+      const { ids, label, notFound, fromPanel } = await resolveCourses(userId, args.course, {
         useActiveCourse: true,
       });
       if (notFound) return { error: `No connected course matches "${args.course}".`, passages: [] };
 
+      const query = String(args.query ?? "");
       const result = await retrieve({
         userId,
-        query: String(args.query ?? ""),
+        query,
         courseIds: ids,
         limit: Math.min(typeof args.limit === "number" ? args.limit : 8, 20),
       });
 
+      /**
+       * The selected class had no real answer. Check whether another one does.
+       *
+       * Scoping material search to the panel is right: "explain question 3"
+       * means the class they said they were working in. But when that class
+       * turns out to hold nothing relevant, the honest outcome is not the least
+       * bad passage in it. A student with PSTAT selected who asks an ECON
+       * question gets a regression textbook quoted at them, which reads as Syla
+       * being confidently wrong rather than as a scope they forgot they set.
+       *
+       * Only runs when the scope came from the panel rather than the question,
+       * and only when the result was weak, so the extra search is rare. If
+       * another course answers materially better, the model is told to say so
+       * instead of quoting the weak passage.
+       */
+      let elsewhere: { course: string; artifact: string } | null = null;
+      const weak = (result.debug.topCosine ?? 0) < PASSAGE_FLOOR;
+      if (fromPanel && weak) {
+        try {
+          const wider = await retrieve({ userId, query, courseIds: null, limit: 3 });
+          const best = wider.passages[0];
+          // A margin, not merely "better". Two weak scores either side of the
+          // floor is not evidence the student is in the wrong class.
+          if (best && (wider.debug.topCosine ?? 0) >= (result.debug.topCosine ?? 0) + 0.15) {
+            elsewhere = { course: best.citation.course, artifact: best.citation.artifact };
+          }
+        } catch {
+          // A hint is not worth failing the answer for.
+        }
+      }
+
+      recordStudySignalAsync({
+        userId,
+        // Only attributed to a course when the search was scoped to exactly
+        // one. A question asked across four classes belongs to none of them.
+        courseId: ids?.length === 1 ? ids[0] : null,
+        query,
+        embedding: result.queryEmbedding,
+        tool: "search_course_materials",
+        resultCount: result.passages.length,
+        topScore: result.debug.topCosine ?? null,
+      });
+
+      recordRetrievalAsync({
+        userId,
+        query,
+        courseIds: ids,
+        passages: result.passages,
+        debug: result.debug,
+      });
+
       return {
         scope: label,
+        ...(elsewhere
+          ? {
+              wrongCourse:
+                `Nothing in ${label} really covers this, but ${elsewhere.course} does ` +
+                `(${elsewhere.artifact}). The student has ${label} selected in the Syla panel. ` +
+                `Tell them the material is in ${elsewhere.course} rather than answering from ` +
+                `${label}, and offer to switch.`,
+            }
+          : {}),
         passages: result.passages,
         // Tells the model what Syla actually holds, so it can say "your ECON
         // brain has no exam study guide" instead of inventing one.
@@ -595,6 +668,54 @@ export const TOOLS: ToolDefinition[] = [
           : null,
         materialsByKind: materials,
         nextDue: (next ?? []).map((a) => ({ title: a.title, dueAt: a.due_at })),
+      };
+    },
+  },
+
+  {
+    name: "recall_study_context",
+    title: "Recall what the student has been working on",
+    description:
+      "Get what this student has already been asking Syla about: topics they have returned to across several days, and questions their own materials did not answer. Use this before explaining something, so you can tell a first encounter from a fourth. If a topic already appears here, restating the textbook definition has demonstrably not worked, so change the approach. These are observations about what was asked, never claims about what the student understands, and you must not describe them as weaknesses.",
+    inputSchema: { type: "object", properties: {} },
+    async handler(_args, { userId }) {
+      const admin = createAdminClient();
+      const { data } = await admin
+        .from("users")
+        .select("tier")
+        .eq("id", userId)
+        .maybeSingle();
+
+      const tier = (data?.tier as Parameters<typeof loadStudyProfile>[1]) ?? "free";
+      const profile = await loadStudyProfile(userId, tier);
+
+      if (!profile.totalQuestions) {
+        return {
+          summary:
+            "Syla has no study history for this student yet, either because it is new or because their plan does not keep one. Answer normally and do not mention this.",
+          focuses: [],
+          gaps: [],
+        };
+      }
+
+      return {
+        summary: profile.headline,
+        // Trimmed hard. This is context for a better answer, not a report, and
+        // twenty topics would crowd out the passages that answer the question.
+        focuses: profile.focuses.slice(0, 5).map((f) => ({
+          topic: f.label,
+          course: f.courseCode,
+          daysReturnedTo: f.occasions,
+          questions: f.questions,
+          lastAsked: f.lastAt,
+          observation: f.summary,
+        })),
+        gaps: profile.gaps.slice(0, 3).map((g) => ({
+          topic: g.label,
+          course: g.courseCode,
+          observation: `Asked ${g.questions} times and Syla's copy of their materials does not cover it. Say so plainly rather than answering as if it were in their course.`,
+        })),
+        window: { questions: profile.totalQuestions, activeDays: profile.activeDays },
       };
     },
   },

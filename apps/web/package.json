@@ -10,7 +10,7 @@
     "eval": "tsx --conditions=react-server --env-file=.env.local evals/run.mts",
     "eval:router": "tsx evals/router.test.mts",
     "eval:metrics": "tsx evals/metrics.test.mts",
-    "eval:all": "pnpm eval:types && pnpm eval:metrics && pnpm eval:math && pnpm eval:schedule && pnpm eval:panel && pnpm eval:changes && pnpm eval:workload && pnpm eval:router && pnpm eval",
+    "eval:all": "pnpm eval:types && pnpm eval:metrics && pnpm eval:math && pnpm eval:schedule && pnpm eval:panel && pnpm eval:changes && pnpm eval:workload && pnpm eval:study && pnpm eval:sources && pnpm eval:router && pnpm eval",
     "eval:types": "tsc -p evals/tsconfig.json",
     "eval:changes": "tsx evals/changes.test.mts",
     "eval:workload": "tsx evals/workload.test.mts",
@@ -20,7 +20,15 @@
     "reparse": "tsx --conditions=react-server --env-file=.env.local tools/reparse.mts",
     "eval:panel": "tsx evals/panel.test.mts",
     "costs": "tsx --conditions=react-server --env-file=.env.local tools/costs.mts",
-    "embed-all": "tsx --conditions=react-server --env-file=.env.local tools/embed-all.mts"
+    "embed-all": "tsx --conditions=react-server --env-file=.env.local tools/embed-all.mts",
+    "eval:study": "tsx evals/study.test.mts",
+    "preflight:memory": "tsx --conditions=react-server --env-file=.env.local preflight/memory.mts",
+    "eval:sweep": "tsx --env-file=.env.local evals/rerank-sweep.mts",
+    "preflight:changes": "tsx --conditions=react-server --env-file=.env.local preflight/changes.mts",
+    "capture": "tsx --conditions=react-server --env-file=.env.local tools/capture.mts",
+    "preflight:capture": "tsx --conditions=react-server --env-file=.env.local preflight/capture.mts",
+    "preflight:wrongclass": "tsx --conditions=react-server --env-file=.env.local preflight/wrongclass.mts",
+    "eval:sources": "tsx evals/sources.test.mts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.4",

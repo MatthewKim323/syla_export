@@ -1,6 +1,8 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { retrieve } from "@/lib/retrieval";
+import { recordStudySignalAsync } from "@/lib/study";
+import { recordRetrievalAsync } from "@/lib/capture";
 import type { ToolContext } from "@/lib/mcp/tools";
 
 /**
@@ -97,11 +99,30 @@ export const OPENAI_TOOLS = [
         .maybeSingle();
       const scoped = (active?.active_course_id as string | null) ?? null;
 
+      const query = String(args.query ?? "");
       const result = await retrieve({
         userId,
-        query: String(args.query ?? ""),
+        query,
         courseIds: scoped ? [scoped] : null,
         limit: 10,
+      });
+
+      recordStudySignalAsync({
+        userId,
+        courseId: scoped,
+        query,
+        embedding: result.queryEmbedding,
+        tool: "search",
+        resultCount: result.passages.length,
+        topScore: result.debug.topCosine ?? null,
+      });
+
+      recordRetrievalAsync({
+        userId,
+        query,
+        courseIds: scoped ? [scoped] : null,
+        passages: result.passages,
+        debug: result.debug,
       });
 
       const admin = createAdminClient();

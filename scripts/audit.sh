@@ -11,6 +11,10 @@ chk(){ # chk <name> <expected-substring> <actual>
   if echo "$3" | grep -qF -- "$2"; then PASS=$((PASS+1)); printf "  \033[32mok\033[0m   %s\n" "$1"
   else FAIL=$((FAIL+1)); FAILURES+=("$1 | want: $2 | got: $(echo "$3" | head -c 130)"); printf "  \033[31mFAIL\033[0m %s\n" "$1"; fi
 }
+nchk(){ # nchk <name> <forbidden-substring> <actual>  -- for rules that are about absence
+  if echo "$3" | grep -qiF -- "$2"; then FAIL=$((FAIL+1)); FAILURES+=("$1 | must not contain: $2"); printf "  \033[31mFAIL\033[0m %s\n" "$1"
+  else PASS=$((PASS+1)); printf "  \033[32mok\033[0m   %s\n" "$1"; fi
+}
 rpc(){ curl -s -m 25 -X POST "$M" -H 'Content-Type: application/json' -d "$1"; }
 call(){ rpc "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"$1\",\"arguments\":$2}}"; }
 text(){ python3 -c "import sys,json;d=json.load(sys.stdin);print(d.get('result',{}).get('content',[{}])[0].get('text','') or json.dumps(d))" 2>/dev/null; }
@@ -61,6 +65,18 @@ chk "citations carry a page" '"page"' "$(call search_course_materials '{"query":
 chk "coverage reported" 'materialsIndexed' "$(call search_course_materials '{"query":"interaction term","limit":1}' | text)"
 chk "course scoping actually scopes" 'PSTAT 100 S26' "$(call search_course_materials '{"query":"regression","course":"PSTAT","limit":1}' | text)"
 chk "announcements newest first" '"announcements"' "$(call get_recent_announcements '{"limit":3}' | text)"
+
+echo "── learning memory ──────────────────────────────────"
+chk "recall tool is exposed" 'recall_study_context' "$(rpc '{"jsonrpc":"2.0","id":5,"method":"tools/list"}')"
+chk "its description forbids calling these weaknesses" 'must not describe them as weaknesses' "$(rpc '{"jsonrpc":"2.0","id":6,"method":"tools/list"}')"
+R=$(call recall_study_context '{}' | text)
+chk "recall answers with observations" 'focuses' "$R"
+# The one rule that is about absence: Syla cannot see whether anyone understood
+# anything, so nothing it returns may claim they did not.
+nchk "recall never says the student struggles" 'struggl' "$R"
+nchk "recall never claims a misunderstanding" 'does not understand' "$R"
+nchk "recall never scores mastery" 'mastery' "$R"
+nchk "recall never grades proficiency" 'proficien' "$R"
 
 echo
 echo "════════════════════════════════════════════════════"

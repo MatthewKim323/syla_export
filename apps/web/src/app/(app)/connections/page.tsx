@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Laptop, Plug, ShieldCheck } from "lucide-react";
-import { getAccount, getAssistantConnections, getDevices, timeAgo } from "@/lib/queries";
+import { getAccount, getAssistantConnections, getDevices, getStudyProfile, timeAgo } from "@/lib/queries";
+import { StudyMemory } from "@/components/StudyMemory";
 import { DisconnectDevice } from "@/components/DisconnectDevice";
 import { DeleteAccount } from "@/components/DeleteAccount";
 import { Billing } from "@/components/Billing";
@@ -10,10 +11,11 @@ import { headers } from "next/headers";
 export const dynamic = "force-dynamic";
 
 export default async function ConnectionsPage() {
-  const [account, devices, assistants, headerList] = await Promise.all([
+  const [account, devices, assistants, studyProfile, headerList] = await Promise.all([
     getAccount(),
     getDevices(),
     getAssistantConnections(),
+    getStudyProfile(),
     headers(),
   ]);
 
@@ -77,6 +79,16 @@ export default async function ConnectionsPage() {
       <p className="mt-2 px-1 text-[12.5px] text-ink-faint">
         {account && `Your plan allows ${account.limits.llmIntegrations} connected ${account.limits.llmIntegrations === 1 ? "assistant" : "assistants"}.`}
       </p>
+
+      {/* Sits with the other controls rather than on the dashboard, because the
+          thing a student most needs from it is the ability to read and erase
+          it, and that is what this page is for. */}
+      {account?.limits.learningMemory && (
+        <>
+          <div className="label-mono mb-3 mt-9">What Syla has noticed</div>
+          <StudyMemory profile={studyProfile} />
+        </>
+      )}
 
       <div className="mt-9 flex items-start gap-3 rounded-2xl border border-line bg-sidebar px-5 py-4">
         <ShieldCheck size={16} className="mt-0.5 shrink-0 text-accent" />

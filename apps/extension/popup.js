@@ -811,7 +811,7 @@ async function renderPanelToggle() {
   el.panelNote.textContent = on
     ? "A small Syla pill sits bottom-right while you chat."
     : granted
-      ? "Turned off from inside ChatGPT. Tick to bring it back."
+      ? "Hidden from inside ChatGPT. Tick to bring it back, no permission needed."
       : "Adds a small Syla pill to chatgpt.com with your class and deadlines.";
 }
 

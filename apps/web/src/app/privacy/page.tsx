@@ -126,6 +126,32 @@ export default function PrivacyPage() {
           </p>
         </Section>
 
+        <Section title="What Syla remembers about your studying">
+          <p>
+            On paid plans, Syla keeps a record of the questions you ask it: the wording, the class,
+            the time, and whether your own materials turned out to contain an answer. It uses this
+            to notice which topics you come back to on different days, so an assistant can tell a
+            first question from a fourth instead of repeating the same explanation.
+          </p>
+          <p>
+            Syla cannot see your answers, your work, or your grades, so it does not record or infer
+            anything about how well you understand a subject. It stores what you asked, never a
+            judgement about you, and nothing here is ever shown to your school or your instructor.
+          </p>
+          <p>
+            You can read the whole of it on your connections page, in the same words an assistant
+            receives, and erase all of it there with one button. It is kept for 90 days. On the free
+            plan it is not recorded at all.
+          </p>
+          <p>
+            Separately, Syla keeps a copy of search queries and which documents came back, so that
+            when the search is changed it can be checked against real questions rather than only
+            the ones its author invented. These records hold the question, the files and page
+            numbers returned, and how confident the match was. They never hold the text of your
+            materials, and they are covered by the same erase button and deleted after 60 days.
+          </p>
+        </Section>
+
         <Section title="Human access">
           <p>
             Syla staff do not read your course material. Access is limited to cases where you
@@ -154,6 +180,7 @@ export default function PrivacyPage() {
             <li>Delete a course, which removes its material, index, and stored files.</li>
             <li>Disconnect a browser, which stops all syncing from that device.</li>
             <li>Revoke an assistant connection, which takes effect on its next request.</li>
+            <li>Erase what Syla has noticed about your studying, without affecting anything else.</li>
             <li>Delete your account, which removes everything associated with it.</li>
           </ul>
           <p>

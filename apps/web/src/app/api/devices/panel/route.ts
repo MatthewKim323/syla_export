@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authenticateDevice, DEVICE_CORS } from "@/lib/device-auth";
+import { loadChangeDigest } from "@/lib/changes";
 
 /**
  * Everything the in-page panel needs, in one round trip.
@@ -10,6 +11,16 @@ import { authenticateDevice, DEVICE_CORS } from "@/lib/device-auth";
  * active one, assignments to work on, preferences, and sync freshness all come
  * back together.
  */
+
+/**
+ * How salient a change must be to reach the toolbar badge.
+ *
+ * Higher than the dashboard's bar on purpose. The dashboard is a place someone
+ * chose to look, so a low-stakes edit costs them a glance. The badge interrupts,
+ * and a badge that fires for a reworded rubric line is one people learn to
+ * dismiss without reading, which spends the attention that a moved exam needed.
+ */
+const PANEL_SALIENCE = 0.5;
 
 /** Display only. Validated so a malformed value cannot reach the page. */
 const POSITIONS = new Set(["bottom-right", "bottom-left", "top-right"]);
@@ -51,10 +62,10 @@ export async function GET(request: NextRequest) {
   const admin = createAdminClient();
   const now = new Date().toISOString();
 
-  const [{ data: user }, { data: courses }, { data: upcoming }] = await Promise.all([
+  const [{ data: user }, { data: courses }, { data: upcoming }, digest] = await Promise.all([
     admin
       .from("users")
-      .select("active_course_id, active_assignment_id, panel_prefs")
+      .select("active_course_id, active_assignment_id, panel_prefs, changes_seen_at")
       .eq("id", userId)
       .single(),
     admin
@@ -71,6 +82,10 @@ export async function GET(request: NextRequest) {
       .gte("due_at", now)
       .order("due_at")
       .limit(8),
+    // Seven days rather than the dashboard's longer window. The panel is a
+    // glance, and a change from a fortnight ago has either been acted on or
+    // stopped mattering.
+    loadChangeDigest({ userId, days: 7 }).catch(() => null),
   ]);
 
   // A finished term has nothing upcoming, and an empty dropdown is a dead end.
@@ -98,6 +113,15 @@ export async function GET(request: NextRequest) {
 
   const first = (upcoming ?? [])[0];
 
+  // What the badge counts. Only changes worth interrupting someone over, and
+  // only ones they have not already acknowledged: a badge that counts every
+  // reworded instruction is a badge people learn to ignore, and the day it
+  // means something is the day it gets dismissed with the rest.
+  const seenAt = (user?.changes_seen_at as string | null) ?? null;
+  const changeEvents = (digest?.events ?? []).filter(
+    (e) => e.salience >= PANEL_SALIENCE && (!seenAt || e.detectedAt > seenAt)
+  );
+
   return NextResponse.json(
     {
       signedIn: true,
@@ -120,6 +144,17 @@ export async function GET(request: NextRequest) {
         ? { id: first.id, title: first.title, dueAt: first.due_at, course: codeOf(first) }
         : null,
       lastSyncedAt: lastSynced,
+      changes: changeEvents.slice(0, 5).map((e) => ({
+        kind: e.kind,
+        headline: e.headline,
+        detail: e.detail,
+        course: e.courseCode,
+        url: e.htmlUrl,
+        at: e.detectedAt,
+      })),
+      // Counted before the slice, so "3 more" is honest rather than the count
+      // of what happened to fit.
+      unseenChanges: changeEvents.length,
     },
     { headers: DEVICE_CORS }
   );
@@ -190,6 +225,13 @@ export async function PUT(request: NextRequest) {
       patch.active_course_set_at = new Date().toISOString();
     }
     patch.active_assignment_id = assignmentId;
+  }
+
+  // Acknowledging what changed. Stamped server-side rather than taking a time
+  // from the client, so a device with a wrong clock cannot mark future changes
+  // as already read and hide them permanently.
+  if (body.seenChanges === true) {
+    patch.changes_seen_at = new Date().toISOString();
   }
 
   if ("prefs" in body) {

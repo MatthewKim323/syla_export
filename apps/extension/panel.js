@@ -203,6 +203,21 @@
 
       .sep { height: 1px; background: var(--line); margin: 8px 0 6px; }
 
+      /* Amber, matching the toolbar badge, so the thing that pulled them here
+         and the thing they find are visibly the same thing. */
+      .new-dot {
+        display: inline-block; width: 6px; height: 6px; border-radius: 999px;
+        background: #b45309; margin-left: 5px; vertical-align: 1px;
+      }
+      .change { display: block; padding: 7px 10px; border-radius: 9px; text-align: left;
+                transition: background var(--fast) ease; }
+      .change:hover { background: var(--bg-hover); }
+      .change .ch-head { display: block; overflow: hidden; text-overflow: ellipsis;
+                         white-space: nowrap; }
+      .change .ch-sub { display: block; color: var(--faint); font-size: 11.5px;
+                        margin-top: 1px; overflow: hidden; text-overflow: ellipsis;
+                        white-space: nowrap; }
+
       /* Sync is context, not a fact worth its own row. */
       .foot { display: flex; align-items: center; justify-content: space-between;
               gap: 8px; padding: 0 2px; color: var(--faint); font-size: 11.5px; }
@@ -225,6 +240,38 @@
       .seg button:hover { background: var(--bg-hover); }
       .seg button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
       .danger { color: #ef4444; }
+
+      /* A switch rather than a link that says "turn off". The old control gave
+         no sense of state and no sense that it was reversible: it read as a
+         one-way exit, and it behaved like one. */
+      .switch {
+        width: 34px; height: 20px; border-radius: 999px; flex: 0 0 auto;
+        background: var(--line); position: relative; padding: 0;
+        transition: background var(--base) var(--spring);
+      }
+      .switch.on { background: var(--accent); }
+      .switch .knob {
+        position: absolute; top: 2px; left: 2px; width: 16px; height: 16px;
+        border-radius: 999px; background: #fff;
+        box-shadow: 0 1px 2px rgba(0,0,0,.28);
+        transition: transform var(--base) var(--spring);
+      }
+      .switch.on .knob { transform: translateX(14px); }
+      /* Off is a state worth seeing for the moment before the panel goes. */
+      .switch:not(.on) { background: #ef4444; }
+
+      .farewell {
+        display: flex; align-items: flex-start; gap: 8px;
+        padding: 8px 10px; border-radius: 10px; background: var(--bg-hover);
+      }
+      .fw-text { color: var(--muted); font-size: 11.5px; line-height: 1.45; }
+      .fw-text b { color: var(--text); font-weight: 600; }
+      .fw-undo {
+        flex: 0 0 auto; padding: 4px 9px; border-radius: 8px; font-size: 11.5px;
+        font-weight: 600; color: #fff; background: var(--accent);
+        transition: opacity var(--fast) ease;
+      }
+      .fw-undo:hover { opacity: .85; }
 
       @media (prefers-reduced-motion: reduce) {
         .card, .card .stagger, .menu, .pill, .icon-btn, .swatch { transition: none; }
@@ -268,6 +315,14 @@
             <div class="menu" id="work-menu"><div><div class="menu-inner" id="work-list"></div></div></div>
           </div>
 
+          <div class="stagger" id="changes-block" hidden>
+            <button class="row" id="changes-row">
+              <span class="k">Changed<span class="new-dot" id="changes-dot"></span></span>
+              <span class="v" id="changes-value"><span class="chev">&#9662;</span></span>
+            </button>
+            <div class="menu" id="changes-menu"><div><div class="menu-inner" id="changes-list"></div></div></div>
+          </div>
+
           <div class="sep stagger"></div>
           <div class="foot stagger">
             <span id="scope-note">Answers use every class</span>
@@ -295,10 +350,18 @@
           </div>
 
           <div class="sep"></div>
-          <button class="row" id="turn-off">
-            <span class="danger">Turn Syla off here</span>
-            <span class="k">&#8250;</span>
-          </button>
+          <div class="row" id="show-row">
+            <span class="k">Show Syla here</span>
+            <button class="switch on" id="show-switch" role="switch" aria-checked="true"
+                    aria-label="Show Syla on this page"><span class="knob"></span></button>
+          </div>
+          <div class="farewell" id="farewell" hidden>
+            <div class="fw-text">
+              Hidden. Bring it back from the <b>Syla icon</b> in your Chrome toolbar,
+              then tick <b>Show Syla in ChatGPT</b>.
+            </div>
+            <button class="fw-undo" id="undo">Undo</button>
+          </div>
         </div>
       </div>
 
@@ -322,13 +385,25 @@
     workRow: $("work-row"), workValue: $("work-value"),
     workMenu: $("work-menu"), workList: $("work-list"),
     scopeNote: $("scope-note"), syncValue: $("sync-value"),
+    changesBlock: $("changes-block"), changesRow: $("changes-row"),
+    changesValue: $("changes-value"), changesDot: $("changes-dot"),
+    changesMenu: $("changes-menu"), changesList: $("changes-list"),
     swatches: $("swatches"), positions: $("positions"), collapsedModes: $("collapsed-modes"),
-    turnOff: $("turn-off"),
+    showRow: $("show-row"), showSwitch: $("show-switch"),
+    farewell: $("farewell"), undo: $("undo"),
   };
 
   let state = null;
   let open = false;
   let showingSettings = false;
+  /**
+   * Whether this student has opened the change list since it last refreshed.
+   *
+   * Tracked in the page as well as on the server so the dot clears the instant
+   * they look, instead of on the next poll. The server remains the authority:
+   * this only ever hides a dot early, never shows one that should be gone.
+   */
+  let acknowledged = false;
 
   /**
    * Follow ChatGPT's theme, not the operating system's.
@@ -426,6 +501,18 @@
     el.dot.className = staleHours > 24 ? "dot stale" : "dot";
     el.dot.title = staleHours > 24 ? "Course material may be out of date" : "Syla is active";
 
+    // The whole row disappears when there is nothing, rather than sitting there
+    // saying "no changes". A panel this small cannot afford a line that is
+    // usually empty, and an absent row reads as calm where "0 updates" reads as
+    // a thing to check.
+    const changes = state.changes ?? [];
+    el.changesBlock.hidden = changes.length === 0;
+    if (changes.length) {
+      const n = state.unseenChanges ?? changes.length;
+      el.changesValue.innerHTML = `${n} ${n === 1 ? "update" : "updates"}<span class="chev">&#9662;</span>`;
+      el.changesDot.style.display = acknowledged ? "none" : "";
+    }
+
     renderSettings();
   }
 
@@ -493,6 +580,7 @@
   function closeMenus() {
     el.courseMenu.classList.remove("open");
     el.workMenu.classList.remove("open");
+    el.changesMenu.classList.remove("open");
   }
 
   el.pill.addEventListener("click", (e) => {
@@ -507,6 +595,42 @@
   el.settingsBtn.addEventListener("click", (e) => {
     e.stopPropagation();
     showSettings(!showingSettings);
+  });
+
+  // --- what changed ---------------------------------------------------------
+  el.changesRow.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const wasOpen = el.changesMenu.classList.contains("open");
+    closeMenus();
+    if (wasOpen) return;
+
+    el.changesList.innerHTML = "";
+    for (const c of state?.changes ?? []) {
+      // An anchor when Canvas has somewhere to send them, a plain div when it
+      // does not. A link that goes nowhere is worse than text.
+      const node = document.createElement(c.url ? "a" : "div");
+      node.className = "change";
+      if (c.url) {
+        node.href = c.url;
+        node.target = "_blank";
+        node.rel = "noreferrer noopener";
+      }
+      const where = c.course ? `${escape(c.course)} · ` : "";
+      node.innerHTML =
+        `<span class="ch-head">${escape(c.headline)}</span>` +
+        `<span class="ch-sub">${where}${escape(c.detail || relative(c.at) || "")}</span>`;
+      el.changesList.appendChild(node);
+    }
+
+    el.changesMenu.classList.add("open");
+
+    // Opening the list is the acknowledgement. Nothing to dismiss, and no
+    // second action needed to make the badge stop: reading them was the point.
+    if (!acknowledged) {
+      acknowledged = true;
+      el.changesDot.style.display = "none";
+      void ask({ type: "syla:seenChanges" });
+    }
   });
 
   // --- class ----------------------------------------------------------------
@@ -640,11 +764,55 @@
    * host permission: coming back should be one click in the popup rather than
    * another Chrome permission prompt.
    */
-  el.turnOff.addEventListener("click", async (e) => {
+  /**
+   * Turning the panel off, reversibly.
+   *
+   * The old control hid the panel the instant it was clicked and persisted the
+   * choice, which meant the only way back was a checkbox in the toolbar popup
+   * that nothing had ever mentioned. That is not a setting, it is a trapdoor.
+   *
+   * Three changes, and the ordering of them is the point. The switch shows
+   * state and turns red before anything disappears, so the click is visibly a
+   * toggle rather than an exit. The panel then says exactly where to find it
+   * again, at the only moment the student is guaranteed to be looking. And it
+   * stays on screen long enough to undo, because the most common reason to want
+   * it back is having pressed it by accident.
+   */
+  const HOLD_MS = 4200;
+  let leaving = null;
+
+  el.showSwitch.addEventListener("click", async (e) => {
     e.stopPropagation();
-    setOpen(false);
-    el.wrap.classList.add("hidden");
+    if (leaving) return;
+
+    el.showSwitch.classList.remove("on");
+    el.showSwitch.setAttribute("aria-checked", "false");
+    el.showRow.hidden = true;
+    el.farewell.hidden = false;
+
+    // Persisted immediately rather than after the delay. If the tab is closed
+    // mid-countdown the student still gets what they asked for, and undo is a
+    // second write rather than a cancelled first one.
     await ask({ type: "syla:setPanelEnabled", enabled: false });
+
+    leaving = setTimeout(() => {
+      leaving = null;
+      setOpen(false);
+      el.wrap.classList.add("hidden");
+    }, HOLD_MS);
+  });
+
+  el.undo.addEventListener("click", async (e) => {
+    e.stopPropagation();
+    if (leaving) {
+      clearTimeout(leaving);
+      leaving = null;
+    }
+    el.showSwitch.classList.add("on");
+    el.showSwitch.setAttribute("aria-checked", "true");
+    el.showRow.hidden = false;
+    el.farewell.hidden = true;
+    await ask({ type: "syla:setPanelEnabled", enabled: true });
   });
 
   document.addEventListener("click", () => {
