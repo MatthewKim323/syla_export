@@ -40,6 +40,20 @@ There is still no composer anywhere in this product.
 
 ---
 
+## 0.1 DECISIONS LOCKED
+
+Taken 2026-08-03. These were open questions in the first draft of this document
+and they are now settled. Anything below inherits them.
+
+| Decision | Choice | Why |
+|---|---|---|
+| Where the build starts | **Phase 0, then Phase 4** | Phase 0 is roughly a day of work that stops every screen after it being built twice. The notes engine is the longest pole and follows immediately, before the screens that display it. |
+| The deadline view (2.2) | **Grouped list first, timeline only if the list fails** | A list a third of the size never lies about density. Build the timeline when a real corpus shows the list hiding a collision, not before. |
+| Per-tool permissions (7.3) | **Deferred.** The activity log carries Phase 7 | Showing exactly what left the account is the trust win. Thirteen toggles is a settings screen nobody visits, and a switch that does not change behaviour is worse than no switch. Revisit when a real student asks. |
+| Note scope (4.4) | **Current term, lazy plus pre-warm two** | Roughly $1/month on Sonnet at a 35% open rate. Past terms generate on demand rather than never, because a student revising for a final in week ten is a real person. |
+
+---
+
 ## 1. WHAT IS TRUE TODAY
 
 Grounding, so nothing below is planned against an imagined starting point.
@@ -326,20 +340,42 @@ last looked.
 
 **Depends on.** 0.2, 0.3, 0.4.
 
-### 2.2 The deadline timeline
+### 2.2 The deadline list, and the collision line
 
-**Intent.** A two-week horizontal timeline with a lane per course.
+**Intent.** Everything due in the next two weeks, grouped by day, with the
+density stated in words.
 
-**Why.** `PRODUCT.md` §12 names conflict detection as the cross-course value,
-and a list cannot show a conflict. Three midterms in four days is a shape, not a
-sequence of rows.
+**Why.** `PRODUCT.md` §12 names conflict detection as the cross-course value. A
+timeline shows a collision as a shape, which is the better artifact and roughly
+three times the work. The list gets there most of the way for a fraction of it,
+as long as it says the thing a student would otherwise have to notice:
 
-**Scope.** Reads `assignments` and `events`. Course hue from `palette.ts`.
-Density, not decoration: a marker per item, a hover card with title, points, and
-submission state. Free tier sees the timeline; cross-course *analysis* stays
-Pro, per `plans.ts`.
+```
+THIS WEEK
+──────────────────────────────────
+Tue 14   ● ECON 10A   Problem Set 4
+Wed 15   ● PSTAT 100  Midterm 2
+Wed 15   ● CS 24      Lab 6 due
+Fri 17   ● ECON 10A   Midterm 1
 
-**Done when.** Two exams within 48 hours are visibly a collision.
+  3 deadlines in 48 hours
+```
+
+That last line is the whole feature. A list that only lists is a worse Canvas;
+a list that counts the pile-up is doing the analysis a student came for.
+
+**Scope.** Reads `assignments` and `events`. Course hue from `palette.ts` as a
+dot. Day grouping with weekday labels, past due separated. The density line is
+computed, not decorative: the tightest window in the range and how many items
+fall inside it. Free tier sees the list; cross-course *analysis* stays Pro, per
+`plans.ts`.
+
+**Done when.** Two exams within 48 hours are called out in words above the fold.
+
+**The timeline is a follow-on, not a cut.** Build it when this list is in front
+of a real corpus and demonstrably hides something. If that happens, the shape is
+two weeks horizontal with a lane per course, and this task's data layer already
+serves it.
 
 **Depends on.** 2.1.
 
@@ -506,8 +542,16 @@ deck writes a new row rather than overwriting, so a student who read a note
 before the professor edited the slides can still see what they read. Pre-warm
 through the Batches API at 50% where the latency is acceptable.
 
-**Done when.** Opening a lecture twice bills once, and re-syncing an unchanged
-course bills nothing.
+**Term scope.** Pre-warm applies to the current term only, decided by
+`termRank` in `lib/queries.ts` rather than by whichever course synced last.
+Past-term lectures still generate **on request**, because a student revising in
+week ten for a final on material from the previous quarter is a real person and
+refusing them is a worse product than the cost is worth. What they do not get is
+Syla speculatively writing four years of history the afternoon they sign up.
+
+**Done when.** Opening a lecture twice bills once, re-syncing an unchanged
+course bills nothing, and a fresh signup with eight terms of Canvas history
+generates nothing it was not asked for.
 
 **Depends on.** 4.1.
 
@@ -649,14 +693,23 @@ Profile, reading, privacy, data, plan. One route, tabbed, no modal settings.
 UI outside the reader. Surface it properly, and explain what each layer does,
 because a preference nobody understands is a preference nobody sets.
 
-### 7.3 Permissions per assistant
-Which tools each connected assistant may call. Today a grant is all or nothing.
-A student who wants Claude to read materials but not grades has no way to say
-so, and that is exactly the control §35 promises.
+### 7.3 Permissions per assistant · DEFERRED
 
-**Scope.** Per-grant tool allowlist, enforced in `lib/mcp/rpc.ts` at dispatch,
-not in the tool. Default to everything so nothing breaks, and make the toggles
-real: a UI switch that does not change behaviour is worse than no switch.
+Not built in this overhaul. Recorded so the reasoning survives.
+
+A per-grant tool allowlist, enforced at dispatch in `lib/mcp/rpc.ts`, would let
+a student give Claude materials but not grades. That is real control and §35
+does promise it. It is deferred anyway, because the honest read is that thirteen
+toggles is a settings screen nobody opens, and the anxiety it creates about a
+connection that was fine is a cost with no matching benefit.
+
+**What carries the control promise instead is 7.4.** Seeing exactly what left
+the account is stronger than pre-authorising categories, because it is evidence
+rather than a setting. Revocation already works and is already per-assistant.
+
+**Revisit when** a real student asks for it, or when a source lands that is
+genuinely more sensitive than coursework. Gmail would be that source, and it is
+not in this overhaul either.
 
 ### 7.4 Retrieval activity log
 
@@ -796,9 +849,10 @@ Phase 0 is a hard prerequisite for everything. After that:
     └── 9 ─────────────────────┘
 ```
 
-Phase 4 can start in parallel with Phase 1 because it is server work with no
-shell dependency, and it is the longest pole. Phase 3.3 and all of Phase 5 block
-on it.
+**Decided: Phase 0, then Phase 4.** Primitives before anything that renders,
+then the longest pole before the screens that display its output. Phase 4 is
+server work with no shell dependency, so Phase 1 can move alongside it once
+Phase 0 lands. Phase 3.3 and all of Phase 5 block on Phase 4.
 
 If the whole thing cannot be built, the order that keeps the product coherent
 is: 0, 4, 1, 2, 3, 7, 8, 9, 5, 6, 10. Phase 7 outranks Phase 5 because trust is
@@ -835,17 +889,19 @@ change surfaces here to exist first.
 
 ## 13. OPEN QUESTIONS
 
-Do not present these as decided.
+Do not present these as decided. Four questions that were here in the first
+draft are now in §0.1 instead.
 
-- Does the timeline in 2.2 earn its complexity over a grouped list? Build the
-  list first if the answer is not obvious once real data is in it.
-- Is the retrieval activity log (7.4) a trust feature or an anxiety feature?
-  It is the right thing to build; whether it goes on the front page or behind
-  Connections is a taste call to make after looking at it.
-- Should notes be generated for past terms at all, or only the current one?
-  Cost says current only, and a student revising for a final in week ten says
-  otherwise.
-- Per-tool permissions (7.3): do students actually want the granularity, or does
-  the switchboard just make them anxious about a thing that was fine?
 - Does grading-structure extraction (3.2) clear the accuracy bar? If it does
   not, that section shows nothing rather than a guess.
+- Where does the retrieval activity log (7.4) live? Building it is decided.
+  Whether it sits on the front page or behind Connections is a taste call to
+  make once there is something real to look at, and it depends on whether the
+  log reads as reassuring or as surveillance of the student's own studying.
+- Does the density line in 2.2 ("3 deadlines in 48 hours") hold up on a light
+  week? A student taking two classes may never see it fire, which makes it dead
+  weight rather than the feature it is on a heavy week.
+- What is the right pre-warm count? Two per course is modelled, not measured.
+  The open rate that justifies it is an assumption until there is real usage.
+- Does the note reader need a "regenerate" affordance, and what stops that from
+  being an unbounded spend button?
