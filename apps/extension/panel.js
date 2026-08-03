@@ -39,7 +39,10 @@
       }
     });
 
+  // Syla navy leads, per the brand rules in apps/web/AGENTS.md. The rest are
+  // a categorical choice for students who want the pill to read as theirs.
   const ACCENTS = [
+    ["Syla navy", "#061a3b"],
     ["Blue", "#2563eb"],
     ["Violet", "#7c3aed"],
     ["Emerald", "#059669"],
@@ -67,7 +70,7 @@
         --muted: #5d5d5d;
         --faint: #8f8f8f;
         --shadow: 0 2px 6px rgba(0,0,0,.04), 0 16px 40px -14px rgba(0,0,0,.18);
-        --accent: #2563eb;
+        --accent: #061a3b;
 
         /* One curve, three speeds. A single easing across every transition is
            what makes separate elements feel like one object moving. */
@@ -91,6 +94,9 @@
         --muted: #b4b4b4;
         --faint: #8f8f8f;
         --shadow: 0 2px 6px rgba(0,0,0,.3), 0 16px 40px -14px rgba(0,0,0,.6);
+        /* Navy disappears against a dark ground, so dark mode keeps the lifted
+           tone the brand rules reserve for exactly this widget. */
+        --accent: #86a9e8;
       }
 
       /* Corner decides both where it sits and which way the card opens. */
@@ -374,7 +380,11 @@
     }
     el.wrap.classList.remove("hidden");
 
-    el.wrap.style.setProperty("--accent", prefs().accent || "#2563eb");
+    // Only set when the student has chosen one, so the stylesheet's own default
+    // wins and dark mode keeps its lifted tone instead of being overridden with
+    // a navy nobody can see.
+    if (prefs().accent) el.wrap.style.setProperty("--accent", prefs().accent);
+    else el.wrap.style.removeProperty("--accent");
     const position = prefs().position || "bottom-right";
     el.wrap.classList.remove("bottom-right", "bottom-left", "top-right");
     el.wrap.classList.add(position);
@@ -420,7 +430,7 @@
   }
 
   function renderSettings() {
-    const accent = prefs().accent || "#2563eb";
+    const accent = prefs().accent || "#061a3b";
     el.swatches.innerHTML = "";
     for (const [name, hex] of ACCENTS) {
       const b = document.createElement("button");

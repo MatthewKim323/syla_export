@@ -50,6 +50,18 @@ const SCRIPT_SIZE_RATIO = 0.92;
 /** And its baseline must move by this fraction of the line's size. */
 const SCRIPT_OFFSET_RATIO = 0.18;
 
+/**
+ * Two glyphs closer together than this, relative to size, are one glyph drawn
+ * twice.
+ *
+ * PDF producers fake bold by stamping the same character two or three times a
+ * fraction of a point apart. Read as text that becomes "ppartial" and "xx1",
+ * seen on real economics slides as the partial-derivative symbol doubling
+ * across every second-order condition. A real repeated letter sits a full
+ * advance width away, so the gap separates them cleanly.
+ */
+const OVERSTRIKE_RATIO = 0.16;
+
 /** Items within this fraction of a size are on the same line. */
 const LINE_TOLERANCE = 0.95;
 
@@ -232,17 +244,64 @@ function extractStackedFractions(
  *
  * Items must already be grouped into a line and ordered left to right.
  */
+/**
+ * Drop glyphs stamped on top of the one before them.
+ *
+ * Compared on the rendered string and the baseline, so a genuine "ll" in
+ * "hello" survives: those sit an advance width apart, while an overstrike sits
+ * a rounding error apart.
+ */
+/**
+ * Collapse a glyph stamped twice inside one run.
+ *
+ * pdf.js sometimes merges an overstrike into a single text item, so it arrives
+ * as the string "pp" rather than two items to compare. Deduping across items
+ * cannot see that, which left 94 of 1000 chunks still reading as "ppartial".
+ *
+ * Restricted to mathematical alphanumerics and the partial-derivative sign,
+ * where a doubled character is always an artifact: real notation writes p
+ * squared as a superscript, never as pp. Ordinary text is untouched, so "hello"
+ * and "assess" survive.
+ */
+function collapseDoubledMath(text: string): string {
+  return text.replace(
+    /([\u{1D400}-\u{1D7FF}\u{2202}])\1+/gu,
+    (_m, ch: string) => ch
+  );
+}
+
+function dropOverstrikes(items: GlyphItem[], size: number): GlyphItem[] {
+  const out: GlyphItem[] = [];
+  for (const item of items) {
+    const prev = out[out.length - 1];
+    if (
+      prev &&
+      prev.str === item.str &&
+      item.str.trim() &&
+      Math.abs(item.x - prev.x) < size * OVERSTRIKE_RATIO &&
+      Math.abs(item.y - prev.y) < size * OVERSTRIKE_RATIO
+    ) {
+      continue;
+    }
+    out.push(item);
+  }
+  return out;
+}
+
 export function reconstructLine(items: GlyphItem[]): string {
   // Whitespace-only items are kept, because the gaps between words are real,
   // but a line made entirely of them carries nothing.
-  const present = items.filter((i) => i.str.length);
+  const present = items
+    .filter((i) => i.str.length)
+    .map((i) => ({ ...i, str: collapseDoubledMath(i.str) }));
   if (!present.some((i) => i.str.trim())) return "";
 
   const size = dominantSize(present);
   if (!size) return present.map((i) => i.str).join("");
 
   const baseline = dominantBaseline(present, size);
-  const roled = present.map((i) => ({ ...i, role: roleOf(i, size, baseline) }));
+  const deduped = dropOverstrikes(present, size);
+  const roled = deduped.map((i) => ({ ...i, role: roleOf(i, size, baseline) }));
   const stacked = extractStackedFractions(roled, size, baseline);
 
   let out = "";

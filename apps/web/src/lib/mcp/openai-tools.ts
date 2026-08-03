@@ -85,10 +85,22 @@ export const OPENAI_TOOLS = [
     },
     annotations: { readOnlyHint: true, openWorldHint: false },
     async handler(args: Record<string, unknown>, { userId }: ToolContext) {
+      // ChatGPT reaches for this tool far more than the named one, so if it
+      // ignored the panel then selecting a class would have almost no effect in
+      // the client the panel actually lives in. The search tool takes no course
+      // argument, so the student's selection is the only scope available.
+      const admin0 = createAdminClient();
+      const { data: active } = await admin0
+        .from("users")
+        .select("active_course_id")
+        .eq("id", userId)
+        .maybeSingle();
+      const scoped = (active?.active_course_id as string | null) ?? null;
+
       const result = await retrieve({
         userId,
         query: String(args.query ?? ""),
-        courseIds: null,
+        courseIds: scoped ? [scoped] : null,
         limit: 10,
       });
 

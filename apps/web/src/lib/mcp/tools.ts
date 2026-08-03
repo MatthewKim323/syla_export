@@ -52,9 +52,24 @@ export interface ToolDefinition {
 }
 
 /** Resolve a human course reference ("ECON 10A") to ids. Scope is a filter, never a hint. */
+/**
+ * Turn a course argument into ids to filter on.
+ *
+ * `useActiveCourse` decides whether an unnamed course falls back to whatever
+ * the student selected in the Syla panel, and it is deliberately off by
+ * default.
+ *
+ * Material questions should follow the panel: "explain question 3" means the
+ * class they said they were working in. Deadlines and workload must not.
+ * "What is due this week" means everything, and answering it from one course
+ * hides a deadline in another, which is the single failure that loses a student
+ * permanently. An audit assertion caught this the day it shipped: a stale
+ * active course made a real assignment invisible.
+ */
 async function resolveCourses(
   userId: string,
-  course: unknown
+  course: unknown,
+  { useActiveCourse = false }: { useActiveCourse?: boolean } = {}
 ): Promise<{ ids: string[] | null; label: string; notFound?: boolean }> {
   const asked = typeof course === "string" ? course.trim() : "";
 
@@ -67,6 +82,7 @@ async function resolveCourses(
   // assistant usually cannot tell which class "explain question 3" is about,
   // and the student always can.
   if (!asked) {
+    if (!useActiveCourse) return { ids: null, label: "all courses" };
     const admin = createAdminClient();
     const { data: user } = await admin
       .from("users")
@@ -265,7 +281,9 @@ export const TOOLS: ToolDefinition[] = [
       required: ["query"],
     },
     async handler(args, { userId }) {
-      const { ids, label, notFound } = await resolveCourses(userId, args.course);
+      const { ids, label, notFound } = await resolveCourses(userId, args.course, {
+        useActiveCourse: true,
+      });
       if (notFound) return { error: `No connected course matches "${args.course}".`, passages: [] };
 
       const result = await retrieve({

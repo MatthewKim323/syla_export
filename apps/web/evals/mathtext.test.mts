@@ -128,6 +128,30 @@ check("sub and superscript on one base is not a fraction",
   ]),
   "x^2_i");
 
+// PDF producers fake bold by stamping a glyph two or three times a fraction of
+// a point apart, which reads as "ppartial" and "xx1" on real economics slides.
+check("an overstruck glyph is not doubled",
+  reconstructLine([
+    g("\u1D45D", 100, 200, 12, 7),
+    g("\u1D45D", 100.6, 200, 12, 7),
+    g("(x)", 108, 200, 12, 18),
+  ]),
+  "\u1D45D(x)");
+
+// pdf.js sometimes merges the overstrike into one run, so it arrives already
+// doubled inside a single string and cannot be caught by comparing items.
+check("a doubled math glyph inside one run is collapsed",
+  reconstructLine([g("\u{1D45D}\u{1D45D}(\u{1D465}\u{1D465}1)", 100, 200, 12, 40)]),
+  "\u{1D45D}(\u{1D465}1)");
+
+check("ordinary doubled letters are untouched",
+  reconstructLine([g("assess the toll", 100, 200, 12, 70)]),
+  "assess the toll");
+
+check("but a genuine repeated letter survives",
+  reconstructLine([g("l", 100, 200, 12, 4), g("l", 104, 200, 12, 4)]),
+  "ll");
+
 // --- degenerate inputs ------------------------------------------------------
 check("empty input", reconstructPage([]), "");
 check("whitespace only", reconstructLine([g("   ", 0, 0, 12)]), "");
