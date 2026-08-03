@@ -2,6 +2,7 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { retrieve } from "@/lib/retrieval";
 import { recordStudySignalAsync } from "@/lib/study";
+import { recordRetrievalAsync } from "@/lib/capture";
 import type { ToolContext } from "@/lib/mcp/tools";
 
 /**
@@ -114,6 +115,14 @@ export const OPENAI_TOOLS = [
         tool: "search",
         resultCount: result.passages.length,
         topScore: result.debug.topCosine ?? null,
+      });
+
+      recordRetrievalAsync({
+        userId,
+        query,
+        courseIds: scoped ? [scoped] : null,
+        passages: result.passages,
+        debug: result.debug,
       });
 
       const admin = createAdminClient();

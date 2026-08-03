@@ -24,7 +24,9 @@
     "eval:study": "tsx evals/study.test.mts",
     "preflight:memory": "tsx --conditions=react-server --env-file=.env.local preflight/memory.mts",
     "eval:sweep": "tsx --env-file=.env.local evals/rerank-sweep.mts",
-    "preflight:changes": "tsx --conditions=react-server --env-file=.env.local preflight/changes.mts"
+    "preflight:changes": "tsx --conditions=react-server --env-file=.env.local preflight/changes.mts",
+    "capture": "tsx --conditions=react-server --env-file=.env.local tools/capture.mts",
+    "preflight:capture": "tsx --conditions=react-server --env-file=.env.local preflight/capture.mts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.4",

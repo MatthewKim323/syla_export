@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { loadChangeDigest } from "@/lib/changes";
 import { loadWorkload } from "@/lib/workload";
 import { loadStudyProfile, recordStudySignalAsync } from "@/lib/study";
+import { recordRetrievalAsync } from "@/lib/capture";
 
 /** Canvas wraps instructions in editor markup; only the prose is useful here. */
 function htmlToPlainText(html: string | null): string | null {
@@ -305,6 +306,14 @@ export const TOOLS: ToolDefinition[] = [
         tool: "search_course_materials",
         resultCount: result.passages.length,
         topScore: result.debug.topCosine ?? null,
+      });
+
+      recordRetrievalAsync({
+        userId,
+        query,
+        courseIds: ids,
+        passages: result.passages,
+        debug: result.debug,
       });
 
       return {

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { forgetStudyHistory } from "@/lib/study";
+import { forgetTraces } from "@/lib/capture";
 
 /**
  * Erase study history.
@@ -27,6 +28,9 @@ export async function DELETE() {
     .maybeSingle();
   if (!row) return NextResponse.json({ error: "No Syla account." }, { status: 404 });
 
-  await forgetStudyHistory(row.id as string);
+  // Both tables, one button. Captured retrieval traces hold the same
+  // questions from a different angle, and a forget control that leaves half of
+  // them behind is a worse lie than not offering one.
+  await Promise.all([forgetStudyHistory(row.id as string), forgetTraces(row.id as string)]);
   return NextResponse.json({ ok: true });
 }

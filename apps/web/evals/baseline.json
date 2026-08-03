@@ -1,37 +1,37 @@
 {
-  "recordedAt": "2026-08-02T06:28:49.833Z",
+  "recordedAt": "2026-08-03T18:45:10.231Z",
   "summary": {
     "questions": 35,
     "scored": 29,
-    "ndcg10": 0.9189,
-    "recall10": 0.8747,
-    "mrr": 0.9425,
-    "p3": 0.6322,
+    "ndcg10": 0.9114,
+    "recall10": 0.8644,
+    "mrr": 1,
+    "p3": 0.6724,
     "intentAccuracy": 1,
     "examPrepAccuracy": 1,
     "authorityAccuracy": 1,
     "emptyCorrectness": 1,
     "forbiddenViolations": 0,
-    "latencyP50": 1286,
-    "latencyP95": 2850,
-    "costUsdTotal": 0.00682,
-    "costUsdPerQuery": 0.000195
+    "latencyP50": 2530,
+    "latencyP95": 4064,
+    "costUsdTotal": 0.00887,
+    "costUsdPerQuery": 0.000254
   },
   "perQuestion": {
     "econ-subst-effect": {
-      "ndcg": 0.9173,
+      "ndcg": 0.3931,
       "recall": 0.5,
       "emptyOk": true,
       "intentOk": true
     },
     "econ-giffen": {
-      "ndcg": 1,
+      "ndcg": 0.834,
       "recall": 1,
       "emptyOk": true,
       "intentOk": true
     },
     "econ-elasticity": {
-      "ndcg": 0.9738,
+      "ndcg": 0.9828,
       "recall": 1,
       "emptyOk": true,
       "intentOk": true
@@ -49,7 +49,7 @@
       "intentOk": true
     },
     "econ-cost-function": {
-      "ndcg": 0.5077,
+      "ndcg": 0.3374,
       "recall": 1,
       "emptyOk": true,
       "intentOk": true
@@ -61,20 +61,20 @@
       "intentOk": true
     },
     "econ-budget-constraint": {
-      "ndcg": 0.8772,
+      "ndcg": 0.9197,
       "recall": 1,
       "emptyOk": true,
       "intentOk": true
     },
     "econ-expected-utility": {
-      "ndcg": 0.5788,
+      "ndcg": 0.9173,
       "recall": 0.5,
       "emptyOk": true,
       "intentOk": true
     },
     "econ-present-value": {
-      "ndcg": 1,
-      "recall": 1,
+      "ndcg": 0.9173,
+      "recall": 0.5,
       "emptyOk": true,
       "intentOk": true
     },
@@ -163,7 +163,7 @@
       "intentOk": true
     },
     "econ-grade-weight": {
-      "ndcg": 0.6653,
+      "ndcg": 0.9558,
       "recall": 1,
       "emptyOk": true,
       "intentOk": true
@@ -181,14 +181,14 @@
       "intentOk": true
     },
     "econ-exam-prep": {
-      "ndcg": 0.869,
-      "recall": 0.8,
+      "ndcg": 0.9186,
+      "recall": 0.9,
       "emptyOk": true,
       "intentOk": true
     },
     "econ-midterm1-practice": {
-      "ndcg": 0.5798,
-      "recall": 0.4,
+      "ndcg": 0.5759,
+      "recall": 0.5,
       "emptyOk": true,
       "intentOk": true
     },

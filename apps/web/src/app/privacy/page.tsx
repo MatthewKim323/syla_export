@@ -143,6 +143,13 @@ export default function PrivacyPage() {
             receives, and erase all of it there with one button. It is kept for 90 days. On the free
             plan it is not recorded at all.
           </p>
+          <p>
+            Separately, Syla keeps a copy of search queries and which documents came back, so that
+            when the search is changed it can be checked against real questions rather than only
+            the ones its author invented. These records hold the question, the files and page
+            numbers returned, and how confident the match was. They never hold the text of your
+            materials, and they are covered by the same erase button and deleted after 60 days.
+          </p>
         </Section>
 
         <Section title="Human access">
