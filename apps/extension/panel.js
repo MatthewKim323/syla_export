@@ -7,9 +7,21 @@
  * they move their header. A pill in a corner is the conventional place for a
  * helper and is never contested.
  *
- * Styled to their palette, not Syla's, except for one accent the student
- * chooses. On someone else's page a brand colour reads as an advert; matching
- * the host reads as infrastructure.
+ * Styled to their palette rather than Syla's. On someone else's page a brand
+ * colour reads as an advert; matching the host reads as infrastructure. The one
+ * exception is the mark, which is ours and is the only thing here that should
+ * look like us.
+ *
+ * It sits bottom-left. Bottom-right put it directly over ChatGPT's send and
+ * microphone buttons, and a helper that blocks the host application's primary
+ * action is worse than no helper. A fixed corner rather than docking to their
+ * composer, because anything that reads their DOM breaks the week they change
+ * it.
+ *
+ * The card is a picker, not a readout. Choosing which class an answer comes
+ * from is the only reason this exists; sync freshness and the next deadline are
+ * dashboard facts and were taking up two thirds of a floating card to say
+ * things nobody opened it to learn.
  *
  * Motion is hand-written rather than a library, because the extension ships raw
  * files with no build step and a reviewer can read every line. Everything
@@ -39,23 +51,24 @@
       }
     });
 
-  // Syla navy leads, per the brand rules in apps/web/AGENTS.md. The rest are
-  // a categorical choice for students who want the pill to read as theirs.
-  const ACCENTS = [
-    ["Syla navy", "#061a3b"],
-    ["Blue", "#2563eb"],
-    ["Violet", "#7c3aed"],
-    ["Emerald", "#059669"],
-    ["Amber", "#d97706"],
-    ["Rose", "#e11d48"],
-    ["Slate", "#475569"],
-  ];
+  // Packaged assets have to be addressed through the extension origin. Wrapped
+  // because a reloaded extension orphans this script, and an exception here
+  // would take the whole panel down rather than one image.
+  const asset = (name) => {
+    try {
+      return chrome.runtime.getURL(`icons/${name}`);
+    } catch {
+      return "";
+    }
+  };
+  const MARK_LIGHT = asset("icon32.png");
+  const MARK_DARK = asset("icon32-dark.png");
 
   const host = document.createElement("div");
   host.id = "syla-host";
   const root = host.attachShadow({ mode: "closed" });
 
-  root.innerHTML = `
+  root.innerHTML = (`
     <style>
       :host { all: initial; }
       * { box-sizing: border-box; }
@@ -119,13 +132,15 @@
       }
       .pill:hover { background: var(--bg-hover); transform: translateY(-1px); }
       .pill:active { transform: translateY(0) scale(0.985); }
-      .mark {
-        width: 22px; height: 22px; border-radius: 7px; flex: 0 0 auto;
-        background: var(--accent); color: #fff;
-        display: grid; place-items: center;
-        font-size: 12px; font-weight: 700; letter-spacing: -0.02em;
-        transition: background var(--base) ease;
-      }
+      /* The real mark, at its own scale, with no tile behind it. A logo set in
+         a filled square reads as an app icon pasted onto the page rather than
+         as the product's own mark. Two cuts because the drawn cube is near
+         black and disappears on ChatGPT's dark theme. */
+      .mark { width: 18px; height: 18px; flex: 0 0 auto; display: block; }
+      .mark-light { display: block; }
+      .mark-dark { display: none; }
+      .wrap.dark .mark-light { display: none; }
+      .wrap.dark .mark-dark { display: block; }
       .pill-label { font-weight: 500; white-space: nowrap; max-width: 190px;
                     overflow: hidden; text-overflow: ellipsis; }
       .dot { width: 6px; height: 6px; border-radius: 50%; background: #10a37f; flex: 0 0 auto; }
@@ -175,6 +190,13 @@
       }
       button.row:hover { background: var(--bg-hover); }
       .k { color: var(--muted); flex: 0 0 auto; }
+
+      /* The class list is the card, not a row that hides it. Picking which
+         class an answer comes from is the only reason this panel exists, and
+         putting it one click behind a collapsed row made the card a settings
+         table with the setting hidden. */
+      .picker-head { padding: 2px 10px 6px; }
+      .picker { max-height: 208px; overflow-y: auto; }
       .v { font-weight: 500; text-align: right; min-width: 0;
            overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .v.set { color: var(--accent); }
@@ -196,6 +218,8 @@
         transition: background var(--fast) ease;
       }
       .opt:hover { background: var(--bg-hover); }
+      .opt.on { background: var(--bg-hover); }
+      .opt.on .opt-title { font-weight: 600; }
       .opt .sub { color: var(--faint); font-size: 11.5px; }
       .opt-main { min-width: 0; }
       .opt-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -223,14 +247,6 @@
               gap: 8px; padding: 0 2px; color: var(--faint); font-size: 11.5px; }
 
       /* --- settings ------------------------------------------------------- */
-      .swatches { display: flex; gap: 7px; padding: 6px 10px 2px; flex-wrap: wrap; }
-      .swatch {
-        width: 22px; height: 22px; border-radius: 999px; flex: 0 0 auto;
-        border: 2px solid transparent; outline-offset: 2px;
-        transition: transform var(--fast) var(--spring);
-      }
-      .swatch:hover { transform: scale(1.12); }
-      .swatch.on { border-color: var(--text); }
       .seg { display: flex; gap: 5px; padding: 6px 10px 2px; }
       .seg button {
         flex: 1; padding: 6px 4px; border-radius: 8px; font-size: 11.5px;
@@ -274,15 +290,15 @@
       .fw-undo:hover { opacity: .85; }
 
       @media (prefers-reduced-motion: reduce) {
-        .card, .card .stagger, .menu, .pill, .icon-btn, .swatch { transition: none; }
-        .pill:hover, .swatch:hover { transform: none; }
+        .card, .card .stagger, .menu, .pill, .icon-btn { transition: none; }
+        .pill:hover { transform: none; }
       }
     </style>
 
-    <div class="wrap hidden bottom-right" id="wrap">
+    <div class="wrap hidden bottom-left" id="wrap">
       <div class="card" id="card">
         <div class="head stagger">
-          <span class="mark">S</span>
+          <img class="mark mark-light" alt="" src="__L__"><img class="mark mark-dark" alt="" src="__D__">
           <span class="title">Syla</span>
           <button class="icon-btn" id="settings-btn" title="Settings" aria-label="Settings">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
@@ -300,11 +316,8 @@
         <!-- main -->
         <div id="main">
           <div class="stagger">
-            <button class="row" id="course-row">
-              <span class="k">Class</span>
-              <span class="v" id="course-value">All classes<span class="chev">&#9662;</span></span>
-            </button>
-            <div class="menu" id="course-menu"><div><div class="menu-inner" id="course-list"></div></div></div>
+            <div class="picker-head k">Answer from</div>
+            <div class="picker" id="course-list"></div>
           </div>
 
           <div class="stagger">
@@ -332,10 +345,7 @@
 
         <!-- settings -->
         <div id="settings" hidden>
-          <div class="k" style="padding: 2px 10px 0">Accent</div>
-          <div class="swatches" id="swatches"></div>
-
-          <div class="k" style="padding: 10px 10px 0">Corner</div>
+          <div class="k" style="padding: 2px 10px 0">Corner</div>
           <div class="seg" id="positions">
             <button data-v="bottom-right">Bottom R</button>
             <button data-v="bottom-left">Bottom L</button>
@@ -366,12 +376,14 @@
       </div>
 
       <button class="pill" id="pill">
-        <span class="mark">S</span>
+        <img class="mark mark-light" alt="" src="__L__"><img class="mark mark-dark" alt="" src="__D__">
         <span class="pill-label" id="pill-label">Syla</span>
         <span class="dot" id="dot"></span>
       </button>
     </div>
-  `;
+  `)
+    .split("__L__").join(MARK_LIGHT)
+    .split("__D__").join(MARK_DARK);
 
   document.documentElement.appendChild(host);
 
@@ -380,15 +392,14 @@
     wrap: $("wrap"), card: $("card"), pill: $("pill"), pillLabel: $("pill-label"), dot: $("dot"),
     collapse: $("collapse"), settingsBtn: $("settings-btn"),
     main: $("main"), settings: $("settings"),
-    courseRow: $("course-row"), courseValue: $("course-value"),
-    courseMenu: $("course-menu"), courseList: $("course-list"),
+    courseList: $("course-list"),
     workRow: $("work-row"), workValue: $("work-value"),
     workMenu: $("work-menu"), workList: $("work-list"),
     scopeNote: $("scope-note"), syncValue: $("sync-value"),
     changesBlock: $("changes-block"), changesRow: $("changes-row"),
     changesValue: $("changes-value"), changesDot: $("changes-dot"),
     changesMenu: $("changes-menu"), changesList: $("changes-list"),
-    swatches: $("swatches"), positions: $("positions"), collapsedModes: $("collapsed-modes"),
+    positions: $("positions"), collapsedModes: $("collapsed-modes"),
     showRow: $("show-row"), showSwitch: $("show-switch"),
     farewell: $("farewell"), undo: $("undo"),
   };
@@ -426,6 +437,29 @@
     attributeFilter: ["class", "data-theme", "style"],
   });
 
+  /**
+   * The course code a student would actually say out loud.
+   *
+   * Canvas's `course_code` is whatever the registrar put in it, and at a real
+   * school that is "PSTAT 126 (section 200) - B - M26". Rendered whole it made
+   * the collapsed pill roughly five hundred pixels wide and pushed "Turn off"
+   * onto its own line inside the card.
+   *
+   * A department code followed by a course number is the part that identifies
+   * the class; everything after it is section, instructor, and term, which the
+   * student already knows because they are the one enrolled. When nothing
+   * matches, the text is cut at the first separator rather than mangled, so an
+   * unusual code degrades to something shorter instead of something wrong.
+   */
+  const shortCode = (raw) => {
+    if (!raw) return "";
+    const code = String(raw).trim();
+    const m = code.match(/^([A-Za-z]{2,8})\s*[- ]?\s*(\d{1,3}[A-Za-z]{0,2})\b/);
+    if (m) return `${m[1].toUpperCase()} ${m[2].toUpperCase()}`;
+    const cut = code.split(/\s+[-–—]\s+|\s*[(:]/)[0].trim();
+    return cut.length > 2 && cut.length < code.length ? cut : code;
+  };
+
   const relative = (iso) => {
     if (!iso) return null;
     const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
@@ -458,8 +492,10 @@
     // Only set when the student has chosen one, so the stylesheet's own default
     // wins and dark mode keeps its lifted tone instead of being overridden with
     // a navy nobody can see.
-    if (prefs().accent) el.wrap.style.setProperty("--accent", prefs().accent);
-    else el.wrap.style.removeProperty("--accent");
+    // The accent is Syla's, not a preference. A stored value from the version
+    // that offered swatches is deliberately ignored rather than migrated, so
+    // nobody is left on the pre-navy blue by accident.
+    el.wrap.style.removeProperty("--accent");
     const position = prefs().position || "bottom-right";
     el.wrap.classList.remove("bottom-right", "bottom-left", "top-right");
     el.wrap.classList.add(position);
@@ -467,8 +503,7 @@
     const course = state.courses.find((c) => c.id === state.activeCourseId);
     const work = state.assignments.find((a) => a.id === state.activeAssignmentId);
 
-    el.courseValue.innerHTML = `${course ? course.code : "All classes"}<span class="chev">&#9662;</span>`;
-    el.courseValue.classList.toggle("set", Boolean(course));
+    renderCourses();
     el.workValue.innerHTML = `${work ? work.title : "Nothing"}<span class="chev">&#9662;</span>`;
     el.workValue.classList.toggle("set", Boolean(work));
 
@@ -481,13 +516,13 @@
         ? `${state.nextDeadline.title} · ${dueIn(state.nextDeadline.dueAt)}`
         : "Nothing due";
     } else {
-      el.pillLabel.textContent = work ? work.title : course ? course.code : "Syla";
+      el.pillLabel.textContent = course ? shortCode(course.code) : "Every class";
     }
 
     el.scopeNote.textContent = work
       ? `Answers centre on ${work.title}`
       : course
-        ? `Answers use ${course.code}`
+        ? `Answers use ${shortCode(course.code)}`
         : "Answers use every class";
 
     const synced = relative(state.lastSyncedAt);
@@ -517,22 +552,8 @@
   }
 
   function renderSettings() {
-    const accent = prefs().accent || "#061a3b";
-    el.swatches.innerHTML = "";
-    for (const [name, hex] of ACCENTS) {
-      const b = document.createElement("button");
-      b.className = `swatch${hex === accent ? " on" : ""}`;
-      b.style.background = hex;
-      b.title = name;
-      b.setAttribute("aria-label", name);
-      b.addEventListener("click", (e) => {
-        e.stopPropagation();
-        savePrefs({ accent: hex });
-      });
-      el.swatches.appendChild(b);
-    }
     for (const [group, key, fallback] of [
-      [el.positions, "position", "bottom-right"],
+      [el.positions, "position", "bottom-left"],
       [el.collapsedModes, "collapsed", "course"],
     ]) {
       const current = prefs()[key] || fallback;
@@ -578,7 +599,6 @@
   }
 
   function closeMenus() {
-    el.courseMenu.classList.remove("open");
     el.workMenu.classList.remove("open");
     el.changesMenu.classList.remove("open");
   }
@@ -634,32 +654,36 @@
   });
 
   // --- class ----------------------------------------------------------------
-  el.courseRow.addEventListener("click", (e) => {
-    e.stopPropagation();
-    const wasOpen = el.courseMenu.classList.contains("open");
-    closeMenus();
-    if (wasOpen) return;
-
+  /**
+   * Drawn on every render rather than built inside a click handler.
+   *
+   * The list is the card, so it has to be correct the moment the card opens and
+   * stay correct after a pick, which a handler that populates on click cannot
+   * do without re-running itself.
+   */
+  function renderCourses() {
     el.courseList.innerHTML = "";
-    for (const c of [{ id: null, code: "All classes" }, ...(state?.courses ?? [])]) {
+    for (const c of [...(state?.courses ?? []), { id: null, code: "Every class" }]) {
       const b = document.createElement("button");
-      b.className = "opt";
       const selected = (c.id ?? null) === (state.activeCourseId ?? null);
-      b.innerHTML = `<span class="opt-main opt-title">${escape(c.code)}</span>${
+      b.className = `opt${selected ? " on" : ""}`;
+      b.setAttribute("role", "radio");
+      b.setAttribute("aria-checked", selected ? "true" : "false");
+      b.innerHTML = `<span class="opt-main opt-title">${escape(shortCode(c.code))}</span>${
         selected ? '<span class="tick">&#10003;</span>' : ""
       }`;
       b.addEventListener("click", async (ev) => {
         ev.stopPropagation();
-        closeMenus();
         state.activeCourseId = c.id ?? null;
+        // Picking a class clears the assignment: a piece of work in the class
+        // you just left is not a scope anybody asked for.
         state.activeAssignmentId = null;
         render();
         await ask({ type: "syla:updatePanel", body: { courseId: c.id ?? null } });
       });
       el.courseList.appendChild(b);
     }
-    el.courseMenu.classList.add("open");
-  });
+  }
 
   // --- working on -----------------------------------------------------------
   el.workRow.addEventListener("click", (e) => {

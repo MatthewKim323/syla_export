@@ -114,4 +114,8 @@ for (const size of [16, 32, 48, 128]) {
   await sharp(await square(mark, size, 0.08)).toFile(resolve(EXT, `icon${size}.png`));
 }
 
+// The in-page panel renders on ChatGPT's dark theme, where the mark as drawn is
+// invisible for the reason above. Only 32 is needed: the panel shows it once.
+await sharp(await square(markOnDark, 32, 0.08)).toFile(resolve(EXT, "icon32-dark.png"));
+
 console.log("icons written to apps/web/public and apps/extension/icons");

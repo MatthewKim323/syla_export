@@ -64,13 +64,22 @@ check("assignments can be picked", source.includes('type: "syla:updatePanel"') &
 check("picking one prefills rather than sends", source.includes("prefillComposer") && !/form\.requestSubmit|click\(\)/.test(source));
 check("prefill failure is survivable", /catch\s*{[^}]*context is set/.test(source));
 check("assignment titles are escaped before innerHTML", source.includes("function escape("));
-check("accent is applied as a CSS variable, not injected markup", source.includes('setProperty("--accent"'));
+// The swatch palette is gone: the accent is Syla's, not a preference. What
+// still matters is that a value stored by the older version cannot reach the
+// stylesheet, since that string was written straight into it.
+check("a stored accent can no longer reach the stylesheet", !source.includes('setProperty("--accent"'));
+check("and the swatch palette is gone with it", !/const ACCENTS\s*=/.test(source));
 check("preferences persist to the account", source.includes('body: { prefs:'));
 check("settings panel exists", source.includes("showSettings"));
 check("motion is transform and opacity only", !/transition:[^;]*\b(width|height|top|left|margin)\b/.test(source));
 check("respects reduced motion", source.includes("prefers-reduced-motion"));
 check("collapsed by default", /let open = false/.test(source));
-check("sits bottom right", /right:\s*20px/.test(source) && /bottom:\s*20px/.test(source));
+// Bottom-right put the pill directly over ChatGPT's send and microphone
+// buttons. A helper that blocks the host's primary action is worse than none.
+check("sits bottom left, clear of the composer", /class="wrap hidden bottom-left"/.test(source));
+check("the course code is shortened before it is shown", source.includes("shortCode("));
+check("the class list is the card, not a row that hides it", source.includes('class="picker"'));
+check("the mark is the real logo, not a letter in a tile", source.includes("chrome.runtime.getURL"));
 check("follows ChatGPT's theme, not the OS alone", source.includes('classList.contains("dark")'));
 check("and watches for their theme changing", source.includes("MutationObserver"));
 check("uses a closed shadow root", source.includes('attachShadow({ mode: "closed" })'));
