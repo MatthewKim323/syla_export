@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
-import { Check, Loader2, Sparkles } from "lucide-react";
+import { Check, Loader2 } from "lucide-react";
 
 export default function WaitlistPage() {
   const [email, setEmail] = useState("");
@@ -24,12 +25,14 @@ export default function WaitlistPage() {
   return (
     <div className="aurora grid min-h-dvh place-items-center px-6">
       <div className="w-full max-w-md">
-        <div className="mb-7 flex items-center gap-2.5">
-          <span className="grid h-8 w-8 place-items-center rounded-xl bg-accent text-white">
-            <Sparkles size={16} />
-          </span>
-          <span className="text-[17px] font-semibold tracking-[-0.01em]">Syla</span>
-        </div>
+        <Image
+          src="/wordmark@2x.png"
+          alt="Syla"
+          width={516}
+          height={192}
+          priority
+          className="mb-7 h-[34px] w-auto"
+        />
 
         {state === "done" ? (
           <div className="glass-strong rounded-2xl p-6">

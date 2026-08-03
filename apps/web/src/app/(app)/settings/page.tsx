@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Activity, BookOpen, ShieldCheck } from "lucide-react";
+import { Activity, BookOpen, Download, ShieldCheck } from "lucide-react";
 import { SUBSCRIPTION_STATUS, TIER_LABEL, meaning } from "@syla/core";
 import { getAccount, timeAgo } from "@/lib/queries";
 import { describeTool, loadActivity } from "@/lib/activity";
@@ -149,6 +149,34 @@ export default async function SettingsPage() {
                   How Syla handles your data
                 </Link>
               </p>
+            </div>
+          </div>
+        </Card>
+      </Section>
+
+      <Section
+        title="Export"
+        description="Everything Syla holds for you, as one JSON file: classes, deadlines, announcements, lecture notes, and this activity log."
+      >
+        <Card>
+          <div className="flex items-start gap-3">
+            <Download size={16} className="mt-0.5 shrink-0 text-ink-faint" />
+            <div className="min-w-0 flex-1">
+              <p className="text-[13px] leading-relaxed text-ink-soft">
+                Course files themselves are not included. They belong to your institution and stay
+                available in Canvas, so putting a second copy in an export would be a liability
+                rather than a service.
+              </p>
+              {/* A plain anchor, not fetch-and-blob. The endpoint already sets
+                  Content-Disposition, and the browser's own download is more
+                  reliable than anything reimplemented on top of it. */}
+              <a
+                href="/api/me/export"
+                download
+                className="mt-3 inline-flex h-[36px] items-center gap-1.5 rounded-full border border-line bg-card px-4 text-[13px] font-medium text-ink transition hover:bg-surface-2"
+              >
+                <Download size={13} /> Download my data
+              </a>
             </div>
           </div>
         </Card>

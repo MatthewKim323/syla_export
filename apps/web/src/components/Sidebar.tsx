@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -148,9 +149,17 @@ export function Sidebar({
           style={{ pointerEvents: collapsed ? "none" : "auto" }}
         >
           <Link href="/" className="flex items-center gap-2.5" aria-label="Syla home">
-            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-accent text-white">
-              <Sparkles size={15} />
-            </span>
+            {/* The mark carries its own form, so it is not set in a coloured
+                tile. A logo inside a filled square reads as an app icon pasted
+                into a sidebar rather than as the product's own mark. */}
+            <Image
+              src="/icon-64.png"
+              alt=""
+              width={26}
+              height={26}
+              className="shrink-0"
+              priority
+            />
             <span className="text-[15px] font-semibold tracking-[-0.01em]">Syla</span>
           </Link>
         </motion.div>

@@ -1,8 +1,9 @@
 "use client";
 
 import { Suspense, useState } from "react";
+import Image from "next/image";
 import { useSearchParams } from "next/navigation";
-import { Loader2, MailCheck, Sparkles } from "lucide-react";
+import { Loader2, MailCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
 type State = { kind: "idle" } | { kind: "sending" } | { kind: "sent" } | { kind: "error"; message: string };
@@ -90,12 +91,16 @@ function LoginForm() {
   return (
     <div className="aurora grid min-h-dvh place-items-center px-6">
       <div className="w-full max-w-sm">
-        <div className="mb-7 flex items-center gap-2.5">
-          <span className="grid h-8 w-8 place-items-center rounded-xl bg-accent text-white">
-            <Sparkles size={16} />
-          </span>
-          <span className="text-[17px] font-semibold tracking-[-0.01em]">Syla</span>
-        </div>
+        {/* The drawn lockup rather than a mark beside typed text. This is the
+            first screen anybody sees, and the one place worth the bytes. */}
+        <Image
+          src="/wordmark@2x.png"
+          alt="Syla"
+          width={516}
+          height={192}
+          priority
+          className="mb-7 h-[34px] w-auto"
+        />
 
         {state.kind === "sent" ? (
           <div className="glass-strong rounded-2xl p-6">
