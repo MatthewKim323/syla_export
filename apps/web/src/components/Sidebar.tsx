@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { LayoutGroup, motion } from "motion/react";
 import {
+  Activity,
   BookOpen,
   ChevronLeft,
   LayoutGrid,
@@ -21,6 +22,8 @@ import type { RailTerm } from "@/lib/queries";
 const NAV = [
   { href: "/", label: "Semester", icon: LayoutGrid, exact: true },
   { href: "/courses", label: "Courses", icon: BookOpen },
+  // Where the counts went when the semester page stopped opening with them.
+  { href: "/health", label: "Health", icon: Activity },
   { href: "/connections", label: "Connections", icon: Plug },
 ];
 
