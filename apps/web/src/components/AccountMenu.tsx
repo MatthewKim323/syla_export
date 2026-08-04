@@ -54,6 +54,11 @@ export function AccountMenu({
   const [signingOut, setSigningOut] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const [anchor, setAnchor] = useState<{ left: number; bottom: number } | null>(null);
+  // The menu is portalled out of `wrap`, so closing on an outside click has to
+  // know about both elements. Without this the handler treats every click on a
+  // menu item as an outside click, closes on mousedown, and unmounts the link
+  // before the click can land on it — which is exactly how the items went dead.
+  const menu = useRef<HTMLDivElement>(null);
 
   // Read when the menu opens rather than synced from an effect on mount.
   // Touching localStorage during render makes the server and client disagree on
@@ -75,7 +80,9 @@ export function AccountMenu({
   useEffect(() => {
     if (!open) return;
     function onDown(e: MouseEvent) {
-      if (!wrap.current?.contains(e.target as Node)) setOpen(false);
+      const target = e.target as Node;
+      if (wrap.current?.contains(target) || menu.current?.contains(target)) return;
+      setOpen(false);
     }
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") setOpen(false);
@@ -128,6 +135,7 @@ export function AccountMenu({
       {open && anchor && createPortal(
         <div
           role="menu"
+          ref={menu}
           style={{ left: anchor.left, bottom: anchor.bottom }}
           className="syla-unfurl fixed z-50 w-[252px] overflow-hidden rounded-[14px] border border-line bg-card p-1.5 shadow-[var(--shadow-lift)]"
         >
