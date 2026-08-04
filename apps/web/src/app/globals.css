@@ -907,8 +907,12 @@ body {
 
   /* The takeaway sentence. Set in ink rather than ink-soft, because it is the
    * line a student reads if they read nothing else in the entry. */
+  /* The takeaway. Heavier than the bullets so the eye lands here first, but
+   * only 550: pushing it to bold would fight the **term** bolding inside the
+   * bullets, and two things shouting is the same as neither. */
   .note-lead {
     color: var(--color-ink);
+    font-weight: 550;
     margin: 0;
   }
 
@@ -920,12 +924,15 @@ body {
     margin: 9px 0 0;
     padding: 0;
   }
+  /* Detail. Lighter and a step smaller than the lead, so the two read as
+   * different levels rather than as one long block. */
   .note-points > li {
     position: relative;
     padding-left: 17px;
-    margin-top: 5px;
+    margin-top: 6px;
     font-size: 15.5px;
     line-height: 1.62;
+    color: var(--color-ink-soft);
   }
   .note-points > li::before {
     content: "";
@@ -1091,38 +1098,46 @@ body {
 /* The arc.
  *
  * The steps are ordered and that order is the content, but saying so does not
- * require numbering it. Numbered circles on a rail read as a process diagram:
- * a roadmap, a wizard, something you are being walked through. A note is not
- * that. It is a page you scan, and the sequence is already carried by the
- * sequence.
+ * require numbering it. Numbered circles on a rail read as a process diagram.
+ * A note is a page you scan, and the sequence is carried by the sequence.
  *
- * So: headings in order, space between them, nothing in the margin. Which is
- * what a person writing notes by hand does, and what Granola does, and it is
- * enough.
+ * What the sequence does need is headings you can actually see. Readers scan
+ * pages in a layer cake: fixate on a heading, skip the body, drop in only
+ * where a heading catches them. It is the most effective scanning pattern
+ * there is and the one a student uses the night before an exam, but it only
+ * works when headings stand out from the text around them.
+ *
+ * These were 17px against 16.5px body. Half a pixel of size contrast, with
+ * weight left to carry the whole hierarchy alone, which it cannot: the
+ * typographic rule of thumb is that one or two points of difference reads as
+ * no difference. Hence 22px, and hence the space.
  */
 @layer components {
   .note-arc > section {
-    margin-top: 32px;
+    /* Space above a heading is what marks it as a structural break, and it
+     * matters about as much as the size does. */
+    margin-top: 50px;
   }
   .note-arc > section:first-child {
-    margin-top: 24px;
+    margin-top: 30px;
   }
   .note-step-head {
-    font-size: 17px;
-    font-weight: 650;
-    line-height: 1.38;
-    letter-spacing: -0.014em;
+    font-family: var(--font-display, var(--font-sans));
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.28;
+    letter-spacing: -0.021em;
     color: var(--color-ink);
-    margin: 0 0 5px;
+    margin: 0 0 8px;
     scroll-margin-top: 24px;
     text-wrap: balance;
   }
-  /* The connective sentence. Quiet, and not italic: italics would read as an
-   * aside when this is meant to be part of the flow. */
+  /* The connective sentence. Pushed further back than the body so it reads as
+   * the bridge you cross rather than something competing with the heading. */
   .note-why {
-    margin: 0 0 7px;
-    font-size: 14px;
-    line-height: 1.55;
+    margin: 0 0 9px;
+    font-size: 13.5px;
+    line-height: 1.5;
     color: var(--color-ink-faint);
   }
 }
