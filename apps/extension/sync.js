@@ -224,6 +224,108 @@ async function sylaSendFile({ token, artifactId, bytes }) {
   return processed.body;
 }
 
+/**
+ * How much of a dataset to read before stopping.
+ *
+ * Enough for a header and a couple of hundred rows, which is all the profiler
+ * uses. One real course holds 1080MB of csv across twelve files and the largest
+ * is 659MB; at this cap the whole course costs about 768KB to describe.
+ */
+const SYLA_HEAD_BYTES = 64 * 1024;
+
+/**
+ * Read the beginning of a file and abandon the rest.
+ *
+ * Deliberately not a Range request. Canvas redirects file downloads to signed
+ * storage URLs whose support for ranges varies by institution and provider, and
+ * a request that is silently answered in full is indistinguishable from one
+ * that was honoured until the bytes arrive. Reading the stream and cancelling
+ * works the same way everywhere: the connection closes once we stop pulling.
+ */
+async function sylaFetchFileHead({ origin, canvasId, fallbackUrl }) {
+  let url = fallbackUrl;
+  try {
+    const meta = await fetch(`${origin}/api/v1/files/${canvasId}`, {
+      credentials: "include",
+      headers: { Accept: "application/json" },
+    });
+    if (meta.ok) {
+      const json = await meta.json();
+      if (json.url) url = json.url;
+    }
+  } catch {
+    /* fall back to the stored url */
+  }
+  if (!url) return { error: "no url for file" };
+
+  try {
+    const res = await fetch(url, { credentials: "include" });
+    if (!res.ok) return { error: `download HTTP ${res.status}` };
+    if (!res.body) return { error: "no response body" };
+
+    const reader = res.body.getReader();
+    const parts = [];
+    let read = 0;
+    while (read < SYLA_HEAD_BYTES) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      parts.push(value);
+      read += value.length;
+    }
+    // Truncated only if we stopped early. A small file read to the end is not
+    // truncated, and saying otherwise would make its exact row count an
+    // estimate for no reason.
+    let truncated = read >= SYLA_HEAD_BYTES;
+    if (truncated) await reader.cancel().catch(() => {});
+
+    const buf = new Uint8Array(read);
+    let at = 0;
+    for (const part of parts) {
+      buf.set(part.subarray(0, Math.min(part.length, read - at)), at);
+      at += part.length;
+      if (at >= read) break;
+    }
+    // Lossy on purpose: a cut in the middle of a multi-byte character produces
+    // a replacement char in one field of the final row, and the profiler drops
+    // that row anyway.
+    return { head: new TextDecoder("utf-8", { fatal: false }).decode(buf), truncated };
+  } catch (e) {
+    return { error: `download threw: ${e.message}` };
+  }
+}
+
+/** Describe datasets without ingesting them. */
+async function sylaProfileDatasets({ origin, token, label, needHeads, on }) {
+  let profiled = 0;
+  for (const [i, file] of needHeads.entries()) {
+    on({ type: "file", label, index: i + 1, total: needHeads.length, title: file.title });
+    try {
+      const head = await sylaFetchFileHead({
+        origin,
+        canvasId: file.canvasId,
+        fallbackUrl: file.sourceUrl,
+      });
+      if (head.error) continue;
+
+      const res = await sylaReadResponse(
+        await fetch(`${globalThis.SYLA_API}/api/artifacts/profile`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            artifactId: file.artifactId,
+            head: head.head,
+            truncated: head.truncated,
+          }),
+        })
+      );
+      if (res.ok && res.body?.status === "parsed") profiled += 1;
+    } catch {
+      // A dataset Syla cannot describe is the state it was already in.
+    }
+  }
+  return profiled;
+}
+
 async function sylaUploadFiles({ tabId, origin, token, label, needFiles, on }) {
   let parsed = 0;
   let chunks = 0;
@@ -356,6 +458,13 @@ async function sylaRunSync({ token, selected, tabId, origin, on = () => {} }) {
         summary.synced += 1;
         if (body.needFiles?.length) {
           await sylaUploadFiles({ tabId, origin, token, label, needFiles: body.needFiles, on });
+        }
+        // Only with a granted origin. The head read streams and cancels, which
+        // the injected-script path cannot do: it has to return a serialisable
+        // value, so it would have to buffer the whole 659MB to hand back a
+        // prefix of it, which is the exact thing this avoids.
+        if (origin && body.needHeads?.length) {
+          await sylaProfileDatasets({ origin, token, label, needHeads: body.needHeads, on });
         }
       } else {
         summary.errors.push(`${label}: ${body.error ?? res.status}`);

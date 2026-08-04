@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import {
   IngestPayload,
   courseSyncAllowed,
+  isDelimitedDataset,
   limitsFor,
   maxFileBytes,
   shouldExtractContent,
@@ -278,6 +279,13 @@ export async function POST(request: NextRequest) {
       title: string;
       sourceUrl: string | null;
     }[] = [];
+    /** Datasets to describe rather than ingest. Same shape, different endpoint. */
+    const needHeads: {
+      artifactId: string;
+      canvasId: string;
+      title: string;
+      sourceUrl: string | null;
+    }[] = [];
     if (payload.files.length) {
       const capacity = limits.maxArtifactsPerCourse - counts.artifacts;
       const accepted = payload.files.slice(0, Math.max(capacity, 0));
@@ -366,6 +374,33 @@ export async function POST(request: NextRequest) {
         );
       }
 
+      // Datasets are excluded from extraction on purpose and were therefore
+      // invisible. Their shape is not: the extension reads the first few tens
+      // of kilobytes of each and /api/artifacts/profile turns that into a
+      // description of the columns. Requested only once per file, because
+      // `raw_content` being null is what marks one as unprofiled.
+      {
+        const { data: unprofiled } = await admin
+          .from("artifacts")
+          .select("id, canvas_id, title, source_url, mime")
+          .eq("user_id", userId)
+          .eq("course_id", courseId)
+          .eq("parse_status", "skipped")
+          .is("raw_content", null)
+          .in("canvas_id", accepted.map((f) => f.canvasId));
+
+        needHeads.push(
+          ...(unprofiled ?? [])
+            .filter((r) => isDelimitedDataset(r.mime as string | null, r.title as string))
+            .map((r) => ({
+              artifactId: r.id as string,
+              canvasId: r.canvas_id as string,
+              title: r.title as string,
+              sourceUrl: r.source_url as string | null,
+            }))
+        );
+      }
+
       if (accepted.length < payload.files.length) {
         payload.warnings.push(
           `${payload.files.length - accepted.length} files skipped: ${tier} plan indexes ` +
@@ -413,6 +448,7 @@ export async function POST(request: NextRequest) {
         courseId,
         syncRunId: run?.id ?? null,
         needFiles,
+        needHeads,
         changesDetected,
         counts,
         warnings: payload.warnings,

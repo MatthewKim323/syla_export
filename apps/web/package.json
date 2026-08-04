@@ -10,7 +10,7 @@
     "eval": "tsx --conditions=react-server --env-file=.env.local evals/run.mts",
     "eval:router": "tsx evals/router.test.mts",
     "eval:metrics": "tsx evals/metrics.test.mts",
-    "eval:all": "pnpm eval:types && pnpm eval:metrics && pnpm eval:math && pnpm eval:schedule && pnpm eval:panel && pnpm eval:changes && pnpm eval:workload && pnpm eval:study && pnpm eval:sources && pnpm eval:router && pnpm eval",
+    "eval:all": "pnpm eval:types && pnpm eval:metrics && pnpm eval:math && pnpm eval:schedule && pnpm eval:panel && pnpm eval:changes && pnpm eval:workload && pnpm eval:study && pnpm eval:sources && pnpm eval:dataset && pnpm eval:router && pnpm eval:toolchoice && pnpm eval",
     "eval:types": "tsc -p evals/tsconfig.json",
     "eval:changes": "tsx evals/changes.test.mts",
     "eval:workload": "tsx evals/workload.test.mts",
@@ -28,7 +28,10 @@
     "capture": "tsx --conditions=react-server --env-file=.env.local tools/capture.mts",
     "preflight:capture": "tsx --conditions=react-server --env-file=.env.local preflight/capture.mts",
     "preflight:wrongclass": "tsx --conditions=react-server --env-file=.env.local preflight/wrongclass.mts",
-    "eval:sources": "tsx evals/sources.test.mts"
+    "eval:sources": "tsx evals/sources.test.mts",
+    "eval:toolchoice": "tsx --conditions=react-server --env-file=.env.local evals/toolchoice.test.mts",
+    "eval:dataset": "tsx evals/dataset.test.mts",
+    "preflight:dataset": "tsx --conditions=react-server --env-file=.env.local preflight/dataset.mts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.4",
