@@ -13,6 +13,12 @@
 -- `unembedded` is the other half of the same question. A chunk without an
 -- embedding is text Syla holds and cannot find semantically, which is a
 -- recoverable state with a button behind it, not a permanent one.
+-- The two new columns are appended rather than slotted in beside the counts
+-- they belong with. `create or replace view` can only add columns at the end:
+-- putting `failed` next to `skipped`, where it reads better, fails outright
+-- with "cannot change name of view column". Dropping and recreating instead
+-- would take every dependent object with it, which is a much worse trade for
+-- the sake of column order in a file nobody reads. Consumers select by name.
 create or replace view course_stats
 with (security_invoker = true) as
 select
@@ -21,9 +27,9 @@ select
   count(distinct a.id) filter (where a.parse_status = 'parsed')  as materials,
   count(distinct a.id) filter (where a.parse_status = 'pending') as pending,
   count(distinct a.id) filter (where a.parse_status = 'skipped') as skipped,
-  count(distinct a.id) filter (where a.parse_status = 'failed')  as failed,
   count(distinct ch.id)                                          as chunks,
   count(distinct ch.id) filter (where ch.embedding is not null)  as embedded,
+  count(distinct a.id) filter (where a.parse_status = 'failed')  as failed,
   count(distinct ch.id) filter (where ch.embedding is null)      as unembedded
 from courses c
 left join artifacts a on a.course_id = c.id
