@@ -32,9 +32,12 @@
     "eval:toolchoice": "tsx --conditions=react-server --env-file=.env.local evals/toolchoice.test.mts",
     "eval:dataset": "tsx evals/dataset.test.mts",
     "preflight:dataset": "tsx --conditions=react-server --env-file=.env.local preflight/dataset.mts",
-    "eval:collector": "tsx evals/collector.test.mts"
+    "eval:collector": "tsx evals/collector.test.mts",
+    "note": "tsx --conditions=react-server --env-file=.env.local tools/generate-note.mts",
+    "preflight:admission": "tsx --conditions=react-server --env-file=.env.local preflight/admission.mts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^0.115.0",
     "@supabase/ssr": "^0.12.4",
     "@supabase/supabase-js": "^2.111.0",
     "@syla/core": "workspace:^",
@@ -43,6 +46,7 @@
     "lucide-react": "^1.28.0",
     "motion": "^12.43.0",
     "next": "16.2.12",
+    "pdf-lib": "^1.17.1",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "server-only": "^0.0.1",
