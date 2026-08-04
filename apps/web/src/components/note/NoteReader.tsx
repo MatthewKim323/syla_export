@@ -125,56 +125,49 @@ export function NoteReader({
       </p>
 
       {note.arc.length > 0 && (
-        <ol className="note-arc">
+        <div className="note-arc">
           {note.arc.map((step, i) => (
-            <li key={i} className={`note-step ${step.mustKnow ? "" : "layer-optional"}`}>
-              {/* The number is not decoration. It is the claim the section makes:
-                  that this comes after that one, and that reading them out of
-                  order will not work. */}
-              <span className="note-step-n" aria-hidden>
-                {i + 1}
-              </span>
-              <div className="note-step-body">
-                {/* Why this step follows the last. The slides never say this,
-                    which is exactly why it is the most valuable line here. */}
-                {step.why && <p className="note-why">{step.why}</p>}
-                <h3 id={`step-${i + 1}`} className="note-step-head">
-                  <RichText>{step.heading}</RichText>
-                  {cite(step.pages)}
-                </h3>
-                <p className="note-lead">
-                  <RichText>{step.lead}</RichText>
-                </p>
-                {step.points.length > 0 && (
-                  <ul className="note-points">
-                    {step.points.map((point, j) => (
-                      <li key={j}>
-                        <RichText>{point}</RichText>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {step.formula && (
-                  <>
-                    <Equation latex={step.formula.latex} />
-                    {step.formula.variables.length > 0 && (
-                      <dl className="note-vars">
-                        {step.formula.variables.map((v) => (
-                          <div key={v.symbol}>
-                            <dt>
-                              <Equation latex={v.symbol} display={false} />
-                            </dt>
-                            <dd>{v.meaning}</dd>
-                          </div>
-                        ))}
-                      </dl>
-                    )}
-                  </>
-                )}
-              </div>
-            </li>
+            <section key={i} className={step.mustKnow ? "" : "layer-optional"}>
+              <h3 id={`step-${i + 1}`} className="note-step-head">
+                <RichText>{step.heading}</RichText>
+                {cite(step.pages)}
+              </h3>
+              {/* What this step needs from the last one. The slides never say
+                  it, which is why it is here at all. Set quietly: it is the
+                  bridge you cross, not the thing you came for. */}
+              {step.why && <p className="note-why">{step.why}</p>}
+              <p className="note-lead">
+                <RichText>{step.lead}</RichText>
+              </p>
+              {step.points.length > 0 && (
+                <ul className="note-points">
+                  {step.points.map((point, j) => (
+                    <li key={j}>
+                      <RichText>{point}</RichText>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {step.formula && (
+                <>
+                  <Equation latex={step.formula.latex} />
+                  {step.formula.variables.length > 0 && (
+                    <dl className="note-vars">
+                      {step.formula.variables.map((v) => (
+                        <div key={v.symbol}>
+                          <dt>
+                            <Equation latex={v.symbol} display={false} />
+                          </dt>
+                          <dd>{v.meaning}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  )}
+                </>
+              )}
+            </section>
           ))}
-        </ol>
+        </div>
       )}
 
       {note.concepts.length > 0 && (

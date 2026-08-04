@@ -184,6 +184,10 @@
   --shadow-card-v: 0 1px 2px rgba(26, 25, 23, 0.04), 0 16px 38px -28px rgba(26, 25, 23, 0.2);
   --shadow-lift-v: 0 1px 2px rgba(26, 25, 23, 0.05), 0 26px 52px -32px rgba(26, 25, 23, 0.26);
   --shadow-glass-v: 0 1px 0 rgba(255, 255, 255, 0.6) inset, 0 18px 44px -26px rgba(26, 25, 23, 0.3);
+  /* The nav pill, once it has a background. Tighter and closer to the surface
+   * than shadow-card: it is 8px off the top of the viewport, not floating over
+   * a page. */
+  --shadow-nav: 0 1px 2px rgba(26, 25, 23, 0.04), 0 6px 20px rgba(26, 25, 23, 0.06);
 
   /* Surfaces that are not colours: used by the note reader and the skeleton. */
   --eq-bg: #f7f6f2;
@@ -260,6 +264,9 @@
     --shadow-card-v: 0 1px 2px rgba(0, 0, 0, 0.3), 0 16px 38px -28px rgba(0, 0, 0, 0.6);
     --shadow-lift-v: 0 1px 2px rgba(0, 0, 0, 0.35), 0 26px 52px -32px rgba(0, 0, 0, 0.7);
     --shadow-glass-v: 0 1px 0 rgba(240, 238, 233, 0.06) inset, 0 18px 44px -26px rgba(0, 0, 0, 0.7);
+  --shadow-nav: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 20px rgba(0, 0, 0, 0.45);
+    /* Black, and heavier. A shadow tuned for paper is invisible on near-black. */
+    --shadow-nav: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 20px rgba(0, 0, 0, 0.45);
 
     --eq-bg: #1e1d1c;
     --trap-bg: #2a2116;
@@ -475,6 +482,69 @@ body {
     border-radius: 50%;
     background: radial-gradient(58% 52% at 50% 44%, var(--stage-glow), transparent 72%);
     filter: blur(44px);
+  }
+
+  /* The nav pill.
+   *
+   * Reverse-engineered off Granola, and the interesting part is what does *not*
+   * happen: the geometry never changes. The bar is a pill at radius 9999px from
+   * the first frame, and scrolling only fades in a background, a border, and a
+   * shadow. Nothing animates width, radius, height or position, so there is no
+   * layout shift, no reflow, and nothing for the compositor to do but paint
+   * three cheap properties. Animating the shape instead — which is the obvious
+   * way to build "it turns into a pill" — janks on every scroll and moves the
+   * links under the cursor.
+   *
+   * The overhang is the other trick. The pill is 1rem wider than its content
+   * box, pulled back out with a matching negative margin and padding, so its
+   * fill extends past the logo and the button without the content column
+   * shifting. That is why the pill looks like it was drawn around the content
+   * rather than the content being crammed into a pill.
+   *
+   * Below the pill breakpoint it is not a pill at all: it goes full bleed with
+   * a bottom hairline, because an inset floating pill on a 390px screen spends
+   * a sixth of the width on nothing.
+   */
+  .navbar-pill {
+    position: relative;
+    width: calc(100% + 2rem);
+    margin-inline: -1rem;
+    padding-inline: 1rem;
+    border-radius: 0;
+    border-bottom: 0.5px solid transparent;
+    background-color: transparent;
+    box-shadow: none;
+    /* Only these three. Listing `all` here is what would drag the geometry
+     * into the transition the moment somebody adds a responsive width. */
+    transition:
+      background-color 0.3s ease-out,
+      border-color 0.3s ease-out,
+      box-shadow 0.3s ease-out;
+  }
+
+  @media (min-width: 768px) {
+    .navbar-pill {
+      --pill-overhang: 0.5rem;
+      width: calc(100% + 2 * var(--pill-overhang) + 1px);
+      padding-inline: var(--pill-overhang);
+      margin-inline: calc(-1 * var(--pill-overhang) - 0.5px);
+      /* Half a pixel, not one. At 1px the ring reads as a drawn outline; at
+       * 0.5px it reads as an edge. */
+      border: 0.5px solid transparent;
+      border-radius: 9999px;
+    }
+  }
+
+  .navbar-pill[data-scrolled="true"] {
+    border-bottom-color: var(--color-line);
+    background-color: var(--color-card);
+  }
+
+  @media (min-width: 768px) {
+    .navbar-pill[data-scrolled="true"] {
+      border-color: var(--color-line);
+      box-shadow: var(--shadow-nav);
+    }
   }
 
   .dot-field {
@@ -809,16 +879,15 @@ body {
     margin: 0;
   }
 
+  /* A section label, not a banner. The rule underneath it was a third level
+   * of chrome on a page that needs one. */
   .note-h2 {
-    font-family: var(--font-display, var(--font-sans));
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 600;
-    letter-spacing: 0.09em;
+    letter-spacing: 0.085em;
     text-transform: uppercase;
     color: var(--color-ink-faint);
-    margin: 0 0 4px;
-    padding-bottom: 10px;
-    border-bottom: 1px solid var(--color-line-soft);
+    margin: 0 0 2px;
     scroll-margin-top: 24px;
   }
 
@@ -1021,71 +1090,39 @@ body {
 
 /* The arc.
  *
- * A lecture is an argument, so the note is a path rather than a list. The
- * numbers carry the claim that order matters: read three before four or four
- * will not land. That is information, not ornament, which is the test for
- * whether numbering belongs on anything.
+ * The steps are ordered and that order is the content, but saying so does not
+ * require numbering it. Numbered circles on a rail read as a process diagram:
+ * a roadmap, a wizard, something you are being walked through. A note is not
+ * that. It is a page you scan, and the sequence is already carried by the
+ * sequence.
+ *
+ * So: headings in order, space between them, nothing in the margin. Which is
+ * what a person writing notes by hand does, and what Granola does, and it is
+ * enough.
  */
 @layer components {
-  .note-arc {
-    list-style: none;
-    margin: 24px 0 0;
-    padding: 0;
+  .note-arc > section {
+    margin-top: 32px;
   }
-  .note-step {
-    position: relative;
-    display: grid;
-    grid-template-columns: 30px minmax(0, 1fr);
-    gap: 14px;
-    padding-bottom: 30px;
-  }
-  /* A hairline joins the steps into one thread. It stops at the last, because
-   * a line running past the end implies a step that is not there. */
-  .note-step:not(:last-child)::before {
-    content: "";
-    position: absolute;
-    left: 14px;
-    top: 30px;
-    bottom: 6px;
-    width: 1px;
-    background: var(--color-line);
-  }
-  .note-step-n {
-    position: relative;
-    z-index: 1;
-    display: grid;
-    place-items: center;
-    width: 29px;
-    height: 29px;
-    border-radius: 999px;
-    background: var(--color-canvas);
-    border: 1px solid var(--color-line);
-    font-family: var(--font-mono);
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--color-ink-faint);
-    font-variant-numeric: tabular-nums;
-  }
-  .note-step-body {
-    padding-top: 2px;
-    min-width: 0;
-  }
-  /* The connective sentence, set above the heading and quieter than it: this
-   * is the bridge you cross to get here, not the thing you came for. */
-  .note-why {
-    margin: 0 0 5px;
-    font-size: 13.5px;
-    line-height: 1.5;
-    font-style: italic;
-    color: var(--color-ink-faint);
+  .note-arc > section:first-child {
+    margin-top: 24px;
   }
   .note-step-head {
     font-size: 17px;
     font-weight: 650;
-    line-height: 1.35;
-    letter-spacing: -0.012em;
+    line-height: 1.38;
+    letter-spacing: -0.014em;
     color: var(--color-ink);
-    margin: 0 0 6px;
+    margin: 0 0 5px;
     scroll-margin-top: 24px;
+    text-wrap: balance;
+  }
+  /* The connective sentence. Quiet, and not italic: italics would read as an
+   * aside when this is meant to be part of the flow. */
+  .note-why {
+    margin: 0 0 7px;
+    font-size: 14px;
+    line-height: 1.55;
+    color: var(--color-ink-faint);
   }
 }

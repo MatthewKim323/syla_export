@@ -16,10 +16,10 @@ import type { LectureNote } from "@syla/core";
 export function NoteOutline({ note }: { note: LectureNote }) {
   const entries: { id: string; label: string }[] = [];
 
-  // The arc is the read, so the outline is the arc. Numbered here too, because
-  // an outline that hides the ordering hides the point of having one.
+  // The arc is the read, so the outline is the arc. Unnumbered, matching the
+  // page: the order is carried by the order.
   note.arc.forEach((step, i) => {
-    entries.push({ id: `step-${i + 1}`, label: `${i + 1}. ${step.heading}` });
+    entries.push({ id: `step-${i + 1}`, label: step.heading });
   });
   if (note.concepts.length) entries.push({ id: "concepts", label: "Other ideas" });
   if (note.formulas.length) entries.push({ id: "formulas", label: "Formulas at a glance" });
