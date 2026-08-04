@@ -9,16 +9,14 @@ import {
   BookOpen,
   ChevronLeft,
   LayoutGrid,
-  LogOut,
-  Loader2,
   Menu,
   Plug,
   Settings,
 } from "lucide-react";
 import type { Tier } from "@syla/core";
-import { createClient } from "@/lib/supabase/client";
 import { CourseTree } from "@/components/CourseTree";
 import { Wordmark } from "@/components/ui";
+import { AccountMenu } from "@/components/AccountMenu";
 import type { RailTerm } from "@/lib/queries";
 
 const NAV = [
@@ -98,7 +96,6 @@ export function Sidebar({
   const [sheetOpen, setSheetOpen] = useState(false);
   const [hovered, setHovered] = useState<string | null>(null);
   const [pendingHref, setPendingHref] = useState<string | null>(null);
-  const [signingOut, setSigningOut] = useState(false);
 
   const contentTransition = collapsed ? HIDE : REVEAL;
 
@@ -129,13 +126,6 @@ export function Sidebar({
   // answers. On a slow connection the old behaviour left the highlight on the
   // previous tab for the whole round trip, so the click read as ignored.
   const activeHref = pendingHref ?? settled;
-
-  async function signOut() {
-    setSigningOut(true);
-    await createClient().auth.signOut();
-    router.push("/login");
-    router.refresh();
-  }
 
   return (
     <>
@@ -293,70 +283,18 @@ export function Sidebar({
         </motion.nav>
       </LayoutGroup>
 
-      {/* Account */}
+      {/* Account.
+       *
+       * Sign out used to be a permanent button here, which spends thirty-six
+       * pixels of the rail on the action a student takes least often. It moved
+       * into the account menu with everything else about the account. */}
       <motion.div
         initial={false}
-        animate={{ paddingLeft: collapsed ? 9 : 12, paddingRight: collapsed ? 9 : 12 }}
+        animate={{ paddingLeft: collapsed ? 9 : 10, paddingRight: collapsed ? 9 : 10 }}
         transition={SIDEBAR_TRANSITION}
-        className="border-t border-line py-3"
+        className="border-t border-line py-2"
       >
-        <motion.div
-          initial={false}
-          animate={{
-            // The row is one line of 13px text plus its bottom padding, which
-            // is 30, not 52. The old value left twenty-two pixels of nothing
-            // between the email and Sign out.
-            height: collapsed ? 0 : 30,
-            opacity: collapsed ? 0 : 1,
-            filter: collapsed ? "blur(6px)" : "blur(0px)",
-          }}
-          transition={contentTransition}
-          className="overflow-hidden"
-          aria-hidden={collapsed}
-          style={{ pointerEvents: collapsed ? "none" : "auto" }}
-        >
-          <div className="flex h-[30px] items-center justify-between gap-2 px-2.5">
-            <span className="min-w-0 truncate text-[13px] font-medium text-ink">{email}</span>
-            <span
-              className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10.5px] font-medium ${
-                tier === "pro" ? "bg-accent text-on-accent" : "bg-accent-soft text-accent-ink"
-              }`}
-            >
-              {tier === "pro" ? "Pro" : "Free"}
-            </span>
-          </div>
-        </motion.div>
-
-        <button
-          onClick={signOut}
-          disabled={signingOut}
-          title="Sign out"
-          className={`mt-1.5 flex h-[36px] w-full items-center rounded-[14px] text-[13px] font-medium text-ink-soft transition hover:bg-[color:var(--row-hover)] hover:text-ink disabled:cursor-default disabled:text-ink-faint ${
-            collapsed ? "justify-center px-0" : "gap-3 px-3.5"
-          }`}
-        >
-          {/* Signing out is a network round trip followed by a redirect. Without
-              a state change the button looked inert for the whole thing and
-              invited a second click. */}
-          {signingOut ? (
-            <Loader2 size={16} strokeWidth={1.85} className="shrink-0 animate-spin" />
-          ) : (
-            <LogOut size={16} strokeWidth={1.85} className="shrink-0" />
-          )}
-          <motion.span
-            initial={false}
-            animate={{
-              width: collapsed ? 0 : NAV_LABEL_WIDTH,
-              opacity: collapsed ? 0 : 1,
-              x: collapsed ? -8 : 0,
-            }}
-            transition={contentTransition}
-            className="inline-block overflow-hidden whitespace-nowrap text-left"
-            aria-hidden={collapsed}
-          >
-            {signingOut ? "Signing out..." : "Sign out"}
-          </motion.span>
-        </button>
+        <AccountMenu email={email} tier={tier} collapsed={collapsed} />
       </motion.div>
       </motion.aside>
     </>

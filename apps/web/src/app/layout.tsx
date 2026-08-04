@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Hanken_Grotesk, Inter, Newsreader } from "next/font/google";
 import "./globals.css";
+import { THEME_SCRIPT } from "@/lib/theme";
 
 // Brand fonts, self-hosted by next/font. Hanken Grotesk is the body face.
 // Inter handles small uppercase labels and numeric metadata.
@@ -87,6 +88,12 @@ export default function RootLayout({
       lang="en"
       className={`${hanken.variable} ${inter.variable} ${newsreader.variable} h-full`}
     >
+      <head>
+        {/* Applies a saved theme override before the first paint. Without it a
+            student who chose dark gets one white frame on every full document
+            load, which is worse than not offering the choice. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="min-h-full">{children}</body>
     </html>
   );
