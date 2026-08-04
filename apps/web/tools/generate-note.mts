@@ -129,13 +129,16 @@ console.log(`tokens      ${result.inputTokens.toLocaleString()} in, ${result.out
 console.log(`cost        $${result.costUsd.toFixed(4)}`);
 console.log(`time        ${(result.ms / 1000).toFixed(1)}s`);
 console.log(`words       ${result.words}`);
-console.log(`content     ${result.note.concepts.length} concepts, ${result.note.formulas.length} formulas, ${result.note.figures.length} figures, ${result.note.traps.length} traps`);
+const withWhy = result.note.arc.filter((s) => s.why).length;
+const pts = result.note.arc.reduce((n, s) => n + s.points.length, 0);
+console.log(`arc         ${result.note.arc.length} steps, ${withWhy} carrying a why, ${(pts / Math.max(result.note.arc.length, 1)).toFixed(1)} points each`);
+console.log(`also        ${result.note.formulas.length} formulas, ${result.note.traps.length} traps, ${result.note.examples.length} examples`);
 console.log(`citations   ${result.badCitations.length ? `BAD: ${result.badCitations.join(", ")}` : "all within the deck"}`);
 console.log(`\n${result.note.title}\n${result.note.oneLine}\n`);
-for (const c of result.note.concepts) {
-  console.log(`  [${c.mustKnow ? "must" : "    "}] ${c.name}  p${c.pages.join(",")}`);
-  console.log(`         ${c.explain.plain.slice(0, 150)}...`);
-}
+result.note.arc.forEach((s, i) => {
+  console.log(`  ${i + 1}. ${s.heading}`);
+  if (s.why) console.log(`     why: ${s.why}`);
+});
 
 if (has("save")) {
   const { error } = await db.from("lecture_notes").upsert(

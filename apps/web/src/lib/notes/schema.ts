@@ -63,9 +63,8 @@ export const NOTE_JSON_SCHEMA = {
     "title",
     "lectureNumber",
     "oneLine",
-    "concepts",
+    "arc",
     "formulas",
-    "figures",
     "examples",
     "traps",
     "studyGuide",
@@ -79,71 +78,55 @@ export const NOTE_JSON_SCHEMA = {
         "One sentence on what this lecture is arguing. Not a topic list. Something a student could repeat back.",
     },
 
-    concepts: {
+    arc: {
       type: "array",
-      description: "The ideas the lecture introduces, each actually defined.",
+      description:
+        "The path through the lecture, IN ORDER. Six to nine steps. Each one builds on the last. This is the main read and where most of your effort goes.",
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["name", "explain", "mustKnow", "pages"],
+        required: ["heading", "why", "lead", "points", "formula", "mustKnow", "pages"],
         properties: {
-          name: { type: "string" },
-          explain: explained,
-          mustKnow: {
-            type: "boolean",
-            description: "True only where a student would lose marks without it. Be selective.",
-          },
-          pages,
-        },
-      },
-    },
-
-    formulas: {
-      type: "array",
-      description: "Every equation worth carrying, with its symbols named.",
-      items: {
-        type: "object",
-        additionalProperties: false,
-        required: ["name", "latex", "variables", "explain", "mustKnow", "page"],
-        properties: {
-          name: { type: "string" },
-          latex: {
+          heading: {
             type: "string",
             description:
-              "Valid LaTeX, no delimiters. Reconstruct the intended maths from the scrambled extraction rather than copying it.",
+              "What this step establishes, as a claim. 'Why OLS breaks when predictors correlate', not 'Multicollinearity'.",
           },
-          variables: {
+          why: {
+            type: ["string", "null"],
+            description:
+              "One sentence on why this step comes here, in terms of what the previous step established. This is the connective tissue and the slides never state it. Null ONLY for the first step.",
+          },
+          lead: { type: "string", description: "ONE sentence. The takeaway of this step." },
+          points: {
             type: "array",
-            description: "Every symbol, named. A formula with unexplained symbols is a picture.",
-            items: {
-              type: "object",
-              additionalProperties: false,
-              required: ["symbol", "meaning"],
-              properties: {
-                symbol: { type: "string", description: "LaTeX for the symbol alone." },
-                meaning: { type: "string" },
+            items: { type: "string" },
+            description:
+              "Three to five short lines, one idea each. Wrap the key term in **double asterisks**. Fragments are fine. Never a paragraph.",
+          },
+          formula: {
+            type: ["object", "null"],
+            additionalProperties: false,
+            required: ["latex", "variables"],
+            description: "The equation this step turns on, if it turns on one. Null otherwise.",
+            properties: {
+              latex: { type: "string", description: "Valid LaTeX, no delimiters." },
+              variables: {
+                type: "array",
+                items: {
+                  type: "object",
+                  additionalProperties: false,
+                  required: ["symbol", "meaning"],
+                  properties: {
+                    symbol: { type: "string" },
+                    meaning: { type: "string" },
+                  },
+                },
               },
             },
           },
-          explain: explained,
           mustKnow: { type: "boolean" },
-          page: { type: ["integer", "null"] },
-        },
-      },
-    },
-
-    figures: {
-      type: "array",
-      description:
-        "Graphs and diagrams, explained so a student who cannot see the slide still understands it: what the axes are, what it shows, and what moves it.",
-      items: {
-        type: "object",
-        additionalProperties: false,
-        required: ["caption", "whatItShows", "page"],
-        properties: {
-          caption: { type: "string" },
-          whatItShows: { type: "string" },
-          page: { type: "integer" },
+          pages,
         },
       },
     },

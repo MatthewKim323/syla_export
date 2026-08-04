@@ -75,6 +75,49 @@ export const Quizzable = z.object({
   answer: z.string(),
 });
 
+/**
+ * One stop on the path through the lecture.
+ *
+ * This is the change that made notes worth reading. Before it, a note was a
+ * flat array of concepts in slide order: twelve things, all the same weight,
+ * no indication which one you need first or why any of them exist. That is an
+ * extraction, not an understanding, and it reads like one.
+ *
+ * A lecture is an argument. It opens with a problem, builds the machinery to
+ * measure it, then solves it, and every step only makes sense because of the
+ * one before. `arc` is that sequence, in order, and `why` is the connective
+ * tissue: the sentence that says what this step needs from the last one.
+ *
+ * Ordering is the content here. Reordering these steps would break the note in
+ * a way that reordering a list of definitions never could.
+ */
+export const Step = z.object({
+  /** What this step establishes. Not a topic label: a claim. */
+  heading: z.string(),
+  /**
+   * Why this comes here, in terms of what came before.
+   *
+   * The one field that cannot be recovered from the slides, because a deck
+   * shows the order without ever explaining it. Null only for the first step,
+   * which has nothing behind it.
+   */
+  why: z.string().nullable().default(null),
+  /** One sentence. The takeaway. */
+  lead: z.string(),
+  /** Short supporting lines, `**bold**` on the term being defined. */
+  points: z.array(z.string()).default([]),
+  /** At most one equation per step, where the step turns on one. */
+  formula: z
+    .object({
+      latex: z.string(),
+      variables: z.array(z.object({ symbol: z.string(), meaning: z.string() })).default([]),
+    })
+    .nullable()
+    .default(null),
+  mustKnow: z.boolean().default(false),
+  pages: Pages.default([]),
+});
+
 export const Concept = z.object({
   name: z.string(),
   explain: Explained,
@@ -180,6 +223,9 @@ export const LectureNote = z.object({
   /** One sentence. What this lecture is actually arguing. */
   oneLine: z.string(),
 
+  /** The path through the lecture, in order. The main read. */
+  arc: z.array(Step).default([]),
+
   concepts: z.array(Concept).default([]),
   formulas: z.array(Formula).default([]),
   figures: z.array(Figure).default([]),
@@ -202,6 +248,7 @@ export const LectureNote = z.object({
 });
 
 export type LectureNote = z.infer<typeof LectureNote>;
+export type Step = z.infer<typeof Step>;
 export type Concept = z.infer<typeof Concept>;
 export type Formula = z.infer<typeof Formula>;
 export type Figure = z.infer<typeof Figure>;
@@ -235,6 +282,7 @@ export function invalidCitations(note: LectureNote, pageCount: number): number[]
   const cited = new Set<number>();
   const add = (pages: number[]) => pages.forEach((p) => cited.add(p));
 
+  note.arc.forEach((s) => add(s.pages));
   note.concepts.forEach((c) => add(c.pages));
   note.sections.forEach((s) => add(s.pages));
   note.examples.forEach((e) => add(e.pages));
@@ -260,6 +308,11 @@ export function noteWordCount(note: LectureNote): number {
 
   return (
     words(note.oneLine) +
+    note.arc.reduce(
+      (n, s) =>
+        n + words(s.heading) + words(s.why) + words(s.lead) + s.points.reduce((m, p) => m + words(p), 0),
+      0
+    ) +
     note.concepts.reduce((n, c) => n + words(c.name) + explained(c.explain), 0) +
     note.formulas.reduce((n, f) => n + explained(f.explain) + words(f.whenToUse), 0) +
     note.figures.reduce((n, f) => n + words(f.whatItShows) + words(f.whatChangesIt), 0) +

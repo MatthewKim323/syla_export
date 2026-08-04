@@ -16,13 +16,15 @@ import type { LectureNote } from "@syla/core";
 export function NoteOutline({ note }: { note: LectureNote }) {
   const entries: { id: string; label: string }[] = [];
 
-  if (note.concepts.length) entries.push({ id: "concepts", label: "The ideas" });
-  if (note.formulas.length) entries.push({ id: "formulas", label: "The maths" });
+  // The arc is the read, so the outline is the arc. Numbered here too, because
+  // an outline that hides the ordering hides the point of having one.
+  note.arc.forEach((step, i) => {
+    entries.push({ id: `step-${i + 1}`, label: `${i + 1}. ${step.heading}` });
+  });
+  if (note.concepts.length) entries.push({ id: "concepts", label: "Other ideas" });
+  if (note.formulas.length) entries.push({ id: "formulas", label: "Formulas at a glance" });
   if (note.figures.length) entries.push({ id: "figures", label: "The pictures" });
-  for (const s of note.sections) {
-    entries.push({ id: `s-${s.heading.replace(/\W+/g, "-").toLowerCase()}`, label: s.heading });
-  }
-  if (note.examples.length) entries.push({ id: "examples", label: "What happened when he ran it" });
+  if (note.examples.length) entries.push({ id: "examples", label: "Worked through" });
   if (note.traps.length) entries.push({ id: "traps", label: "Where marks go" });
   entries.push({ id: "study", label: "Before the exam" });
 
