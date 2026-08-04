@@ -3,53 +3,50 @@ import "server-only";
 /**
  * The JSON Schema the model is constrained to.
  *
- * Deliberately hand-written rather than derived from the zod `LectureNote`.
- * Two reasons: structured outputs reject several things zod emits (defaults,
- * some nullable unions), and the `description` on every field is doing real
- * prompt work here. The schema is the closest instruction to the point of
- * generation, so it is where the per-field rules belong.
+ * Deliberately hand-written rather than derived from the zod `LectureNote`,
+ * and deliberately smaller than it.
  *
- * The model's output is then parsed through the zod schema, which applies
- * defaults and is the type the rest of the app trusts. Strict shape out of the
- * model, normalised shape into the database.
+ * Structured outputs compile a schema into a grammar, and that grammar has a
+ * size limit the first version of this file blew through. It is also not free
+ * in a second sense: every slot the schema offers is a slot the model feels
+ * obliged to fill, and output tokens are roughly 79% of the bill on the
+ * text-first path. So this asks for the parts of a note that only the
+ * generation pass can produce, and nothing else.
+ *
+ * Everything omitted here has a default in the zod schema:
+ *
+ *   sections     concepts and formulas already carry the narrative
+ *   quiz         Study Mode generates these from the finished note, which is
+ *                ~3k tokens instead of the whole deck and therefore far cheaper
+ *   analogy      folded into `plain`, where a good one belongs anyway
+ *   axes,        folded into `whatItShows`; splitting a figure into three
+ *   whenToUse    fields produced three thin sentences instead of one good one
+ *
+ * Numerical constraints are absent because structured outputs reject them.
+ * `invalidCitations` is the real page guard and it runs on the parsed result.
  */
 
 const explained = {
   type: "object",
   additionalProperties: false,
-  required: ["plain", "formal", "analogy"],
+  required: ["plain", "formal"],
   properties: {
     plain: {
       type: "string",
       description:
-        "The friend-voice explanation. Plain, causal, no jargon that is not defined on the spot. Always present.",
+        "The friend-voice explanation: plain, causal, jargon defined on the spot. Always present. Use a concrete analogy here when one genuinely fits.",
     },
     formal: {
       type: ["string", "null"],
       description:
         "The precise technical statement, for a student who wants exam-ready wording. Null when the plain version is already exact.",
     },
-    analogy: {
-      type: ["string", "null"],
-      description:
-        "A concrete parallel, only where one genuinely fits. Null rather than a stretch.",
-    },
-  },
-} as const;
-
-const quizzable = {
-  type: ["object", "null"],
-  additionalProperties: false,
-  required: ["question", "answer"],
-  properties: {
-    question: { type: "string" },
-    answer: { type: "string" },
   },
 } as const;
 
 const pages = {
   type: "array",
-  items: { type: "integer", minimum: 1 },
+  items: { type: "integer" },
   description: "Slide pages this came from. Never a page outside the deck.",
 } as const;
 
@@ -63,7 +60,6 @@ export const NOTE_JSON_SCHEMA = {
     "concepts",
     "formulas",
     "figures",
-    "sections",
     "examples",
     "traps",
     "studyGuide",
@@ -83,7 +79,7 @@ export const NOTE_JSON_SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["name", "explain", "mustKnow", "quiz", "pages"],
+        required: ["name", "explain", "mustKnow", "pages"],
         properties: {
           name: { type: "string" },
           explain: explained,
@@ -91,7 +87,6 @@ export const NOTE_JSON_SCHEMA = {
             type: "boolean",
             description: "True only where a student would lose marks without it. Be selective.",
           },
-          quiz: quizzable,
           pages,
         },
       },
@@ -103,7 +98,7 @@ export const NOTE_JSON_SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["name", "latex", "variables", "explain", "whenToUse", "mustKnow", "page"],
+        required: ["name", "latex", "variables", "explain", "mustKnow", "page"],
         properties: {
           name: { type: "string" },
           latex: {
@@ -113,7 +108,7 @@ export const NOTE_JSON_SCHEMA = {
           },
           variables: {
             type: "array",
-            description: "Every symbol in the formula, named. A formula with unexplained symbols is a picture.",
+            description: "Every symbol, named. A formula with unexplained symbols is a picture.",
             items: {
               type: "object",
               additionalProperties: false,
@@ -125,9 +120,8 @@ export const NOTE_JSON_SCHEMA = {
             },
           },
           explain: explained,
-          whenToUse: { type: ["string", "null"] },
           mustKnow: { type: "boolean" },
-          page: { type: ["integer", "null"], minimum: 1 },
+          page: { type: ["integer", "null"] },
         },
       },
     },
@@ -135,33 +129,15 @@ export const NOTE_JSON_SCHEMA = {
     figures: {
       type: "array",
       description:
-        "Graphs and diagrams, explained so a student who cannot see the slide still understands what it shows.",
+        "Graphs and diagrams, explained so a student who cannot see the slide still understands it: what the axes are, what it shows, and what moves it.",
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["caption", "axes", "whatItShows", "whatChangesIt", "page"],
+        required: ["caption", "whatItShows", "page"],
         properties: {
           caption: { type: "string" },
-          axes: { type: ["string", "null"], description: "What the axes are. Null for diagrams with none." },
           whatItShows: { type: "string" },
-          whatChangesIt: { type: ["string", "null"], description: "What moves it, and what that movement means." },
-          page: { type: "integer", minimum: 1 },
-        },
-      },
-    },
-
-    sections: {
-      type: "array",
-      description: "Narrative the concepts and formulas do not already carry. Often few or none.",
-      items: {
-        type: "object",
-        additionalProperties: false,
-        required: ["heading", "explain", "mustKnow", "pages"],
-        properties: {
-          heading: { type: "string" },
-          explain: explained,
-          mustKnow: { type: "boolean" },
-          pages,
+          page: { type: "integer" },
         },
       },
     },
@@ -211,11 +187,7 @@ export const NOTE_JSON_SCHEMA = {
       properties: {
         mustKnow: { type: "array", items: { type: "string" } },
         likelyTested: { type: "array", items: { type: "string" } },
-        prerequisites: {
-          type: "array",
-          items: { type: "string" },
-          description: "What this lecture assumes from earlier ones.",
-        },
+        prerequisites: { type: "array", items: { type: "string" } },
       },
     },
   },
