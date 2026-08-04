@@ -36,8 +36,24 @@ const Pages = z.array(z.number().int().positive());
  * one twice.
  */
 export const Explained = z.object({
-  /** Plain language, causal, jargon only where earned. Always present. */
+  /**
+   * One sentence. The takeaway, on its own.
+   *
+   * This was a paragraph and it produced walls: four dense sentences per idea,
+   * every idea looking identical, nothing scannable. Notes are read at speed
+   * the night before an exam, and a paragraph makes a reader start at the top
+   * and hunt. One line then bullets makes the same content answerable at a
+   * glance, which is the entire difference between a note and prose.
+   */
   plain: z.string(),
+  /**
+   * Two to four short supporting lines.
+   *
+   * Where the detail lives. May carry `**bold**` on the term being defined,
+   * which is the only markup the renderer understands: enough to make a key
+   * phrase land, not enough to become a markdown pipeline.
+   */
+  points: z.array(z.string()).default([]),
   /** The precise statement, for the reader who turned that layer on. */
   formal: z.string().nullable().default(null),
   /**
@@ -239,7 +255,8 @@ export function invalidCitations(note: LectureNote, pageCount: number): number[]
  */
 export function noteWordCount(note: LectureNote): number {
   const words = (s: string | null) => (s ? s.trim().split(/\s+/).length : 0);
-  const explained = (e: Explained) => words(e.plain) + words(e.formal) + words(e.analogy);
+  const explained = (e: Explained) =>
+    words(e.plain) + e.points.reduce((n, p) => n + words(p), 0) + words(e.formal) + words(e.analogy);
 
   return (
     words(note.oneLine) +

@@ -29,12 +29,18 @@ import "server-only";
 const explained = {
   type: "object",
   additionalProperties: false,
-  required: ["plain", "formal"],
+  required: ["plain", "points", "formal"],
   properties: {
     plain: {
       type: "string",
       description:
-        "The friend-voice explanation: plain, causal, jargon defined on the spot. Always present. Use a concrete analogy here when one genuinely fits.",
+        "ONE sentence. The takeaway on its own, plain and causal. Not a paragraph: the detail belongs in points.",
+    },
+    points: {
+      type: "array",
+      items: { type: "string" },
+      description:
+        "Two to four short supporting lines, one idea each. Wrap the key term in **double asterisks**. Fragments are fine. Never a paragraph.",
     },
     formal: {
       type: ["string", "null"],

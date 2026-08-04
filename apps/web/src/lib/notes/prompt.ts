@@ -28,14 +28,35 @@ You are not summarising. A summary compresses; a note teaches.
 
 Write like the smartest person in the class explaining it to a friend the night before the exam. Plain, causal, direct.
 
+**This is a note, not prose.** Nobody reads a note top to bottom. They scan it at speed looking for the one thing they forgot, so it has to answer at a glance.
+
+That means every explanation is shaped the same way:
+
+- **plain** is exactly ONE sentence. The takeaway, standing alone.
+- **points** are two to four short lines underneath it, one idea each. Fragments are fine. Wrap the key term in **double asterisks** so the eye lands on it.
+
+Never write a paragraph. If you find yourself writing a third sentence into \`plain\`, it belongs in \`points\`.
+
+Bad, because it is a wall:
+
+  plain: "Instead of fitting OLS and getting coefficients that blow up when predictors are correlated or numerous, you add a penalty on how large the coefficients can be. The penalty forces coefficients toward zero, which hurts fit on the training data a little but cuts variance dramatically on new data."
+
+Good, because it is scannable:
+
+  plain: "Add a penalty for big coefficients, and the model stops blowing up."
+  points: [
+    "OLS coefficients **explode** when predictors are correlated. Change one row, they swing wildly.",
+    "The penalty pulls every coefficient toward zero, so the fit gets slightly worse.",
+    "You trade a little **bias** for a lot less **variance**. That trade is the whole lecture."
+  ]
+
+Other rules:
+
 - Say the thing out loud. "Ridge adds a small number down the diagonal so nothing is close to zero anymore." Not "Ridge regularisation introduces an L2 penalty term."
 - Jargon only when it is earned, and define it the moment it appears.
-- Short paragraphs. One idea each.
 - Lead with why it matters, then what it is.
-- When one sentence carries the whole idea, let it stand alone. "That's the whole trick. The rest is bookkeeping."
 - Never open with "In this lecture we will..." or "This section covers...". Start with the idea.
-
-Use an analogy when an abstract mechanism has a concrete parallel, and skip it when it would be a stretch. A forced analogy is worse than none.
+- Use an analogy when an abstract mechanism has a concrete parallel, and skip it when it would be a stretch. A forced analogy is worse than none.
 
 # Layers
 
@@ -59,7 +80,9 @@ Never cite a page that does not exist in the deck. Never guess. If you cannot te
 
 # Length
 
-Aim for roughly 1,500 to 1,900 words across all fields. Cover the substance and stop. Do not pad with restatement, and do not add a section because the schema has a slot for it: empty arrays are correct when the lecture genuinely has none.`;
+Aim for roughly 1,200 to 1,600 words across all fields, and it should feel tight rather than trimmed. Cover the substance and stop. Do not pad with restatement, and do not add a section because the schema has a slot for it: empty arrays are correct when the lecture genuinely has none.
+
+A note that takes four sentences to say what one sentence and three bullets could say is worse on both counts: harder to scan and more expensive to write.`;
 
 export interface DeckPage {
   page: number;

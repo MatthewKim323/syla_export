@@ -2,32 +2,28 @@
 
 import type { Explained, LectureNote } from "@syla/core";
 import { Equation } from "./Math";
+import { RichText } from "./RichText";
 import { useSlideViewer } from "./SlideViewer";
 
 /**
  * Renders a lecture note.
  *
- * Every layer goes into the document once and CSS decides what is visible, so
- * changing a preference is a class swap rather than a regeneration. See
- * globals.css `.note-layers` and docs/NOTES.md.
+ * This was a stack of bordered cards, each holding one dense paragraph, and it
+ * looked exactly like what it was: a generated document wearing a design
+ * system. Cards say "these are peer objects in a list". A note is not a list of
+ * objects, it is a document, and the way you read one is by scanning for the
+ * thing you forgot.
  *
- * Nothing here is conditional on preference in JavaScript. That is the point:
- * if this component branched on prefs, the server would have to re-render to
- * change one, and a setting that takes a round trip is a setting nobody flips.
+ * So the chrome is gone. Hierarchy comes from weight, indentation and space,
+ * the way it does in Granola, in Notion, and in the notes a student actually
+ * writes. The only things that keep a visual frame are the two that genuinely
+ * are different in kind: an equation, and a warning.
+ *
+ * Every layer still ships into the DOM and CSS decides what shows, so changing
+ * a preference is a class swap rather than a regeneration. See globals.css
+ * `.note-layers` and docs/NOTES.md.
  */
 
-/**
- * Slide pages, as a chip that opens the deck at that page.
- *
- * This used to link to Canvas, which has no per-page anchor, so checking a
- * claim about slide 14 meant landing on slide 1 of a 40-page PDF in a new tab
- * and losing the note. A citation that cannot be checked in one action is
- * decoration, and docs/NOTES.md treats provenance as the thing separating a
- * study aid from a hallucination surface.
- *
- * Falls back to the Canvas link when the deck was never stored — some schools
- * disable file downloads — so the chip is never dead.
- */
 function Cite({
   pages,
   url,
@@ -49,14 +45,15 @@ function Cite({
       <button
         type="button"
         className="cite"
-        onClick={() => viewer.open({ artifactId, page: first, title: deckTitle ?? "Slides", sourceUrl: url })}
+        onClick={() =>
+          viewer.open({ artifactId, page: first, title: deckTitle ?? "Slides", sourceUrl: url })
+        }
         title={`Open slide${pages.length > 1 ? "s" : ""} ${pages.join(", ")}`}
       >
         {label}
       </button>
     );
   }
-
   if (!url) return <span className="cite">{label}</span>;
   return (
     <a className="cite" href={url} target="_blank" rel="noreferrer" title={`Slides ${pages.join(", ")}`}>
@@ -66,46 +63,43 @@ function Cite({
 }
 
 /**
- * The plain explanation, with the precise one underneath when that layer is on.
+ * A takeaway line, then its bullets.
  *
- * Plain is never wrapped in a layer class: it is the floor, and a note that can
- * render as nothing is a bug waiting to happen.
+ * The lead is set at reading weight and the bullets sit under it, which is the
+ * shape of every note anyone has ever written by hand: the thing, then why.
  */
-function Layers({ explain }: { explain: Explained }) {
+function Body({ explain }: { explain: Explained }) {
   return (
     <>
-      <p>{explain.plain}</p>
-      {explain.analogy && <p className="layer-formal text-ink-faint">{explain.analogy}</p>}
+      <p className="note-lead">
+        <RichText>{explain.plain}</RichText>
+      </p>
+      {explain.points.length > 0 && (
+        <ul className="note-points">
+          {explain.points.map((point, i) => (
+            <li key={i}>
+              <RichText>{point}</RichText>
+            </li>
+          ))}
+        </ul>
+      )}
       {explain.formal && (
-        <p className="layer-formal border-l-2 border-line pl-3.5 text-[15px]">{explain.formal}</p>
+        <p className="layer-formal note-formal">
+          <RichText>{explain.formal}</RichText>
+        </p>
       )}
     </>
   );
 }
 
-function Label({ children }: { children: React.ReactNode }) {
-  return <span className="label-mono mb-2 block">{children}</span>;
-}
-
-/**
- * A section heading, with its level marked in the gutter.
- *
- * The `#` sits in the left margin rather than the heading being made enormous.
- * Six 21px semibold headings down a long note read as six competing headlines
- * and flatten the hierarchy they are supposed to create; a quiet marker plus a
- * serif keeps the structure legible while the page stays calm.
- */
-function Heading({ id, children }: { id: string; children: React.ReactNode }) {
+function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   return (
-    <h2 id={id} className="group relative mt-11 flex items-baseline">
-      <span
-        aria-hidden
-        className="absolute -left-6 select-none font-mono text-[13px] text-ink-faint opacity-40"
-      >
-        #
-      </span>
-      <span className="display text-[22px] text-ink">{children}</span>
-    </h2>
+    <section className="mt-14 first:mt-10">
+      <h2 id={id} className="note-h2">
+        {title}
+      </h2>
+      {children}
+    </section>
   );
 }
 
@@ -117,163 +111,170 @@ export function NoteReader({
 }: {
   note: LectureNote;
   deckUrl: string | null;
-  /** The stored deck. Absent when the school blocked the download. */
   deckId?: string | null;
   deckTitle?: string;
 }) {
+  const cite = (pages: number[]) => (
+    <Cite pages={pages} url={deckUrl} artifactId={deckId} deckTitle={deckTitle} />
+  );
+
   return (
     <div className="note-prose">
-      <p className="mt-0 text-[17px] leading-relaxed text-ink-soft">{note.oneLine}</p>
+      <p className="note-oneline">
+        <RichText>{note.oneLine}</RichText>
+      </p>
 
       {note.concepts.length > 0 && (
-        <section>
-          <Heading id="concepts">The ideas</Heading>
+        <Section id="concepts" title="The ideas">
           {note.concepts.map((c) => (
-            <div
-              key={c.name}
-              className={`callout callout-concept ${c.mustKnow ? "" : "layer-optional"}`}
-            >
-              <h3 className="mb-1 flex items-baseline text-[15.5px] font-semibold text-ink">
+            <div key={c.name} className={`note-entry ${c.mustKnow ? "" : "layer-optional"}`}>
+              <h3 className="note-term">
                 {c.name}
-                <Cite pages={c.pages} url={deckUrl} artifactId={deckId} deckTitle={deckTitle} />
+                {cite(c.pages)}
               </h3>
-              <Layers explain={c.explain} />
+              <Body explain={c.explain} />
             </div>
           ))}
-        </section>
+        </Section>
       )}
 
       {note.formulas.length > 0 && (
-        <section>
-          <Heading id="formulas">The maths</Heading>
+        <Section id="formulas" title="The maths">
           {note.formulas.map((f) => (
-            <div
-              key={f.name}
-              className={`callout callout-formula ${f.mustKnow ? "" : "layer-optional"}`}
-            >
-              <Label>
-                Formula &middot; {f.name}
-                {!f.mustKnow && " · reference"}
-              </Label>
+            <div key={f.name} className={`note-entry ${f.mustKnow ? "" : "layer-optional"}`}>
+              <h3 className="note-term">
+                {f.name}
+                {f.page ? cite([f.page]) : null}
+              </h3>
+              {/* The equation keeps a frame. It is genuinely a different kind of
+                  object from a sentence, and letting it sit flush in the text
+                  column makes the whole page harder to scan, not easier. */}
               <Equation latex={f.latex} />
-              <Layers explain={f.explain} />
+              <Body explain={f.explain} />
               {f.variables.length > 0 && (
-                <ul className="mt-3 grid list-none gap-1.5 p-0">
+                <dl className="note-vars">
                   {f.variables.map((v) => (
-                    <li key={v.symbol} className="flex items-baseline gap-3 text-[13.5px]">
-                      <span className="min-w-[54px] shrink-0 text-ink">
+                    <div key={v.symbol}>
+                      <dt>
                         <Equation latex={v.symbol} display={false} />
-                      </span>
-                      <span className="text-ink-soft">{v.meaning}</span>
-                    </li>
+                      </dt>
+                      <dd>{v.meaning}</dd>
+                    </div>
                   ))}
-                </ul>
+                </dl>
               )}
-              {f.whenToUse && (
-                <p className="mt-2.5 text-[14px] text-ink-faint">{f.whenToUse}</p>
-              )}
-              {f.page && <Cite pages={[f.page]} url={deckUrl} artifactId={deckId} deckTitle={deckTitle} />}
             </div>
           ))}
-        </section>
+        </Section>
       )}
 
       {note.figures.length > 0 && (
-        <section>
-          <Heading id="figures">The pictures</Heading>
+        <Section id="figures" title="The pictures">
           {note.figures.map((fig) => (
-            <div key={fig.page} className="callout callout-figure">
-              <Label>
-                Figure &middot; slide {fig.page}
-              </Label>
-              <p className="mb-1 text-[15px] font-semibold text-ink">{fig.caption}</p>
+            <div key={fig.page} className="note-entry">
+              <h3 className="note-term">
+                {fig.caption}
+                {cite([fig.page])}
+              </h3>
+              <p className="note-lead">
+                <RichText>{fig.whatItShows}</RichText>
+              </p>
               {fig.axes && (
-                <p className="layer-formal text-[14px] text-ink-faint">
-                  <strong className="font-medium">Axes.</strong> {fig.axes}
+                <p className="layer-formal note-formal">
+                  <span className="text-ink">Axes.</span> {fig.axes}
                 </p>
               )}
-              <p>{fig.whatItShows}</p>
-              {fig.whatChangesIt && <p>{fig.whatChangesIt}</p>}
             </div>
           ))}
-        </section>
+        </Section>
       )}
 
-      {note.sections.length > 0 && (
-        <section>
-          {note.sections.map((s) => (
-            <div key={s.heading} className={s.mustKnow ? "" : "layer-optional"}>
-              <Heading id={`s-${s.heading.replace(/\W+/g, "-").toLowerCase()}`}>
-                {s.heading}
-                <Cite pages={s.pages} url={deckUrl} artifactId={deckId} deckTitle={deckTitle} />
-              </Heading>
-              <Layers explain={s.explain} />
+      {note.sections.length > 0 &&
+        note.sections.map((s) => (
+          <Section
+            key={s.heading}
+            id={`s-${s.heading.replace(/\W+/g, "-").toLowerCase()}`}
+            title={s.heading}
+          >
+            <div className={s.mustKnow ? "" : "layer-optional"}>
+              <Body explain={s.explain} />
             </div>
-          ))}
-        </section>
-      )}
+          </Section>
+        ))}
 
       {note.examples.length > 0 && (
-        <section>
-          <Heading id="examples">What happened when he ran it</Heading>
+        <Section id="examples" title="Worked through">
           {note.examples.map((e, i) => (
-            <div key={i} className="callout callout-example">
-              <p className="mt-0">{e.setup}</p>
-              <ol className="mt-3 space-y-1.5 pl-5 text-[15px]">
-                {e.steps.map((step, j) => (
-                  <li key={j}>{step}</li>
-                ))}
-              </ol>
-              <p className="mt-3 rounded-lg bg-surface-2 px-3.5 py-2.5 text-[14px] tabular-nums text-ink">
-                {e.answer}
+            <div key={i} className="note-entry">
+              <p className="note-lead">
+                <RichText>{e.setup}</RichText>
+                {cite(e.pages)}
               </p>
-              {/* The point is why the professor chose this example, which is
-                  usually the part a student skims past and the exam tests. */}
-              {e.point && <p className="mt-3 font-medium text-ink">{e.point}</p>}
-              <Cite pages={e.pages} url={deckUrl} artifactId={deckId} deckTitle={deckTitle} />
+              {e.steps.length > 0 && (
+                <ol className="note-steps">
+                  {e.steps.map((step, j) => (
+                    <li key={j}>
+                      <RichText>{step}</RichText>
+                    </li>
+                  ))}
+                </ol>
+              )}
+              <p className="note-answer">
+                <RichText>{e.answer}</RichText>
+              </p>
+              {/* Why the professor chose this example is usually the part a
+                  student skims and the exam tests, so it is set apart. */}
+              {e.point && (
+                <p className="note-point">
+                  <RichText>{e.point}</RichText>
+                </p>
+              )}
             </div>
           ))}
-        </section>
+        </Section>
       )}
 
       {note.traps.length > 0 && (
-        <section>
-          <Heading id="traps">Where marks go</Heading>
+        <Section id="traps" title="Where marks go">
           {note.traps.map((t, i) => (
-            <div key={i} className="callout callout-trap">
-              <Label>Trap</Label>
-              <p className="mt-0 font-medium">{t.trap}</p>
-              <p className="layer-formal">{t.why}</p>
-              <p>
-                <strong>{t.correction}</strong>
-                <Cite pages={t.pages} url={deckUrl} artifactId={deckId} deckTitle={deckTitle} />
+            <div key={i} className="note-trap">
+              <p className="note-trap-head">
+                <RichText>{t.trap}</RichText>
+                {cite(t.pages)}
+              </p>
+              <p className="layer-formal note-trap-why">
+                <RichText>{t.why}</RichText>
+              </p>
+              <p className="note-trap-fix">
+                <RichText>{t.correction}</RichText>
               </p>
             </div>
           ))}
-        </section>
+        </Section>
       )}
 
-      <section>
-        <Heading id="study">Before the exam</Heading>
+      <Section id="study" title="Before the exam">
         {(
           [
-            ["Know cold", note.studyGuide.mustKnow],
-            ["Likely tested", note.studyGuide.likelyTested],
-            ["Assumed from earlier", note.studyGuide.prerequisites],
+            ["Know cold", note.studyGuide.mustKnow, false],
+            ["Likely tested", note.studyGuide.likelyTested, false],
+            ["Assumed from earlier", note.studyGuide.prerequisites, true],
           ] as const
-        ).map(([heading, items]) =>
+        ).map(([heading, items, optional]) =>
           items.length ? (
-            <div key={heading} className={heading === "Know cold" ? "" : "layer-optional"}>
-              <h3 className="mt-6 text-[15px] font-semibold text-ink">{heading}</h3>
-              <ul className="mt-2 list-disc space-y-1.5 pl-5">
+            <div key={heading} className={`note-entry ${optional ? "layer-optional" : ""}`}>
+              <h3 className="note-term">{heading}</h3>
+              <ul className="note-points">
                 {items.map((item) => (
-                  <li key={item}>{item}</li>
+                  <li key={item}>
+                    <RichText>{item}</RichText>
+                  </li>
                 ))}
               </ul>
             </div>
           ) : null
         )}
-      </section>
+      </Section>
     </div>
   );
 }

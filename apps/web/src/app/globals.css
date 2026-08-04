@@ -29,9 +29,10 @@
   in two places only: callouts inside a note, which are insets in prose, and
   stat tiles, which are genuinely objects.
 
-  The aurora moved to the signed-out surfaces (login, waitlist, consent). A
-  gradient field behind flat borderless content makes the content look
-  unfinished rather than calm, and those pages have no dense content to fight.
+  There is no gradient field anywhere. The aurora was pulled out of the app and
+  then, on 2026-08-04, off the signed-out surfaces too: it read as a wash on top
+  of the page rather than as light behind it. Grounds are flat, and `.grain`
+  keeps them from reading as dead.
 
   Glass survives on the two things that actually float: the command palette and
   the mobile rail sheet.
@@ -52,10 +53,29 @@
   --color-ink: var(--ink);
   --color-ink-soft: var(--ink-soft);
   --color-ink-faint: var(--ink-faint);
+  /* Fourth ink. Quieter than faint, for figure numbers and gutter marks that
+   * should be findable without ever competing for the eye. Three levels was
+   * enough for the app; a marketing page has more things that must recede. */
+  --color-ink-quiet: var(--ink-quiet);
   --color-mute: var(--mute);
 
   --color-line: var(--line);
   --color-line-soft: var(--line-soft);
+  /* Third line. Column dividers on the landing page, where a rule has to be
+   * present enough to organise and quiet enough not to draw a box. */
+  --color-line-faint: var(--line-faint);
+
+  /* The one dark moment.
+   *
+   * A full-bleed band, always the darkest thing on the page in either theme.
+   * Held as its own scale rather than reusing the dark-mode tokens, because in
+   * dark mode those *are* the canvas and a band the same colour as its page is
+   * not a band. See docs/SURFACE.md §6 on where contrast is allowed to happen. */
+  --color-deep: var(--deep);
+  --color-deep-ink: var(--deep-ink);
+  --color-deep-ink-soft: var(--deep-ink-soft);
+  --color-deep-line: var(--deep-line);
+  --color-deep-accent: var(--deep-accent);
 
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
@@ -97,10 +117,23 @@
   --ink: #1a1917;
   --ink-soft: #55524c;
   --ink-faint: #8b8780;
+  --ink-quiet: #a8a39b;
   --mute: #6b6862;
 
   --line: rgba(26, 25, 23, 0.11);
   --line-soft: rgba(26, 25, 23, 0.06);
+  --line-faint: rgba(26, 25, 23, 0.035);
+
+  /* The dark band. Warm near-black, matching the dark theme's temperature
+   * rather than sliding to slate, so the page does not change character for
+   * one section. */
+  --deep: #171614;
+  --deep-ink: #f5f3ef;
+  --deep-ink-soft: #a8a29a;
+  --deep-line: rgba(245, 243, 239, 0.11);
+  /* Navy vanishes on near-black, exactly as it does in dark mode, so the band
+   * borrows the lifted accent for the same reason. */
+  --deep-accent: #86a9e8;
 
   /* Brand.
    *
@@ -161,11 +194,9 @@
   --skeleton-b: rgba(26, 25, 23, 0.028);
   --row-hover: rgba(26, 25, 23, 0.035);
   --scrollbar: #dedad2;
-
-  /* Aurora, on the signed-out surfaces only. Blue light over paper. */
-  --aurora-a: rgba(101, 141, 205, 0.34);
-  --aurora-b: rgba(120, 168, 214, 0.28);
-  --aurora-c: rgba(88, 122, 186, 0.24);
+  /* The pool of light behind a hero artifact. Darker than paper here: a white
+   * card needs the ground to recede around it. */
+  --stage-glow: rgba(26, 25, 23, 0.16);
 }
 
 /* The dark theme is a warm near-black, not slate. A cool grey under warm paper
@@ -180,10 +211,21 @@
     --ink: #f0eee9;
     --ink-soft: #b2ada4;
     --ink-faint: #7c776f;
+    --ink-quiet: #5e5a54;
     --mute: #938e85;
 
     --line: rgba(240, 238, 233, 0.12);
     --line-soft: rgba(240, 238, 233, 0.07);
+    --line-faint: rgba(240, 238, 233, 0.04);
+
+    /* Pushed below the canvas rather than above it. The band is defined as
+     * "darkest thing on the page", and on a near-black page that means going
+     * down, not reusing a value the canvas already occupies. */
+    --deep: #0e0d0c;
+    --deep-ink: #f5f3ef;
+    --deep-ink-soft: #a8a29a;
+    --deep-line: rgba(245, 243, 239, 0.1);
+    --deep-accent: #86a9e8;
 
     /* Navy disappears on a near-black ground, so the accent lifts. This is not
      * a new rule: the ChatGPT widget's dark theme already does exactly this,
@@ -227,12 +269,9 @@
     --skeleton-b: rgba(240, 238, 233, 0.03);
     --row-hover: rgba(240, 238, 233, 0.045);
     --scrollbar: #3a3835;
-
-    /* Much weaker on a dark ground. The same alpha that reads as soft light
-     * over paper reads as three bruises over near-black. */
-    --aurora-a: rgba(96, 132, 190, 0.2);
-    --aurora-b: rgba(104, 148, 190, 0.16);
-    --aurora-c: rgba(84, 114, 172, 0.14);
+  --stage-glow: rgba(240, 238, 233, 0.14);
+    /* Lighter than the ground, so the window reads as lit from behind. */
+    --stage-glow: rgba(240, 238, 233, 0.14);
   }
 }
 
@@ -246,9 +285,16 @@
   --ink: #f0eee9;
   --ink-soft: #b2ada4;
   --ink-faint: #7c776f;
+  --ink-quiet: #5e5a54;
   --mute: #938e85;
   --line: rgba(240, 238, 233, 0.12);
   --line-soft: rgba(240, 238, 233, 0.07);
+  --line-faint: rgba(240, 238, 233, 0.04);
+  --deep: #0e0d0c;
+  --deep-ink: #f5f3ef;
+  --deep-ink-soft: #a8a29a;
+  --deep-line: rgba(245, 243, 239, 0.1);
+  --deep-accent: #86a9e8;
   --accent: #86a9e8;
   --accent-ink: #a8c3f0;
   --accent-soft: #232b3d;
@@ -280,11 +326,7 @@
   --skeleton-a: rgba(240, 238, 233, 0.06);
   --skeleton-b: rgba(240, 238, 233, 0.03);
   --row-hover: rgba(240, 238, 233, 0.045);
-  --scrollbar: #3a3835;
-  --aurora-a: rgba(96, 132, 190, 0.2);
-  --aurora-b: rgba(104, 148, 190, 0.16);
-  --aurora-c: rgba(84, 114, 172, 0.14);
-}
+  --scrollbar: #3a3835;}
 
 html,
 body {
@@ -384,28 +426,55 @@ body {
     border-color: var(--color-line);
   }
 
-  /* Three soft lights over the ground.
+  /* The aurora is gone. Removed 2026-08-04, which reverses docs/SURFACE.md §6.
    *
-   * Signed-out surfaces only now: login, waitlist, consent, pending. A gradient
-   * field behind flat borderless content makes the content look unfinished
-   * rather than calm, and those pages have no dense content to fight and a
-   * first impression to make. See docs/SURFACE.md §6. */
-  .aurora {
+   * It was three soft blue lights over the ground, kept on the signed-out
+   * surfaces after being pulled out of the app. On a full-width hero and on a
+   * centred sign-in screen it read as a wash sitting on top of the page rather
+   * than as light behind it, and it was the first thing anyone noticed instead
+   * of the headline. The ground is now flat, with `.grain` doing the work of
+   * keeping it from looking dead.
+   *
+   * It also had a real bug worth recording: the field was inset -10% on both
+   * sides so its gradients fell off past the edge rather than banding at it,
+   * which made it 20% wider than its own element with nothing clipping it. That
+   * was about 40px of horizontal scroll on every signed-out screen on a phone,
+   * and a `getBoundingClientRect` sweep could not find it because the overflow
+   * belonged to a pseudo-element.
+   *
+   * The tokens went with it. It is all in git if it ever comes back. */
+
+  /* The stage.
+   *
+   * A soft pool of light behind one object, sized to that object. This is the
+   * thing the aurora was mistaken for and never was: the aurora was a wash
+   * across a whole hero, which reads as a coloured film laid over the page,
+   * whereas this is bounded, neutral, and centred on the artifact, so it reads
+   * as the surface the artifact is sitting on being lit.
+   *
+   * It inverts with the theme, and both directions are correct for the same
+   * reason. On near-black the pool is lighter than the ground, so the window
+   * looks lit from behind. On paper it is darker, which is the same gesture
+   * read as a wide, very soft shadow: a white card needs the ground to recede
+   * around it, not to glow.
+   *
+   * Blurred rather than relying on the gradient's own falloff, because a
+   * radial-gradient stop still bands on a large area at these opacities.
+   */
+  .stage {
     position: relative;
-    isolation: isolate;
   }
-  .aurora::before {
+  .stage::before {
     content: "";
     position: absolute;
-    inset: -20% -10% auto -10%;
-    height: 130%;
+    /* Wider than tall, and biased downward, so the light pools under the object
+     * rather than haloing it evenly like a sticker. */
+    inset: -14% -8% -22% -8%;
     z-index: -1;
     pointer-events: none;
-    background:
-      radial-gradient(42% 46% at 14% 8%, var(--aurora-a) 0%, transparent 62%),
-      radial-gradient(38% 42% at 86% 4%, var(--aurora-b) 0%, transparent 60%),
-      radial-gradient(46% 50% at 52% 42%, var(--aurora-c) 0%, transparent 66%);
-    filter: blur(12px);
+    border-radius: 50%;
+    background: radial-gradient(58% 52% at 50% 44%, var(--stage-glow), transparent 72%);
+    filter: blur(44px);
   }
 
   .dot-field {
@@ -413,11 +482,195 @@ body {
     background-size: 13px 13px;
   }
 
+  /* Film grain.
+   *
+   * A flat fill of one colour across a whole viewport reads as an absence of
+   * design rather than as a choice: there is nothing for the eye to land on, so
+   * the surface looks unfinished at exactly the moment it is meant to look
+   * considered. A few percent of noise gives the ground a material quality, and
+   * it is the difference between the signed-out screens looking cheap and
+   * looking expensive.
+   *
+   * Generated by the browser from an SVG filter rather than shipped as a PNG:
+   * no request, no cache entry, and it resolves at whatever density the display
+   * has instead of softening on a retina screen.
+   *
+   * Sits behind the content and never takes a pointer
+   * event. The opacity is higher on dark because the same noise that reads as
+   * texture over paper is nearly invisible over near-black.
+   */
+  .grain {
+    position: relative;
+    isolation: isolate;
+  }
+  .grain::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: 0.035;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .grain::after {
+      opacity: 0.055;
+    }
+  }
+  :root[data-theme="dark"] .grain::after {
+    opacity: 0.055;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    /* The signed-out screens arrive rather than appear. One movement, on the
+     * whole column, because a sign-in form whose six parts animate separately
+     * is a sign-in form somebody is being made to watch. */
+    .arrive {
+      animation: syla-arrive 720ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+  }
+
   /* Hairline gradient rule. Rare now: sections are separated by space and by
    * `band`, not by lines. Kept for the two places a real division is meant. */
   .rule-fade {
     height: 1px;
     background: linear-gradient(90deg, transparent, var(--line), transparent);
+  }
+
+  /* ── The landing page ─────────────────────────────────────────────────────
+   *
+   * A marketing surface has one job the app does not: it is read by someone
+   * who has never heard of us and owes us nothing. So it is allowed a larger
+   * measure and a bigger type scale than any screen inside the product, and
+   * those live here rather than as ad-hoc clamps sprinkled through page.tsx.
+   *
+   * The scale is lifted from Linear's, retuned for a serif. Their headline is
+   * 64px at weight 510 with -0.022em tracking, and the lightness is most of
+   * why it reads expensive. Newsreader is already a 400, so what carries over
+   * is the size and the tight leading; the tracking is pulled back, because a
+   * serif at -0.022em closes up where a grotesk stays open.
+   */
+
+  /* Measured off the reference rather than guessed: 86px, weight 400, leading
+   * 80px, tracking -0.02em. The leading is the part worth noticing — it is
+   * *under* one, so the lines interlock into a block instead of stacking, and
+   * that density is most of why a four-line headline reads as confident rather
+   * than as a lot of words. Newsreader takes it because it has a small x-height
+   * relative to its cap; a grotesk at 0.93 would collide.
+   *
+   * No `text-wrap: balance` here. A headline this large is composed, not
+   * flowed, and balancing it fights the line breaks the copy was written for. */
+  .display-hero {
+    font-size: clamp(2.9rem, 5.6vw, 5.1rem);
+    line-height: 0.95;
+    letter-spacing: -0.021em;
+  }
+
+  .display-section {
+    font-size: clamp(2rem, 4.1vw, 3.05rem);
+    line-height: 1.06;
+    letter-spacing: -0.016em;
+    text-wrap: balance;
+  }
+
+  /* A figure number, a section number, a date. Quieter than `label-mono`,
+   * which is already doing work inside the product; this one is allowed to
+   * nearly disappear because it is ordinal rather than informational. */
+  .label-fig {
+    font-family: var(--font-mono);
+    font-weight: 500;
+    font-size: 0.6875rem;
+    line-height: 1;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--color-ink-quiet);
+  }
+
+  /* The one dark moment. Full-bleed, and the only place on the page where
+   * contrast is allowed to be the point. */
+  .deep {
+    background: var(--color-deep);
+    color: var(--color-deep-ink);
+  }
+
+  /* Art-directed assets that have a light cut and a dark cut.
+   *
+   * These exist because `<picture>` with a `prefers-color-scheme` source only
+   * ever reads the operating system, and this app also lets a student override
+   * the theme by hand (`data-theme` on the root, applied by `lib/theme.ts`
+   * before first paint). Someone on a light OS who chose dark got the light
+   * wordmark on a near-black ground, where the mark is a black shape on a black
+   * field and the lettering is unreadable.
+   *
+   * The selectors deliberately mirror the token blocks above: system
+   * preference, unless overridden, then the explicit override. Both cuts are in
+   * the document and CSS picks, so the choice still happens before first paint
+   * and no JavaScript is involved. The cost is the second image, which for the
+   * wordmark is a few kilobytes. */
+  .cut-dark {
+    display: none;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .cut-light {
+      display: none;
+    }
+    :root:not([data-theme="light"]) .cut-dark {
+      display: block;
+    }
+  }
+  :root[data-theme="dark"] .cut-light {
+    display: none;
+  }
+  :root[data-theme="dark"] .cut-dark {
+    display: block;
+  }
+  :root[data-theme="light"] .cut-light {
+    display: block;
+  }
+
+  /* Columns divided by a rule rather than boxed into cards. The divider is on
+   * the left of every column except the first, so the group reads as one
+   * object split into parts instead of three objects sitting near each other. */
+  .figcols > * + * {
+    border-left: 1px solid var(--color-line-faint);
+  }
+  @media (max-width: 767px) {
+    .figcols > * + * {
+      border-left: 0;
+      border-top: 1px solid var(--color-line-faint);
+    }
+  }
+}
+
+/* Scroll reveal: the resting state only.
+ *
+ * The stylesheet owns where a section starts and GSAP owns everything after
+ * that (components/landing/Motion.tsx). The split is not arbitrary. Setting the
+ * hidden state from script means the section paints, vanishes, and fades back
+ * in, because script runs after first paint; setting it here means it was never
+ * visible. Animating it from here instead would then fight the inline styles
+ * GSAP writes, and two systems tweening one property is how an element ends up
+ * stuck at half opacity.
+ *
+ * Under reduced motion this rule does not exist at all, so every section is
+ * simply visible. `Motion` renders the `<noscript>` that covers the case where
+ * the script never arrives.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  [data-reveal="pending"] {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+}
+
+@keyframes syla-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 
@@ -523,28 +776,194 @@ body {
 
 /* Reader.
  *
- * The one surface in the product that is read rather than scanned, so it is
- * set as a document: a measure, a real leading, and callouts that sit inside
- * the column instead of floating over it.
+ * A note is a document, not a list of cards.
+ *
+ * The first version boxed every idea in a bordered card with an accent bar
+ * down the side. Stacked twenty deep that reads as generated: every entry the
+ * same weight, the same frame, nothing to scan by. Cards announce "these are
+ * peer objects in a collection", which is true of search results and false of
+ * a note.
+ *
+ * So hierarchy comes from weight, indentation and space. The only two things
+ * that keep a frame are the ones genuinely different in kind: an equation,
+ * which is not a sentence, and a trap, which is a warning.
  *
  * In @layer components for the reason .skeleton is: unlayered CSS outranks
- * everything Tailwind emits, so a border-radius here would beat a rounded-*
- * utility on the same element.
+ * everything Tailwind emits.
  */
 @layer components {
-  .note-prose p,
-  .note-prose li {
-    font-size: 16px;
-    line-height: 1.72;
+  .note-prose {
+    font-size: 16.5px;
+    line-height: 1.7;
     color: var(--color-ink-soft);
   }
-  .note-prose strong {
+
+  /* The thesis, before any section. Larger and set in the display face so the
+   * eye starts here rather than at the first heading. */
+  .note-oneline {
+    font-family: var(--font-display, var(--font-sans));
+    font-size: 20px;
+    line-height: 1.52;
+    letter-spacing: -0.012em;
     color: var(--color-ink);
-    font-weight: 600;
+    margin: 0;
   }
 
-  /* A slide citation. Quiet by default: it should be findable when you want to
-   * check a claim and invisible while you are reading past it. */
+  .note-h2 {
+    font-family: var(--font-display, var(--font-sans));
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--color-ink-faint);
+    margin: 0 0 4px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--color-line-soft);
+    scroll-margin-top: 24px;
+  }
+
+  /* One idea. Space above is the only separator: no rule, no box. */
+  .note-entry {
+    margin-top: 30px;
+  }
+
+  /* The term being defined. Reads as the anchor when scanning. */
+  .note-term {
+    font-size: 16px;
+    font-weight: 650;
+    letter-spacing: -0.006em;
+    color: var(--color-ink);
+    margin: 0 0 5px;
+  }
+
+  /* The takeaway sentence. Set in ink rather than ink-soft, because it is the
+   * line a student reads if they read nothing else in the entry. */
+  .note-lead {
+    color: var(--color-ink);
+    margin: 0;
+  }
+
+  /* The supporting lines. Hanging bullets so the text block stays flush and
+   * the markers sit in the margin, which is what makes a list scannable
+   * rather than just indented. */
+  .note-points {
+    list-style: none;
+    margin: 9px 0 0;
+    padding: 0;
+  }
+  .note-points > li {
+    position: relative;
+    padding-left: 17px;
+    margin-top: 5px;
+    font-size: 15.5px;
+    line-height: 1.62;
+  }
+  .note-points > li::before {
+    content: "";
+    position: absolute;
+    left: 3px;
+    top: 0.72em;
+    width: 4px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--color-ink-faint);
+  }
+
+  /* The precise version, when that layer is on. Quieter than the plain one and
+   * marked by a rule rather than a box, so it reads as an aside. */
+  .note-formal {
+    margin: 10px 0 0;
+    padding-left: 13px;
+    border-left: 2px solid var(--color-line);
+    font-size: 15px;
+    color: var(--color-ink-faint);
+  }
+
+  /* Symbol table under an equation. Two columns, tight, aligned. */
+  .note-vars {
+    margin: 12px 0 0;
+    display: grid;
+    gap: 4px;
+  }
+  .note-vars > div {
+    display: grid;
+    grid-template-columns: minmax(48px, auto) 1fr;
+    gap: 14px;
+    align-items: baseline;
+  }
+  .note-vars dt {
+    color: var(--color-ink);
+    text-align: right;
+  }
+  .note-vars dd {
+    margin: 0;
+    font-size: 14.5px;
+    color: var(--color-ink-soft);
+  }
+
+  /* Worked examples: numbered, because the order is the content. */
+  .note-steps {
+    list-style: none;
+    counter-reset: step;
+    margin: 10px 0 0;
+    padding: 0;
+  }
+  .note-steps > li {
+    position: relative;
+    counter-increment: step;
+    padding-left: 26px;
+    margin-top: 6px;
+    font-size: 15.5px;
+    line-height: 1.6;
+  }
+  .note-steps > li::before {
+    content: counter(step);
+    position: absolute;
+    left: 0;
+    top: 0;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.95;
+    color: var(--color-ink-faint);
+  }
+  .note-answer {
+    margin: 12px 0 0;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-ink);
+    font-size: 15px;
+  }
+  .note-point {
+    margin: 10px 0 0;
+    color: var(--color-ink);
+    font-weight: 550;
+  }
+
+  /* A trap keeps a frame, because it is the one thing on the page that is a
+   * warning rather than an explanation, and it should stop the eye. Amber is
+   * the only place the palette leaves the navy family. */
+  .note-trap {
+    margin-top: 26px;
+    padding-left: 15px;
+    border-left: 2px solid var(--color-warn, #b45309);
+  }
+  .note-trap-head {
+    margin: 0;
+    font-weight: 600;
+    color: var(--color-ink);
+    font-size: 15.5px;
+  }
+  .note-trap-why {
+    margin: 6px 0 0;
+    font-size: 15px;
+  }
+  .note-trap-fix {
+    margin: 6px 0 0;
+    font-size: 15.5px;
+    color: var(--color-ink);
+  }
+
+  /* A slide citation. Quiet enough to read past, findable when checking. */
   .cite {
     display: inline-block;
     font-family: var(--font-mono);
@@ -553,79 +972,32 @@ body {
     letter-spacing: 0.03em;
     color: var(--color-ink-faint);
     background: var(--color-surface-2);
-    padding: 1.5px 6px;
-    border-radius: 5px;
-    margin-left: 6px;
-    vertical-align: 1.5px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    margin-left: 7px;
+    vertical-align: 2px;
     white-space: nowrap;
-  }
-  /* The chip is a button when the deck is stored and a link when it is not,
-   * so both need the same reset and the same hover. A button inherits neither
-   * the font nor the cursor. */
-  button.cite {
-    font-family: var(--font-mono);
-    cursor: pointer;
     border: 0;
-    appearance: none;
+    cursor: pointer;
   }
-  a.cite:hover,
-  button.cite:hover {
+  .cite:hover {
     color: var(--color-accent-ink);
     background: var(--color-accent-soft);
   }
-  button.cite:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 2px;
-  }
 
-  .callout {
-    background: var(--color-card);
-    border: 1px solid var(--color-line);
-    border-left-width: 3px;
-    border-radius: 10px;
-    padding: 15px 18px;
-    margin: 22px 0;
-  }
-  .callout-concept {
-    border-left-color: var(--color-accent);
-  }
-  .callout-formula {
-    border-left-color: var(--color-cyan-deep);
-  }
-  .callout-figure {
-    border-left-color: var(--color-azure-deep);
-  }
-  .callout-example {
-    border-left-color: var(--color-sky-deep);
-  }
-  /* Traps are the highest-value content in a note and the only place the
-   * palette leaves the blue family, because "you will lose marks here" should
-   * not look like every other paragraph. */
-  .callout-trap {
-    border-left-color: var(--trap-line);
-    background: var(--trap-bg);
-  }
-  .callout-trap .label-mono {
-    color: var(--trap-ink);
-  }
-  .callout-trap p {
-    color: var(--color-ink);
-  }
-
-  /* Rendered maths. KaTeX ships its own colours, so inherit deliberately. */
+  /* Rendered maths. Framed, because an equation is not a sentence. */
   .eq {
     display: block;
     overflow-x: auto;
     overflow-y: hidden;
-    background: var(--eq-bg);
-    border: 1px solid var(--color-line-soft);
-    border-radius: 9px;
-    padding: 15px 14px;
-    margin: 13px 0;
+    background: var(--color-surface-2);
+    border-radius: 8px;
+    padding: 14px 16px;
+    margin: 11px 0 0;
   }
   .eq .katex {
     color: var(--color-ink);
-    font-size: 1.06em;
+    font-size: 1.05em;
   }
   .eq .katex-display {
     margin: 0;
