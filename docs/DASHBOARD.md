@@ -1,10 +1,19 @@
 # SYLA — DASHBOARD IA AND UI
 
-Status: v0, written 2026-08-02.
+Status: v0, written 2026-08-02. **Partly superseded, 2026-08-03.**
 
 - `docs/PRODUCT.md` is what Syla is. Canonical.
+- **`docs/SURFACE.md` is how it looks. Canonical, and it replaces §5 below.**
 - `docs/NOTES.md` is the lecture-notes engine that fills this UI with content.
-- This document is the control plane's information architecture and visual system.
+- `docs/OVERHAUL.md` is the build log for what shipped against this document.
+- This document is still right about the *information architecture*: the rail is
+  the semester, the reader is a document, there is no composer.
+
+**What changed underneath it.** §5 described a cool blue palette, cards as the
+default surface, and no dark mode. All three are now wrong: the ground is warm
+paper, lists have no containers, titles are set in a serif, and the theme
+follows the operating system. Read `SURFACE.md` for the visual system and treat
+§5 here as history.
 
 The dashboard is not a chat app and does not get a composer. It borrows
 ChatGPT's *shell* (a persistent left rail of navigable content, a document-width
@@ -179,7 +188,11 @@ date are known from the rail); only the body ghosts.
 
 ---
 
-## 5. VISUAL SYSTEM
+## 5. VISUAL SYSTEM — SUPERSEDED
+
+> Kept for the reasoning, not the values. `docs/SURFACE.md` is the current
+> visual system. Course colours (below) survive unchanged; everything about the
+> palette, cards, and dark mode does not.
 
 Inherits `apps/web/src/app/globals.css` unchanged. Three additions.
 
@@ -240,5 +253,6 @@ is the exact failure `docs/PRODUCT.md` §2 exists to prevent.
 
 No infinite feed. The rail is bounded by the term.
 
-No dark mode in v2. It is a real amount of token work over an aurora field and
-nothing about the beta is blocked on it.
+~~No dark mode in v2.~~ **Reversed 2026-08-03.** The theme follows the operating
+system, with a manual override in the account menu. The aurora moved to the
+signed-out surfaces, which is what made it affordable. See `SURFACE.md` §5.

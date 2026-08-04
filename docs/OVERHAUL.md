@@ -1,6 +1,27 @@
 # SYLA · DASHBOARD OVERHAUL
 
-Status: v0, written 2026-08-03.
+Status: **closed 2026-08-04.** Written 2026-08-03 as a work list; kept as the
+build log for what shipped and why. Not a plan any more — do not pick tasks out
+of it without checking §0.3 first.
+
+| Phase | | |
+|---|---|---|
+| 0 | Primitives, status vocabulary, type gate | **shipped** |
+| 1 | Rail v3, command palette, mobile shell | **shipped** |
+| 2 | Semester home, plan band | **shipped** |
+| 3 | Class as four surfaces | **shipped** |
+| 4 | Lecture notes engine | **not started** — blocked on `ANTHROPIC_API_KEY`, and it is the engine lane's work, not the control plane's |
+| 5 | Study mode | **not started** — blocks entirely on Phase 4 |
+| 6 | Assignment workspace | **not started** — a new feature rather than a redesign |
+| 7 | Settings, activity log, export | **shipped** (per-tool permissions deliberately deferred, §0.1) |
+| 8 | Health | **shipped** |
+| 9 | Onboarding | **shipped.** Stripe (9.4) is three environment variables away, not code |
+| 10 | Quality gates, docs | **shipped** |
+
+**Phases 4, 5, and 6 were never overhaul work.** They are product features that
+happened to be listed here because this document tried to be the whole roadmap.
+The redesign is finished; those are the next thing, and they belong to whoever
+owns the engine.
 
 - `docs/PRODUCT.md` is what Syla is. Canonical. This document does not restate it.
 - `docs/DASHBOARD.md` is the v2 IA. This supersedes it and will be folded back in
