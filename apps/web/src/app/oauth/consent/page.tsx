@@ -48,7 +48,7 @@ export default async function ConsentPage({
     <div className="aurora min-h-dvh">
       <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-6 py-12">
         <div className="flex items-center gap-2.5">
-          <span className="grid h-8 w-8 place-items-center rounded-xl bg-accent text-white">
+          <span className="grid h-8 w-8 place-items-center rounded-xl bg-accent text-on-accent">
             <Sparkles size={16} />
           </span>
           <span className="text-[17px] font-semibold tracking-[-0.01em]">Syla</span>

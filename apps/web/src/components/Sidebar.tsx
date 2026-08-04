@@ -154,7 +154,7 @@ export function Sidebar({
           content rather than sitting beside it. */}
       {sheetOpen && (
         <div
-          className="fixed inset-0 z-40 bg-[color:rgba(13,30,62,0.22)] lg:hidden"
+          className="fixed inset-0 z-40 bg-scrim lg:hidden"
           onClick={() => setSheetOpen(false)}
           role="presentation"
         />
@@ -303,7 +303,10 @@ export function Sidebar({
         <motion.div
           initial={false}
           animate={{
-            height: collapsed ? 0 : 52,
+            // The row is one line of 13px text plus its bottom padding, which
+            // is 30, not 52. The old value left twenty-two pixels of nothing
+            // between the email and Sign out.
+            height: collapsed ? 0 : 30,
             opacity: collapsed ? 0 : 1,
             filter: collapsed ? "blur(6px)" : "blur(0px)",
           }}
@@ -312,11 +315,11 @@ export function Sidebar({
           aria-hidden={collapsed}
           style={{ pointerEvents: collapsed ? "none" : "auto" }}
         >
-          <div className="flex items-center justify-between gap-2 px-2.5 pb-2.5">
+          <div className="flex h-[30px] items-center justify-between gap-2 px-2.5">
             <span className="min-w-0 truncate text-[13px] font-medium text-ink">{email}</span>
             <span
               className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10.5px] font-medium ${
-                tier === "pro" ? "bg-accent text-white" : "bg-accent-soft text-accent-ink"
+                tier === "pro" ? "bg-accent text-on-accent" : "bg-accent-soft text-accent-ink"
               }`}
             >
               {tier === "pro" ? "Pro" : "Free"}
@@ -328,7 +331,7 @@ export function Sidebar({
           onClick={signOut}
           disabled={signingOut}
           title="Sign out"
-          className={`mt-1 flex h-[36px] w-full items-center rounded-[14px] text-[13px] font-medium text-ink-soft transition hover:bg-[color:rgba(13,30,62,0.04)] hover:text-ink disabled:cursor-default disabled:text-ink-faint ${
+          className={`mt-1.5 flex h-[36px] w-full items-center rounded-[14px] text-[13px] font-medium text-ink-soft transition hover:bg-[color:var(--row-hover)] hover:text-ink disabled:cursor-default disabled:text-ink-faint ${
             collapsed ? "justify-center px-0" : "gap-3 px-3.5"
           }`}
         >

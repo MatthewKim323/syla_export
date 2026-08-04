@@ -60,6 +60,8 @@
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
   --color-accent-soft: var(--accent-soft);
+  --color-on-accent: var(--on-accent);
+  --color-scrim: var(--scrim);
 
   --color-sky: var(--sky);
   --color-azure: var(--azure);
@@ -105,6 +107,12 @@
   --accent: #061a3b;
   --accent-ink: #1b4a8f;
   --accent-soft: #e7ebf3;
+  /* Text and icons sitting on an accent fill. White on navy, but dark mode
+   * lifts the accent to a light blue and white on that is unreadable, so this
+   * has to flip with it rather than be hardcoded at every call site. */
+  --on-accent: #ffffff;
+  /* Behind a modal or a sheet. */
+  --scrim: rgba(26, 25, 23, 0.2);
 
   /* Categorical, not brand. Their whole job is telling courses apart. */
   --sky: #bfdbfe;
@@ -163,6 +171,8 @@
     --accent: #86a9e8;
     --accent-ink: #a8c3f0;
     --accent-soft: #232b3d;
+    --on-accent: #0f1620;
+    --scrim: rgba(0, 0, 0, 0.55);
 
     /* Held back from the light values. A pale pastel that reads as calm on
      * paper glows on near-black, and six glowing dots in a rail is a christmas
@@ -215,6 +225,8 @@
   --accent: #86a9e8;
   --accent-ink: #a8c3f0;
   --accent-soft: #232b3d;
+  --on-accent: #0f1620;
+  --scrim: rgba(0, 0, 0, 0.55);
   --sky: #3f5a7d;
   --azure: #44557e;
   --cyan: #3c5f74;

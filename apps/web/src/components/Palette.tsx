@@ -181,7 +181,7 @@ export function Palette({ terms }: { terms: RailTerm[] }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-[color:rgba(13,30,62,0.18)] px-4 pt-[12vh]"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-scrim px-4 pt-[12vh]"
       onClick={() => setOpen(false)}
       role="presentation"
     >
@@ -237,7 +237,7 @@ export function Palette({ terms }: { terms: RailTerm[] }) {
                       onClick={() => go(item)}
                       onMouseEnter={() => setCursor(at)}
                       className={`flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2 text-left transition ${
-                        isActive ? "bg-[color:rgba(13,30,62,0.06)]" : ""
+                        isActive ? "bg-[color:var(--row-hover)]" : ""
                       }`}
                     >
                       <item.icon size={14} className="shrink-0 text-ink-faint" />

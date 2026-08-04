@@ -32,7 +32,7 @@ export default function PrivacyPage() {
     <div className="aurora min-h-dvh">
       <main className="mx-auto max-w-2xl px-6 pb-24 pt-12">
         <Link href="/" className="flex items-center gap-2.5">
-          <span className="grid h-8 w-8 place-items-center rounded-xl bg-accent text-white">
+          <span className="grid h-8 w-8 place-items-center rounded-xl bg-accent text-on-accent">
             <Sparkles size={16} />
           </span>
           <span className="text-[17px] font-semibold tracking-[-0.01em]">Syla</span>

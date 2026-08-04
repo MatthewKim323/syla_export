@@ -31,7 +31,7 @@ function Mark({
   // Deliberately a plain <picture>, not next/image. next/image cannot express
   // an art-directed source swap, and at 26px the optimiser has nothing to win.
   return (
-    <picture className={className}>
+    <picture className={`block ${className}`}>
       <source srcSet="/icon-64-dark.png" media="(prefers-color-scheme: dark)" />
       <img
         src="/icon-64.png"
@@ -54,7 +54,7 @@ export function Wordmark({
   className?: string;
 }) {
   return (
-    <picture className={className}>
+    <picture className={`block ${className}`}>
       <source srcSet="/wordmark-dark@2x.png" media="(prefers-color-scheme: dark)" />
       <img
         src="/wordmark-light@2x.png"

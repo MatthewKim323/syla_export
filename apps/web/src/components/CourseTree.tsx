@@ -216,7 +216,7 @@ function TermGroup({
             <button
               onClick={() => setOpen((prev) => ({ ...prev, [course.id]: !opened }))}
               aria-expanded={opened}
-              className="flex w-full items-center gap-2 rounded-[11px] px-2 py-[7px] text-left text-[13px] font-medium text-ink transition hover:bg-[color:rgba(13,30,62,0.035)]"
+              className="flex w-full items-center gap-2 rounded-[11px] px-2 py-[7px] text-left text-[13px] font-medium text-ink transition hover:bg-[color:var(--row-hover)]"
             >
               <ChevronRight
                 size={11}
@@ -274,7 +274,7 @@ function TermGroup({
                       className={`-ml-1 flex items-baseline gap-2 border-l-2 px-2.5 py-[5px] text-[12px] transition ${
                         active
                           ? "border-l-current bg-surface-2 font-medium text-ink"
-                          : "border-l-transparent text-ink-soft hover:bg-[color:rgba(13,30,62,0.03)] hover:text-ink"
+                          : "border-l-transparent text-ink-soft hover:bg-[color:var(--row-hover)] hover:text-ink"
                       }`}
                     >
                       <span className="truncate">{lectureLabel(note)}</span>

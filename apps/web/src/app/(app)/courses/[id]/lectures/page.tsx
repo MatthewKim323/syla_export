@@ -45,7 +45,7 @@ export default async function LecturesPage({ params }: { params: Promise<{ id: s
                   <Link
                     key={l.artifactId}
                     href={`/courses/${course.id}/lectures/${l.noteId}`}
-                    className="flex items-center gap-3 rounded-[12px] px-4 py-3 transition hover:bg-[color:rgba(13,30,62,0.03)]"
+                    className="flex items-center gap-3 rounded-[12px] px-4 py-3 transition hover:bg-[color:var(--row-hover)]"
                   >
                     <div className="min-w-0 flex-1">
                       <span className="block truncate text-[14px] text-ink">{l.title}</span>

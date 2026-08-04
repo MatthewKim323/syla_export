@@ -58,7 +58,7 @@ function Row({ event }: { event: ChangeEvent }) {
   // Canvas is the source of truth for acting on a change, so link out when we
   // have somewhere to send them.
   return event.htmlUrl ? (
-    <a href={event.htmlUrl} target="_blank" rel="noreferrer" className="block transition hover:bg-[color:rgba(13,30,62,0.02)]">
+    <a href={event.htmlUrl} target="_blank" rel="noreferrer" className="block transition hover:bg-[color:var(--row-hover)]">
       {body}
     </a>
   ) : (

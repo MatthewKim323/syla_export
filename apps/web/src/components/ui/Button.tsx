@@ -17,9 +17,9 @@ type Variant = "primary" | "secondary" | "ghost" | "danger";
 type Size = "sm" | "md";
 
 const VARIANT: Record<Variant, string> = {
-  primary: "bg-accent text-white hover:bg-accent-ink",
+  primary: "bg-accent text-on-accent hover:bg-accent-ink",
   secondary: "border border-line bg-card text-ink hover:bg-surface-2",
-  ghost: "text-ink-soft hover:bg-[color:rgba(13,30,62,0.04)] hover:text-ink",
+  ghost: "text-ink-soft hover:bg-[color:var(--row-hover)] hover:text-ink",
   danger: "border border-red-200 bg-card text-red-700 hover:bg-red-50",
 };
 
@@ -107,7 +107,7 @@ export function IconButton({
       title={label}
       className={
         "grid h-9 w-9 shrink-0 place-items-center rounded-[12px] text-ink-faint transition " +
-        "hover:bg-[color:rgba(13,30,62,0.05)] hover:text-ink-soft " +
+        "hover:bg-[color:var(--row-hover)] hover:text-ink-soft " +
         "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 " +
         `focus-visible:outline-accent disabled:pointer-events-none disabled:opacity-50 ${className}`
       }
