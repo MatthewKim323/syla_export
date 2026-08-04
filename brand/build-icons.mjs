@@ -40,7 +40,44 @@ const EXT = resolve(repo, "apps/extension/icons");
  */
 const trim = (file) => sharp(resolve(here, file)).trim({ threshold: 40 }).toBuffer();
 
-/** Centre the mark on a transparent square with a little breathing room. */
+/**
+ * A small app icon, drawn rather than downscaled.
+ *
+ * The supplied squircle carries a lot of internal margin: the cube fills a bit
+ * over half its width, which is right at 512px and illegible at 16, where it
+ * leaves roughly seven pixels of mark and reads as a navy blob in the toolbar.
+ *
+ * Real icon sets ship a different optical treatment per size for exactly this
+ * reason, so the small end is composited here: the bare mark at 76% on the
+ * brand navy, in a squircle at the same 22% corner radius. Same visual
+ * language, tuned to a size where the original stops working.
+ */
+async function smallAppIcon(size) {
+  const inner = Math.round(size * 0.76);
+  const r = Math.round(size * 0.22);
+  const ground = Buffer.from(
+    `<svg width="${size}" height="${size}"><rect width="${size}" height="${size}" rx="${r}" ry="${r}" fill="#061A3B"/></svg>`
+  );
+  const glyph = await sharp(mark)
+    .resize(inner, inner, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    // The cube is near-black and the ground is navy. At this scale the two
+    // collapse into one shape, so the mark is lifted the same way the dark
+    // sidebar cut is.
+    .linear(1.5, 92)
+    .toBuffer();
+  return sharp(ground)
+    .composite([{ input: glyph, gravity: "center" }])
+    .png({ compressionLevel: 9 })
+    .toBuffer();
+}
+
+/**
+ * Centre artwork on a transparent square.
+ *
+ * `fit: contain` rather than `fill`. The squircle is drawn 680x692, twelve
+ * pixels off square, and stretching it to fit would be distorting brand art to
+ * save a margin that measures a fifth of a pixel at favicon size.
+ */
 async function square(buf, size, pad) {
   const inner = Math.round(size * (1 - pad * 2));
   const resized = await sharp(buf)
@@ -57,6 +94,21 @@ async function square(buf, size, pad) {
 const mark = await trim("logo_transparent.png");
 
 /**
+ * The square app icon: the mark on its own navy ground, in a squircle.
+ *
+ * This is the cut for every context that renders an icon against a surface we
+ * do not control — a browser tab, a Chrome toolbar, an iOS home screen, a
+ * social card, a floating panel on someone else's page. Because it carries its
+ * own background it needs no light and dark variants at all, which removes the
+ * lifted derivation those contexts previously depended on.
+ *
+ * The bare mark stays the cut for Syla's own sidebar, where it sits beside our
+ * wordmark on our own page. A squircle there reads as an app icon pasted into a
+ * sidebar, which is the thing docs/SURFACE.md §3.1 exists to prevent.
+ */
+const appIcon = await trim("syla_webicon.png");
+
+/**
  * The lockup exists in two cuts, and the file names are the confusing way
  * round: `syla_light_transparent` is the *dark-ink* drawing, meant for a light
  * ground. Named here by the theme each one is for, not by what colour it is,
@@ -65,12 +117,18 @@ const mark = await trim("logo_transparent.png");
 const lockupForLight = await trim("syla_light_transparent.png");
 const lockupForDark = await trim("syla_dark_transparent.png");
 
-// Web. 10% padding so the mark is not flush to the edge of a favicon or an
-// avatar crop.
-for (const size of [32, 64, 128, 180, 512]) {
-  await sharp(await square(mark, size, 0.1)).toFile(resolve(PUBLIC, `icon-${size}.png`));
+// Tab, home screen, and social card. Zero padding: the squircle is the icon's
+// own shape, and insetting it inside a transparent frame makes it render
+// smaller than every neighbouring favicon.
+for (const size of [128, 180, 512]) {
+  await sharp(await square(appIcon, size, 0)).toFile(resolve(PUBLIC, `icon-${size}.png`));
 }
-await sharp(await square(mark, 32, 0.1)).toFile(resolve(PUBLIC, "favicon.png"));
+await sharp(await smallAppIcon(32)).toFile(resolve(PUBLIC, "icon-32.png"));
+await sharp(await smallAppIcon(32)).toFile(resolve(PUBLIC, "favicon.png"));
+
+// The bare mark, for the sidebar only. 10% padding so it is not flush against
+// the wordmark beside it.
+await sharp(await square(mark, 64, 0.1)).toFile(resolve(PUBLIC, "icon-64.png"));
 
 /**
  * A lifted cut of the mark, for dark grounds.
@@ -88,11 +146,7 @@ await sharp(await square(mark, 32, 0.1)).toFile(resolve(PUBLIC, "favicon.png"));
  * arrives, drop it in as logo_dark_transparent.png and read it here instead.
  */
 const markOnDark = await sharp(mark).linear(1.6, 86).toBuffer();
-for (const size of [32, 64, 128]) {
-  await sharp(await square(markOnDark, size, 0.1)).toFile(
-    resolve(PUBLIC, `icon-${size}-dark.png`)
-  );
-}
+await sharp(await square(markOnDark, 64, 0.1)).toFile(resolve(PUBLIC, "icon-64-dark.png"));
 
 // Wordmark, one cut per theme, at 2x for the login and waitlist pages. The
 // swap happens in <picture> so there is no flash and no JavaScript.
@@ -108,14 +162,15 @@ for (const [src, name] of [
   }
 }
 
-// Extension. Tighter padding: Chrome already insets a toolbar icon, so matching
-// the web padding leaves the mark looking shrunken next to every other icon.
-for (const size of [16, 32, 48, 128]) {
-  await sharp(await square(mark, size, 0.08)).toFile(resolve(EXT, `icon${size}.png`));
+// Extension. The app icon throughout: a Chrome toolbar is light or dark
+// depending on the browser theme, and the in-page panel sits on ChatGPT in
+// either of theirs. An icon carrying its own ground is correct in all four
+// without a second cut, which is why there is no longer an icon32-dark.
+for (const size of [16, 32]) {
+  await sharp(await smallAppIcon(size)).toFile(resolve(EXT, `icon${size}.png`));
 }
-
-// The in-page panel renders on ChatGPT's dark theme, where the mark as drawn is
-// invisible for the reason above. Only 32 is needed: the panel shows it once.
-await sharp(await square(markOnDark, 32, 0.08)).toFile(resolve(EXT, "icon32-dark.png"));
+for (const size of [48, 128]) {
+  await sharp(await square(appIcon, size, 0)).toFile(resolve(EXT, `icon${size}.png`));
+}
 
 console.log("icons written to apps/web/public and apps/extension/icons");

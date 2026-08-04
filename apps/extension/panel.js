@@ -61,8 +61,7 @@
       return "";
     }
   };
-  const MARK_LIGHT = asset("icon32.png");
-  const MARK_DARK = asset("icon32-dark.png");
+  const MARK = asset("icon48.png");
 
   const host = document.createElement("div");
   host.id = "syla-host";
@@ -132,15 +131,11 @@
       }
       .pill:hover { background: var(--bg-hover); transform: translateY(-1px); }
       .pill:active { transform: translateY(0) scale(0.985); }
-      /* The real mark, at its own scale, with no tile behind it. A logo set in
-         a filled square reads as an app icon pasted onto the page rather than
-         as the product's own mark. Two cuts because the drawn cube is near
-         black and disappears on ChatGPT's dark theme. */
-      .mark { width: 18px; height: 18px; flex: 0 0 auto; display: block; }
-      .mark-light { display: block; }
-      .mark-dark { display: none; }
-      .wrap.dark .mark-light { display: none; }
-      .wrap.dark .mark-dark { display: block; }
+      /* The app icon, which carries its own navy ground. One cut serves both
+         of ChatGPT's themes: an icon that supplies its own background cannot
+         disappear into whichever one the student is using, which is the whole
+         reason this cut exists. */
+      .mark { width: 18px; height: 18px; flex: 0 0 auto; display: block; border-radius: 5px; }
       .pill-label { font-weight: 500; white-space: nowrap; max-width: 190px;
                     overflow: hidden; text-overflow: ellipsis; }
       .dot { width: 6px; height: 6px; border-radius: 50%; background: #10a37f; flex: 0 0 auto; }
@@ -298,7 +293,7 @@
     <div class="wrap hidden bottom-left" id="wrap">
       <div class="card" id="card">
         <div class="head stagger">
-          <img class="mark mark-light" alt="" src="__L__"><img class="mark mark-dark" alt="" src="__D__">
+          <img class="mark" alt="" src="__L__">
           <span class="title">Syla</span>
           <button class="icon-btn" id="settings-btn" title="Settings" aria-label="Settings">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
@@ -376,14 +371,13 @@
       </div>
 
       <button class="pill" id="pill">
-        <img class="mark mark-light" alt="" src="__L__"><img class="mark mark-dark" alt="" src="__D__">
+        <img class="mark" alt="" src="__L__">
         <span class="pill-label" id="pill-label">Syla</span>
         <span class="dot" id="dot"></span>
       </button>
     </div>
   `)
-    .split("__L__").join(MARK_LIGHT)
-    .split("__D__").join(MARK_DARK);
+    .split("__L__").join(MARK);
 
   document.documentElement.appendChild(host);
 

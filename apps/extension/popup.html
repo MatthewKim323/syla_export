@@ -6,17 +6,57 @@
       /* Syla tokens, inlined. The extension cannot share the web app's CSS
          build, so the palette is duplicated here and must be kept in sync with
          apps/web/src/app/globals.css. */
+      /* Follows the operating system, the same way the control plane does.
+         Declared as flipping variables rather than a `.dark` class so nothing
+         below this block has to know a theme exists. Values match
+         apps/web/src/app/globals.css: this popup and the dashboard are the
+         same product and should not disagree about what paper looks like. */
       :root {
-        --canvas: #f5f8fd;
+        color-scheme: light dark;
+
+        --canvas: #faf9f6;
         --card: #ffffff;
-        --ink: #0d1421;
-        --ink-soft: #47546b;
-        --ink-faint: #8593ab;
-        --line: rgba(13, 30, 62, 0.1);
+        --ink: #1a1917;
+        --ink-soft: #55524c;
+        --ink-faint: #8b8780;
+        --line: rgba(26, 25, 23, 0.11);
         --accent: #061a3b;
         --accent-ink: #1b4a8f;
-        --accent-soft: #e2e9f4;
-        --shadow-card: 0 1px 2px rgba(13, 30, 62, 0.04), 0 16px 38px -28px rgba(13, 30, 62, 0.24);
+        --accent-soft: #e7ebf3;
+        --on-accent: #ffffff;
+        --danger-bg: #fee2e2;
+        --danger-ink: #991b1b;
+        --danger-soft: #fef2f2;
+        --field: #ffffff;
+        --shadow-card: 0 1px 2px rgba(26, 25, 23, 0.04), 0 16px 38px -28px rgba(26, 25, 23, 0.2);
+        --aurora-a: rgba(101, 141, 205, 0.3);
+        --aurora-b: rgba(120, 168, 214, 0.24);
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --canvas: #191817;
+          --card: #222120;
+          --ink: #f0eee9;
+          --ink-soft: #b2ada4;
+          --ink-faint: #7c776f;
+          --line: rgba(240, 238, 233, 0.12);
+          /* Navy vanishes on a near-black ground, so the accent lifts. Same
+             rule and same tone as the widget and the dashboard. */
+          --accent: #86a9e8;
+          --accent-ink: #a8c3f0;
+          --accent-soft: #232b3d;
+          /* Text on the lifted accent has to be dark, not white: #86A9E8 is a
+             light colour and white on it is unreadable. */
+          --on-accent: #0f1620;
+          --danger-bg: #3a1f1f;
+          --danger-ink: #f0a6a6;
+          --danger-soft: #2a1818;
+          --field: #1c1b1a;
+          --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 16px 38px -28px rgba(0, 0, 0, 0.6);
+          --aurora-a: rgba(96, 132, 190, 0.16);
+          --aurora-b: rgba(104, 148, 190, 0.13);
+        }
       }
 
       * {
@@ -30,8 +70,8 @@
         font-family: "Hanken Grotesk", ui-sans-serif, system-ui, -apple-system, sans-serif;
         color: var(--ink);
         background:
-          radial-gradient(60% 50% at 10% 0%, rgba(147, 192, 251, 0.38) 0%, transparent 62%),
-          radial-gradient(55% 45% at 92% 4%, rgba(143, 214, 247, 0.32) 0%, transparent 60%),
+          radial-gradient(60% 50% at 10% 0%, var(--aurora-a) 0%, transparent 62%),
+          radial-gradient(55% 45% at 92% 4%, var(--aurora-b) 0%, transparent 60%),
           var(--canvas);
         -webkit-font-smoothing: antialiased;
       }
@@ -42,16 +82,15 @@
         gap: 8px;
         margin-bottom: 14px;
       }
+      /* The real app icon. It carries its own navy ground, so it is correct
+         in either theme without a second cut, and it is the same mark the
+         toolbar and the in-page panel show. A letter in a tinted square was
+         standing in for a logo that now exists. */
       .mark {
         width: 24px;
         height: 24px;
         border-radius: 7px;
-        background: var(--accent);
-        color: #fff;
-        display: grid;
-        place-items: center;
-        font-size: 13px;
-        font-weight: 700;
+        display: block;
       }
       .brand span {
         font-size: 14px;
@@ -64,7 +103,7 @@
         font-weight: 500;
         letter-spacing: 0.07em;
         text-transform: uppercase;
-        color: #5f6c82;
+        color: var(--ink-soft);
         margin-bottom: 8px;
       }
 
@@ -74,7 +113,7 @@
         border: 0;
         border-radius: 999px;
         background: var(--accent);
-        color: #fff;
+        color: var(--on-accent);
         font-family: inherit;
         font-size: 13px;
         font-weight: 500;
@@ -125,8 +164,8 @@
         color: var(--accent-ink);
       }
       .chip.bad {
-        background: #fee2e2;
-        color: #991b1b;
+        background: var(--danger-bg);
+        color: var(--danger-ink);
       }
       .status {
         font-size: 12.5px;
@@ -136,8 +175,8 @@
       }
       .err {
         font-size: 12.5px;
-        color: #991b1b;
-        background: #fef2f2;
+        color: var(--danger-ink);
+        background: var(--danger-soft);
         border: 1px solid #fecaca;
         border-radius: 10px;
         padding: 10px 12px;
@@ -152,7 +191,7 @@
         padding: 10px 12px;
         border: 1px solid var(--line);
         border-radius: 12px;
-        background: #fff;
+        background: var(--field);
       }
       .account .email {
         font-size: 13px;
@@ -171,14 +210,14 @@
       }
       .tier.pro {
         background: var(--accent);
-        color: #fff;
+        color: var(--on-accent);
       }
       input {
         width: 100%;
         padding: 9px 12px;
         border: 1px solid var(--line);
         border-radius: 11px;
-        background: #fff;
+        background: var(--field);
         font-family: inherit;
         font-size: 15px;
         letter-spacing: 0.08em;
@@ -210,7 +249,7 @@
       }
       button.link:hover:not(:disabled) {
         background: none;
-        color: #991b1b;
+        color: var(--danger-ink);
       }
       button.link.neutral:hover:not(:disabled) {
         color: var(--accent);
@@ -223,7 +262,7 @@
         padding: 9px 11px;
         border: 1px solid var(--line);
         border-radius: 12px;
-        background: #fff;
+        background: var(--field);
         margin-bottom: 6px;
         cursor: pointer;
       }
@@ -319,7 +358,7 @@
   </head>
   <body>
     <div class="brand">
-      <div class="mark">S</div>
+      <img class="mark" src="icons/icon48.png" alt="" width="24" height="24" />
       <span>Syla for Canvas</span>
       <button id="popout" class="link neutral" style="margin-left: auto" title="Open in a window that stays open">
         Open in window
