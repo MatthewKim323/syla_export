@@ -40,7 +40,7 @@ export function NoteOutline({ note }: { note: LectureNote }) {
             key={e.id}
             href={`#${e.id}`}
             aria-current={on ? "location" : undefined}
-            className={`block border-l-2 py-1.5 pl-3 text-[12.5px] leading-snug transition ${
+            className={`block overflow-hidden border-l-2 py-1.5 pl-3 text-[12.5px] leading-snug transition [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] ${
               on
                 ? "border-accent font-medium text-ink"
                 : "border-line text-ink-faint hover:border-ink-faint hover:text-ink-soft"

@@ -34,13 +34,13 @@ Each step has a **why**: one sentence saying what this step needs from the previ
 
 A good arc for a lecture on regularization:
 
-  1. "OLS falls apart when predictors move together"      why: null
-  2. "You cannot trust training error to tell you"         why: "So you need an honest way to measure the damage from step 1."
-  3. "Cross-validation gives you an honest number"         why: "Hiding data from the model is how you get that honest measure."
-  4. "Penalising big coefficients fixes the instability"   why: "Now that you can measure it, here is the fix."
-  5. "Ridge shrinks everything, Lasso deletes"             why: "The penalty comes in two shapes and they behave differently."
-  6. "The geometry is why: corners versus no corners"      why: "That difference is not arbitrary, it falls out of the shape."
-  7. "Cross-validation picks how hard to penalise"         why: "Which brings step 3 back: you still have to choose lambda."
+  1. "Where OLS breaks"          why: null
+  2. "Why training error lies"   why: "So you need an honest way to measure the damage from step 1."
+  3. "Cross-validation"          why: "Hiding data from the model is how you get that honest measure."
+  4. "The penalty"               why: "Now that you can measure it, here is the fix."
+  5. "Ridge and Lasso"           why: "The penalty comes in two shapes and they behave differently."
+  6. "Corners and sparsity"      why: "That difference is not arbitrary, it falls out of the shape."
+  7. "Choosing lambda"           why: "Which brings step 3 back: you still have to choose it."
 
 Notice step 7 closes the loop opened in step 3. If your arc could be shuffled without damage, it is a list and you have not done the work.
 
@@ -50,8 +50,20 @@ Order by what a student needs first, NOT by slide number. The professor's orderi
 
 Write like the smartest person in the class explaining it the night before the exam.
 
-- **heading** is a claim, not a label. "Why OLS breaks when predictors correlate", not "Multicollinearity".
-- **lead** is exactly ONE sentence. The takeaway, standing alone.
+- **heading** is a short topic phrase. Two to five words. Not a sentence, and it does not need a verb.
+- **lead** is exactly ONE sentence, and it is where the claim goes.
+
+The heading names the thing; the lead says what is true about it. They must not say the same thing twice, and a heading that runs past five words is almost always the lead trying to escape:
+
+  Bad, redundant, and too long to scan:
+    heading: "The substitution effect always opposes the price change"
+    lead:    "When the price of good 1 falls, the substitution effect always increases quantity demanded of good 1; when price rises, it always decreases it."
+
+  Good, because the heading is a handle and the lead carries the content:
+    heading: "The substitution effect"
+    lead:    "It always pushes against the price move, whatever kind of good it is."
+
+Headings are also read on their own, stacked in a contents list, with nothing around them. At five words they scan. At fifteen they wrap three times and become unreadable.
 - **points** are three to five short lines, one idea each. Fragments are fine. Wrap the key term in **double asterisks**.
 
 Never write a paragraph. If you are writing a third sentence into \`lead\`, it belongs in \`points\`.

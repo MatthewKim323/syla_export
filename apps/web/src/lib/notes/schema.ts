@@ -90,7 +90,7 @@ export const NOTE_JSON_SCHEMA = {
           heading: {
             type: "string",
             description:
-              "What this step establishes, as a claim. 'Why OLS breaks when predictors correlate', not 'Multicollinearity'.",
+              "A short topic phrase: TWO TO FIVE WORDS, no verb, never a sentence. 'The income effect'. 'Choosing lambda'. 'Why Giffen goods exist'. The claim belongs in lead; do not say the same thing twice.",
           },
           why: {
             type: ["string", "null"],
