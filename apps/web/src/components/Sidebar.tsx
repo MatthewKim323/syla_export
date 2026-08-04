@@ -18,7 +18,7 @@ import { AccountMenu } from "@/components/AccountMenu";
 import type { RailTerm } from "@/lib/queries";
 
 const NAV = [
-  { href: "/", label: "Semester", icon: LayoutGrid, exact: true },
+  { href: "/home", label: "Semester", icon: LayoutGrid, exact: true },
   { href: "/courses", label: "Courses", icon: BookOpen },
   // Where the counts went when the semester page stopped opening with them.
   { href: "/health", label: "Health", icon: Activity },
@@ -178,7 +178,7 @@ export function Sidebar({
           aria-hidden={collapsed}
           style={{ pointerEvents: collapsed ? "none" : "auto" }}
         >
-          <Link href="/" className="flex items-center" aria-label="Syla home">
+          <Link href="/home" className="flex items-center" aria-label="Syla home">
             {/* The drawn lockup, not the mark beside typed text. The wordmark
                 is set art with its own spacing and weight, and pairing the mark
                 with an interface font approximates it badly. Two cuts, swapped

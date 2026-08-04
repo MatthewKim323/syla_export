@@ -31,7 +31,7 @@ type Item = {
 };
 
 const DESTINATIONS: Item[] = [
-  { id: "d-semester", title: "Semester", href: "/", icon: LayoutGrid, group: "Go to" },
+  { id: "d-semester", title: "Semester", href: "/home", icon: LayoutGrid, group: "Go to" },
   { id: "d-courses", title: "Courses", href: "/courses", icon: BookOpen, group: "Go to" },
   { id: "d-health", title: "Health", href: "/health", icon: Activity, group: "Go to" },
   { id: "d-connections", title: "Connections", href: "/connections", icon: Plug, group: "Go to" },

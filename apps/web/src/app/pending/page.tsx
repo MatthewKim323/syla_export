@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 export default async function PendingPage() {
   const account = await getAccount();
   if (!account) redirect("/login");
-  if (account.accessStatus === "approved") redirect("/");
+  if (account.accessStatus === "approved") redirect("/home");
 
   const denied = account.accessStatus === "denied";
 

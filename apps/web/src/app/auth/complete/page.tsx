@@ -24,7 +24,7 @@ export default function AuthCompletePage() {
 }
 
 function Complete() {
-  const next = useSearchParams().get("next") ?? "/";
+  const next = useSearchParams().get("next") ?? "/home";
   const [error, setError] = useState<string | null>(null);
   // React runs effects twice in development. Without this guard the second pass
   // finds a fragment the first pass already consumed and reports a false error.

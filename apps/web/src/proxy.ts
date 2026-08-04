@@ -49,6 +49,9 @@ export async function proxy(request: NextRequest) {
   // remembering to update it for every new route; skipping /api wholesale
   // removes the failure mode instead of patching each instance.
   const isPublic =
+    // The landing page. It exists to be read by people who have never heard of
+    // Syla, so bouncing it to a sign-in form is the one thing it must not do.
+    pathname === "/" ||
     pathname.startsWith("/api") ||
     // OAuth discovery. A client that has never seen Syla reads these before it
     // has any way to be signed in, so redirecting them to /login makes the
@@ -74,7 +77,7 @@ export async function proxy(request: NextRequest) {
     url.search = "";
     // Preserve the destination so the extension authorize flow survives a
     // sign-in detour instead of dumping the student on the dashboard.
-    if (next !== "/") url.searchParams.set("next", next);
+    if (next !== "/home") url.searchParams.set("next", next);
     return NextResponse.redirect(url);
   }
 
