@@ -5,7 +5,7 @@
  * files is not a change to fifty screens.
  */
 export { Page, PageHeader, Section, Band } from "./Page";
-export { Mark, Wordmark } from "./Brand";
+export { Wordmark } from "./Brand";
 export { Card, CardList, CardRow, DateChip } from "./Card";
 export { Chip, StatusChip, StatusDot, CourseDot } from "./Chip";
 export { Button, ButtonLink, IconButton } from "./Button";

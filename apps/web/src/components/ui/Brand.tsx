@@ -1,5 +1,5 @@
 /**
- * The mark and the lockup, in whichever cut the current theme needs.
+ * The lockup, in whichever cut the current theme needs.
  *
  * Both use `<picture>` with a `prefers-color-scheme` source rather than two
  * images toggled by a class. The browser picks before first paint, so there is
@@ -11,7 +11,14 @@
  * it is a black shape on a black field. See brand/build-icons.mjs.
  */
 
-export function Mark({
+/**
+ * The bare mark. Not currently rendered anywhere: the rail shows the drawn
+ * lockup, and every icon context uses the square app icon, which carries its
+ * own ground. Kept because the mark alone is the right cut for a narrow rail
+ * if the sidebar ever collapses to icons.
+ */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+function Mark({
   size = 26,
   className = "",
   priority = false,

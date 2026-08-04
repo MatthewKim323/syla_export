@@ -18,7 +18,7 @@ import {
 import type { Tier } from "@syla/core";
 import { createClient } from "@/lib/supabase/client";
 import { CourseTree } from "@/components/CourseTree";
-import { Mark } from "@/components/ui";
+import { Wordmark } from "@/components/ui";
 import type { RailTerm } from "@/lib/queries";
 
 const NAV = [
@@ -178,7 +178,7 @@ export function Sidebar({
         <motion.div
           initial={false}
           animate={{
-            width: collapsed ? 0 : 130,
+            width: collapsed ? 0 : 72,
             opacity: collapsed ? 0 : 1,
             x: collapsed ? -10 : 0,
             filter: collapsed ? "blur(7px)" : "blur(0px)",
@@ -188,12 +188,13 @@ export function Sidebar({
           aria-hidden={collapsed}
           style={{ pointerEvents: collapsed ? "none" : "auto" }}
         >
-          <Link href="/" className="flex items-center gap-2.5" aria-label="Syla home">
-            {/* The mark carries its own form, so it is not set in a coloured
-                tile. A logo inside a filled square reads as an app icon pasted
-                into a sidebar rather than as the product's own mark. */}
-            <Mark size={26} priority />
-            <span className="text-[15px] font-semibold tracking-[-0.01em]">Syla</span>
+          <Link href="/" className="flex items-center" aria-label="Syla home">
+            {/* The drawn lockup, not the mark beside typed text. The wordmark
+                is set art with its own spacing and weight, and pairing the mark
+                with an interface font approximates it badly. Two cuts, swapped
+                on the system theme: the light-ground drawing is dark ink and
+                would disappear on the dark rail. */}
+            <Wordmark height={22} />
           </Link>
         </motion.div>
 
