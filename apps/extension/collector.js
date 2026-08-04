@@ -44,7 +44,7 @@
   }
 
   /** Follows Canvas's RFC 5988 Link pagination. A first page is not a course. */
-  async function getAll(path, { cap = MAX_PAGES } = {}) {
+  async function getAll(path, { cap = MAX_PAGES, onCap } = {}) {
     let url = path.startsWith("http") ? path : `${ORIGIN}${path}`;
     const out = [];
     let pages = 0;
@@ -67,11 +67,22 @@
       if (url) await sleep(throttleMs());
     }
 
+    // Stopping at the cap with more to fetch is a partial answer, and a partial
+    // answer that does not say so is indistinguishable from a complete one. A
+    // student whose course exceeds this would otherwise be told Syla holds
+    // their material while a chunk of it was never requested.
+    if (url && onCap) onCap(out.length);
+
     return out;
   }
 
   /** Never let one blocked endpoint kill a whole course sync. */
   async function tryGetAll(path, warnings, label, opts) {
+    opts = {
+      ...opts,
+      onCap: (got) =>
+        warnings.push(`${label} truncated at ${got} items: this course has more than Syla fetched`),
+    };
     try {
       return await getAll(path, opts);
     } catch (e) {
@@ -133,9 +144,16 @@
       "files"
     );
 
-    if (direct) {
+    if (direct?.length) {
       return { files: direct.map(normalizeFile).filter(Boolean), via: "files" };
     }
+
+    // An empty array is not the same as a working Files tab. Canvas returns 200
+    // with [] when every file in the course is hidden from students, which is a
+    // different institution setting from a 403 and produces the same practical
+    // problem. Falling through costs one request and can recover the whole
+    // course, so both cases try modules.
+    const restricted = direct === null;
 
     // Fallback: modules -> items of type File -> resolve each file by id.
     const modules = await tryGetAll(
@@ -143,7 +161,7 @@
       warnings,
       "modules"
     );
-    if (!modules?.length) return { files: [], via: "none" };
+    if (!modules?.length) return { files: [], via: restricted ? "none" : "files" };
 
     const fileIds = new Set();
     for (const mod of modules) {
@@ -154,7 +172,7 @@
       }
     }
 
-    if (!fileIds.size) return { files: [], via: "modules" };
+    if (!fileIds.size) return { files: [], via: restricted ? "modules" : "files" };
 
     const files = [];
     let blocked = 0;
@@ -197,7 +215,16 @@
         warnings,
         "announcements"
       ),
-      tryGetAll(`/api/v1/courses/${courseId}/pages?per_page=${PER_PAGE}`, warnings, "pages"),
+      // include[]=body is not optional in practice. The list endpoint returns
+      // page metadata only, so without it every course page indexes as a title
+      // with no content. Invisible on a corpus with no Pages, which is why it
+      // survived: courses that keep their syllabus, schedule, and instructions
+      // in Pages would have had none of it.
+      tryGetAll(
+        `/api/v1/courses/${courseId}/pages?per_page=${PER_PAGE}&include[]=body`,
+        warnings,
+        "pages"
+      ),
     ]);
 
     await sleep(throttleMs());
