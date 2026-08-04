@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { createClient } from "@supabase/supabase-js";
 
 /**
  * Session refresh.
@@ -11,6 +12,33 @@ import { NextResponse, type NextRequest } from "next/server";
  * This is an optimistic check only. Real authorization happens in RLS and in
  * each route, never here.
  */
+/**
+ * API paths a signed-in but unapproved account may still reach.
+ *
+ * Deliberately tiny. Someone sitting on the waitlist needs to be able to ask to
+ * be let in and to leave, and nothing else.
+ */
+const OPEN_EXACT = [
+  "/api/waitlist",
+  // Stripe signs its own requests and has no session.
+  "/api/billing/webhook",
+  // Leaving should never require permission to have arrived. Exact, because
+  // listing this as a prefix also opened /api/me/export and /api/me/memory,
+  // which is how the first version of this let a pending account export.
+  "/api/me",
+];
+
+const OPEN_PREFIX = [
+  // Client-authenticated, and a pending account holds no grants anyway.
+  "/api/oauth/",
+  // Both /api/mcp and /api/mcp/[token] check admission themselves, and return
+  // the MCP-shaped error a client can actually read.
+  "/api/mcp",
+];
+
+const openToPending = (pathname: string) =>
+  OPEN_EXACT.includes(pathname) || OPEN_PREFIX.some((p) => pathname.startsWith(p));
+
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
 
@@ -69,6 +97,51 @@ export async function proxy(request: NextRequest) {
     pathname.startsWith("/waitlist") ||
     pathname.startsWith("/pending") ||
     pathname.startsWith("/auth");
+
+  /**
+   * Nobody uses the backend until they are on the list.
+   *
+   * The approval gate was enforced in the places that were obviously expensive:
+   * ingest, MCP, OAuth, grants. It was not enforced on the fourteen
+   * session-authed API routes, so anyone who signed up with a magic link held a
+   * valid session and could reach /api/search, which embeds their query with a
+   * paid model, and /api/devices/code, which begins pairing an extension.
+   * Row-level security meant they could never see anyone else's data, so this
+   * was a spending and capacity question rather than a breach, but it was still
+   * a stranger using the service.
+   *
+   * Enforced here rather than in each route because a per-route check is a
+   * thing to remember for every route added afterwards, and the fifteenth one
+   * is the one that gets forgotten. This is default-deny: a new API route is
+   * covered the moment it exists.
+   *
+   * Only runs when a session cookie is present, so the extension, the MCP
+   * server, and OAuth clients pay nothing for it: they authenticate with bearer
+   * tokens and never reach this branch.
+   */
+  if (user && pathname.startsWith("/api") && !openToPending(pathname)) {
+    const admin = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!,
+      { auth: { persistSession: false } }
+    );
+    const { data: account } = await admin
+      .from("users")
+      .select("access_status")
+      .eq("auth_user_id", user.id)
+      .maybeSingle();
+
+    if (account?.access_status !== "approved") {
+      // JSON with a real status, never a redirect. A client that asked for data
+      // and received an HTML sign-in page reports the service as broken rather
+      // than as closed, which is the failure mode this file already documents
+      // for the unauthenticated case.
+      return NextResponse.json(
+        { error: "not_admitted", detail: "This Syla account is not currently admitted." },
+        { status: 403 }
+      );
+    }
+  }
 
   if (!user && !isPublic) {
     const url = request.nextUrl.clone();
