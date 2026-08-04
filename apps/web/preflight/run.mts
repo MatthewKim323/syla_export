@@ -25,7 +25,17 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 
 const args = process.argv.slice(2);
 const value = (n: string) => args.find((a) => a.startsWith(`--${n}=`))?.split("=").slice(1).join("=");
-const BASE = value("base") ?? "http://localhost:3000";
+/**
+ * Where to run against.
+ *
+ * The env vars are accepted, not just the flag, because a run that silently
+ * targets localhost while the operator believes it is testing production is
+ * worse than one that refuses to start: every check passes, and the report says
+ * production. That happened. `PREFLIGHT_BASE` matches the other preflight
+ * scripts and `BASE` matches what the shell habit reaches for.
+ */
+const BASE =
+  value("base") ?? process.env.PREFLIGHT_BASE ?? process.env.BASE ?? "http://localhost:3000";
 const FORCED = args.includes("--i-know");
 
 const local = BASE.includes("localhost") || BASE.includes("127.0.0.1");
