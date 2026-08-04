@@ -97,7 +97,7 @@ export function ReadingPrefs({ initial }: { initial: NotePrefs }) {
         </div>
       </Card>
 
-      {error && <p className="mt-2 text-[12.5px] text-red-700">{error}</p>}
+      {error && <p className="mt-2 text-[12.5px] text-bad">{error}</p>}
 
       <p className="mt-3 text-[12.5px] leading-relaxed text-ink-faint">
         Both layers are already written into every note, so these take effect immediately and never

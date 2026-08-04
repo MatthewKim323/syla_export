@@ -31,7 +31,7 @@ function Row({ event }: { event: ChangeEvent }) {
     <div className="flex items-start gap-3 px-4 py-3.5">
       <span
         className={`mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-[10px] ${
-          urgent ? "bg-amber-100 text-amber-900" : "bg-accent-soft text-accent-ink"
+          urgent ? "bg-warn-soft text-warn" : "bg-accent-soft text-accent-ink"
         }`}
       >
         <Icon size={14} />

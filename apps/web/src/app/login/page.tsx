@@ -126,7 +126,7 @@ function LoginForm() {
             <button
               onClick={signInWithGoogle}
               disabled={googleBusy}
-              className="mt-5 inline-flex w-full items-center justify-center gap-2.5 rounded-full border border-line bg-white px-4 py-2.5 text-[14px] font-medium text-ink transition hover:bg-sidebar disabled:opacity-60"
+              className="mt-5 inline-flex w-full items-center justify-center gap-2.5 rounded-full border border-line bg-field px-4 py-2.5 text-[14px] font-medium text-ink transition hover:bg-sidebar disabled:opacity-60"
             >
               {googleBusy ? <Loader2 size={15} className="animate-spin" /> : <GoogleMark />}
               {googleBusy ? "Opening Google..." : "Continue with Google"}
@@ -151,20 +151,20 @@ function LoginForm() {
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@ucsb.edu"
                 autoComplete="email"
-                className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-[14px] outline-none transition placeholder:text-ink-faint focus:border-accent focus:ring-4 focus:ring-accent-soft"
+                className="w-full rounded-xl border border-line bg-field px-3.5 py-2.5 text-[14px] outline-none transition placeholder:text-ink-faint focus:border-accent focus:ring-4 focus:ring-accent-soft"
               />
 
               <button
                 type="submit"
                 disabled={state.kind === "sending"}
-                className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full bg-accent px-4 py-2.5 text-[14px] font-medium text-white transition hover:bg-accent-ink disabled:opacity-60"
+                className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full bg-accent px-4 py-2.5 text-[14px] font-medium text-on-accent transition hover:bg-accent-ink disabled:opacity-60"
               >
                 {state.kind === "sending" && <Loader2 size={14} className="animate-spin" />}
                 {state.kind === "sending" ? "Sending..." : "Send sign-in link"}
               </button>
 
               {state.kind === "error" && (
-                <p className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[13px] leading-relaxed text-red-800">
+                <p className="mt-3 rounded-xl border border-bad-line bg-bad-soft px-3.5 py-2.5 text-[13px] leading-relaxed text-bad">
                   {state.message}
                 </p>
               )}

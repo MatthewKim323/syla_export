@@ -13,8 +13,8 @@ import type { WorkloadAnalysis } from "@syla/core";
  */
 
 const SEVERITY: Record<string, { chip: string; label: string }> = {
-  severe: { chip: "bg-red-100 text-red-900", label: "Heavy" },
-  heavy: { chip: "bg-amber-100 text-amber-900", label: "Busy" },
+  severe: { chip: "bg-bad-soft text-bad", label: "Heavy" },
+  heavy: { chip: "bg-warn-soft text-warn", label: "Busy" },
   watch: { chip: "bg-accent-soft text-accent-ink", label: "Watch" },
 };
 
@@ -43,7 +43,7 @@ export function WorkloadPanel({ analysis }: { analysis: WorkloadAnalysis }) {
           <div key={c.start} className="card p-5">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-2">
-                <TriangleAlert size={15} className="shrink-0 text-amber-700" />
+                <TriangleAlert size={15} className="shrink-0 text-warn" />
                 <span className="text-[14px] font-medium leading-snug text-ink">{c.headline}</span>
               </div>
               <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${style.chip}`}>

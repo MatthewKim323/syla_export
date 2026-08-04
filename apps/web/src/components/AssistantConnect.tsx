@@ -51,7 +51,7 @@ export function AssistantConnect({
           </code>
           <button
             onClick={copy}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-accent px-3.5 py-2 text-[13px] font-medium text-white transition hover:bg-accent-ink"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-accent px-3.5 py-2 text-[13px] font-medium text-on-accent transition hover:bg-accent-ink"
           >
             {copied ? <Check size={13} /> : <Copy size={13} />}
             {copied ? "Copied" : "Copy"}
@@ -79,7 +79,7 @@ export function AssistantConnect({
               <button
                 onClick={() => disconnect(c.clientId)}
                 disabled={busy === c.clientId}
-                className="inline-flex shrink-0 items-center gap-1.5 text-[13px] font-medium text-ink-faint transition hover:text-red-700 disabled:opacity-60"
+                className="inline-flex shrink-0 items-center gap-1.5 text-[13px] font-medium text-ink-faint transition hover:text-bad disabled:opacity-60"
               >
                 {busy === c.clientId && <Loader2 size={12} className="animate-spin" />}
                 Disconnect

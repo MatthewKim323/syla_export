@@ -24,8 +24,8 @@ export const TONE_CHIP: Record<Tone, string> = {
   info: "bg-accent-soft text-accent-ink",
   good: "bg-accent-soft text-accent-ink",
   working: "bg-cyan text-ink",
-  warn: "bg-amber-100 text-amber-900",
-  bad: "bg-red-100 text-red-800",
+  warn: "bg-warn-soft text-warn",
+  bad: "bg-bad-soft text-bad",
 };
 
 /** The same states as a 6px dot, for rows too dense to carry a chip. */
@@ -34,8 +34,8 @@ export const TONE_DOT: Record<Tone, string> = {
   info: "bg-accent",
   good: "bg-accent",
   working: "bg-cyan-deep",
-  warn: "bg-amber-500",
-  bad: "bg-red-500",
+  warn: "bg-warn",
+  bad: "bg-bad",
 };
 
 /** Text-only, for a reason line under a heading. */
@@ -44,8 +44,8 @@ export const TONE_TEXT: Record<Tone, string> = {
   info: "text-accent-ink",
   good: "text-accent-ink",
   working: "text-ink-soft",
-  warn: "text-amber-800",
-  bad: "text-red-700",
+  warn: "text-warn",
+  bad: "text-bad",
 };
 
 /** Tones that mean something needs a person. Used to decide what to surface. */

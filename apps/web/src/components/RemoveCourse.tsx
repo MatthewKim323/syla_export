@@ -28,7 +28,7 @@ export function RemoveCourse({ courseId, label }: { courseId: string; label: str
     return (
       <button
         onClick={() => setConfirming(true)}
-        className="inline-flex items-center gap-1.5 text-[13px] font-medium text-ink-faint transition hover:text-red-700"
+        className="inline-flex items-center gap-1.5 text-[13px] font-medium text-ink-faint transition hover:text-bad"
       >
         <Trash2 size={13} /> Remove this course
       </button>
@@ -36,8 +36,8 @@ export function RemoveCourse({ courseId, label }: { courseId: string; label: str
   }
 
   return (
-    <div className="rounded-2xl border border-red-200 bg-red-50 px-5 py-4">
-      <p className="text-[13.5px] leading-relaxed text-red-900">
+    <div className="rounded-2xl border border-bad-line bg-bad-soft px-5 py-4">
+      <p className="text-[13.5px] leading-relaxed text-bad">
         Remove <span className="font-medium">{label}</span> and everything Syla built from it:
         materials, assignments, announcements, and indexed text. Your Canvas course is untouched,
         and you can reconnect it later.
@@ -46,7 +46,7 @@ export function RemoveCourse({ courseId, label }: { courseId: string; label: str
         <button
           onClick={remove}
           disabled={busy}
-          className="inline-flex items-center gap-1.5 rounded-full bg-red-600 px-3.5 py-1.5 text-[13px] font-medium text-white transition hover:bg-red-700 disabled:opacity-60"
+          className="inline-flex items-center gap-1.5 rounded-full bg-red-600 px-3.5 py-1.5 text-[13px] font-medium text-on-accent transition hover:bg-red-700 disabled:opacity-60"
         >
           {busy && <Loader2 size={13} className="animate-spin" />}
           {busy ? "Removing..." : "Remove course"}
@@ -54,12 +54,12 @@ export function RemoveCourse({ courseId, label }: { courseId: string; label: str
         <button
           onClick={() => setConfirming(false)}
           disabled={busy}
-          className="rounded-full border border-line bg-white px-3.5 py-1.5 text-[13px] font-medium text-ink transition hover:bg-sidebar"
+          className="rounded-full border border-line bg-field px-3.5 py-1.5 text-[13px] font-medium text-ink transition hover:bg-sidebar"
         >
           Cancel
         </button>
       </div>
-      {error && <p className="mt-2 text-[13px] text-red-800">{error}</p>}
+      {error && <p className="mt-2 text-[13px] text-bad">{error}</p>}
     </div>
   );
 }

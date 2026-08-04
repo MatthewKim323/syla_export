@@ -99,7 +99,7 @@ export function Plan({
             conclusion under the evidence gets read second or not at all. */}
         {densest && (
           <div className="mb-3 flex items-start gap-2.5 px-3 text-[13px] leading-relaxed text-ink-soft">
-            <AlertTriangle size={14} className="mt-0.5 shrink-0 text-amber-600" />
+            <AlertTriangle size={14} className="mt-0.5 shrink-0 text-warn" />
             <p>{densest.headline}</p>
           </div>
         )}

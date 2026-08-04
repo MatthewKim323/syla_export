@@ -20,7 +20,7 @@ const VARIANT: Record<Variant, string> = {
   primary: "bg-accent text-on-accent hover:bg-accent-ink",
   secondary: "border border-line bg-card text-ink hover:bg-surface-2",
   ghost: "text-ink-soft hover:bg-[color:var(--row-hover)] hover:text-ink",
-  danger: "border border-red-200 bg-card text-red-700 hover:bg-red-50",
+  danger: "border border-bad-line bg-card text-bad hover:bg-bad-soft",
 };
 
 const SIZE: Record<Size, string> = {

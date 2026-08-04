@@ -10,8 +10,6 @@ import {
   ChevronLeft,
   LayoutGrid,
   Menu,
-  Plug,
-  Settings,
 } from "lucide-react";
 import type { Tier } from "@syla/core";
 import { CourseTree } from "@/components/CourseTree";
@@ -24,9 +22,11 @@ const NAV = [
   { href: "/courses", label: "Courses", icon: BookOpen },
   // Where the counts went when the semester page stopped opening with them.
   { href: "/health", label: "Health", icon: Activity },
-  { href: "/connections", label: "Connections", icon: Plug },
-  { href: "/settings", label: "Settings", icon: Settings },
 ];
+
+// Connections, Settings, and Privacy live in the account menu instead. They are
+// visited weekly at most, and a nav item that duplicates a menu item is two
+// doors into one room.
 
 const SIDEBAR_WIDTH = 252;
 const SIDEBAR_COLLAPSED_WIDTH = 60;
@@ -212,7 +212,7 @@ export function Sidebar({
         initial={false}
         animate={{ opacity: collapsed ? 0 : 1, x: collapsed ? -10 : 0 }}
         transition={contentTransition}
-        className="flex min-h-0 flex-1 flex-col overflow-hidden pt-3"
+        className="flex min-h-0 flex-1 flex-col overflow-hidden pt-2"
         aria-hidden={collapsed}
         style={{ pointerEvents: collapsed ? "none" : "auto" }}
       >
@@ -225,10 +225,15 @@ export function Sidebar({
           animate={{
             paddingLeft: collapsed ? 9 : 12,
             paddingRight: collapsed ? 9 : 12,
-            paddingTop: collapsed ? 14 : 16,
+            // Symmetric. This block had a top padding and no bottom one, so
+            // there were sixteen pixels between the divider and the first row
+            // and none between the last row and the next divider, which is the
+            // lopsidedness that made the rail look unfinished.
+            paddingTop: collapsed ? 10 : 10,
+            paddingBottom: collapsed ? 10 : 10,
           }}
           transition={SIDEBAR_TRANSITION}
-          className="space-y-0.5 border-t border-line"
+          className="space-y-px border-t border-line"
           onMouseLeave={() => setHovered(null)}
         >
           {NAV.map((item) => {
@@ -292,7 +297,7 @@ export function Sidebar({
         initial={false}
         animate={{ paddingLeft: collapsed ? 9 : 10, paddingRight: collapsed ? 9 : 10 }}
         transition={SIDEBAR_TRANSITION}
-        className="border-t border-line py-2"
+        className="border-t border-line py-2.5"
       >
         <AccountMenu email={email} tier={tier} collapsed={collapsed} />
       </motion.div>

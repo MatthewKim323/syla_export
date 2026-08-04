@@ -23,7 +23,7 @@ export function NoCoursesYet() {
       </p>
       <Link
         href="/connect"
-        className="mt-5 inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-[13px] font-medium text-white transition hover:bg-accent-ink"
+        className="mt-5 inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-[13px] font-medium text-on-accent transition hover:bg-accent-ink"
       >
         <Plug size={13} /> Connect a class
       </Link>

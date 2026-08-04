@@ -103,7 +103,7 @@ export default async function ConsentPage({
               type="submit"
               name="approve"
               value="yes"
-              className="flex-1 rounded-full bg-accent px-4 py-2.5 text-[13.5px] font-medium text-white transition hover:bg-accent-ink"
+              className="flex-1 rounded-full bg-accent px-4 py-2.5 text-[13.5px] font-medium text-on-accent transition hover:bg-accent-ink"
             >
               Connect
             </button>
@@ -111,7 +111,7 @@ export default async function ConsentPage({
               type="submit"
               name="approve"
               value="no"
-              className="rounded-full border border-line bg-white px-4 py-2.5 text-[13.5px] font-medium text-ink transition hover:bg-sidebar"
+              className="rounded-full border border-line bg-field px-4 py-2.5 text-[13.5px] font-medium text-ink transition hover:bg-sidebar"
             >
               Cancel
             </button>

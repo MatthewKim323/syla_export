@@ -61,7 +61,7 @@ export function StudyMemory({ profile }: { profile: StudyProfile }) {
             >
               <span
                 className={`mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-[10px] ${
-                  gap ? "bg-amber-100 text-amber-900" : "bg-accent-soft text-accent-ink"
+                  gap ? "bg-warn-soft text-warn" : "bg-accent-soft text-accent-ink"
                 }`}
               >
                 {gap ? <SearchX size={14} /> : <RotateCcw size={14} />}
@@ -93,7 +93,7 @@ export function StudyMemory({ profile }: { profile: StudyProfile }) {
         <button
           onClick={forget}
           disabled={busy}
-          className="inline-flex shrink-0 items-center gap-1.5 text-[13px] font-medium text-ink-faint transition hover:text-red-700 disabled:opacity-40"
+          className="inline-flex shrink-0 items-center gap-1.5 text-[13px] font-medium text-ink-faint transition hover:text-bad disabled:opacity-40"
         >
           {busy && <Loader2 size={13} className="animate-spin" />}
           {busy ? "Forgetting..." : "Forget all of this"}

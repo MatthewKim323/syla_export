@@ -90,7 +90,7 @@ export default async function LecturePage({
           // Said plainly rather than hidden. A note that cited a slide which is
           // not in the deck had those citations stripped, and a student
           // checking a claim deserves to know why some are missing.
-          <p className="mt-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] leading-relaxed text-amber-900">
+          <p className="mt-5 rounded-xl border border-warn-line bg-warn-soft px-4 py-3 text-[13px] leading-relaxed text-warn">
             Some slide references in this note did not match the deck and were
             removed. Everything else is unchanged.
           </p>
@@ -110,7 +110,7 @@ export default async function LecturePage({
         <div className="mt-11 flex flex-wrap gap-2.5 border-t border-line pt-6">
           <button
             disabled
-            className="cursor-not-allowed rounded-full bg-accent px-4 py-2 text-[13px] font-medium text-white opacity-50"
+            className="cursor-not-allowed rounded-full bg-accent px-4 py-2 text-[13px] font-medium text-on-accent opacity-50"
             title="Not built yet"
           >
             Quiz me

@@ -62,6 +62,13 @@
   --color-accent-soft: var(--accent-soft);
   --color-on-accent: var(--on-accent);
   --color-scrim: var(--scrim);
+  --color-field: var(--field);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-warn-line: var(--warn-line);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-bad-line: var(--bad-line);
 
   --color-sky: var(--sky);
   --color-azure: var(--azure);
@@ -113,6 +120,19 @@
   --on-accent: #ffffff;
   /* Behind a modal or a sheet. */
   --scrim: rgba(26, 25, 23, 0.2);
+  /* An input. White on paper, and a shade under the card on dark, so a field
+   * reads as a recess rather than as a raised tile. */
+  --field: #ffffff;
+
+  /* The two states that leave the blue family, because "you will lose marks
+   * here" and "this is broken" must not look like every other row. Held as
+   * tokens so a dark surface gets a dark tint rather than a fluorescent one. */
+  --warn: #8a4a08;
+  --warn-soft: #fdf6e8;
+  --warn-line: #f0dcb4;
+  --bad: #9f1d1d;
+  --bad-soft: #fdefef;
+  --bad-line: #f2caca;
 
   /* Categorical, not brand. Their whole job is telling courses apart. */
   --sky: #bfdbfe;
@@ -173,6 +193,13 @@
     --accent-soft: #232b3d;
     --on-accent: #0f1620;
     --scrim: rgba(0, 0, 0, 0.55);
+    --field: #1c1b1a;
+    --warn: #e0a951;
+    --warn-soft: #2a2116;
+    --warn-line: #4a3a1e;
+    --bad: #f0a6a6;
+    --bad-soft: #2c1a1a;
+    --bad-line: #4a2626;
 
     /* Held back from the light values. A pale pastel that reads as calm on
      * paper glows on near-black, and six glowing dots in a rail is a christmas
@@ -227,6 +254,13 @@
   --accent-soft: #232b3d;
   --on-accent: #0f1620;
   --scrim: rgba(0, 0, 0, 0.55);
+  --field: #1c1b1a;
+  --warn: #e0a951;
+  --warn-soft: #2a2116;
+  --warn-line: #4a3a1e;
+  --bad: #f0a6a6;
+  --bad-soft: #2c1a1a;
+  --bad-line: #4a2626;
   --sky: #3f5a7d;
   --azure: #44557e;
   --cyan: #3c5f74;

@@ -48,7 +48,7 @@ export default async function ConnectionsPage() {
           </p>
           <Link
             href="/connect"
-            className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-[13px] font-medium text-white transition hover:bg-accent-ink"
+            className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-[13px] font-medium text-on-accent transition hover:bg-accent-ink"
           >
             <Plug size={13} /> Set up the extension
           </Link>

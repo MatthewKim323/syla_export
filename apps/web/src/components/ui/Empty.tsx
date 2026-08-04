@@ -82,9 +82,9 @@ export function ErrorState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="rounded-2xl border border-red-200 bg-red-50 px-5 py-4">
-      <p className="text-[14px] font-medium text-red-900">{title}</p>
-      {detail && <p className="mt-1 text-[13px] leading-relaxed text-red-800">{detail}</p>}
+    <div className="rounded-2xl border border-bad-line bg-bad-soft px-5 py-4">
+      <p className="text-[14px] font-medium text-bad">{title}</p>
+      {detail && <p className="mt-1 text-[13px] leading-relaxed text-bad">{detail}</p>}
       {action && <div className="mt-3">{action}</div>}
     </div>
   );
@@ -106,10 +106,10 @@ export function Notice({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4">
-      <p className="text-[14px] font-medium text-amber-900">{title}</p>
+    <div className="rounded-2xl border border-warn-line bg-warn-soft px-5 py-4">
+      <p className="text-[14px] font-medium text-warn">{title}</p>
       {children && (
-        <p className="mt-1 text-[13px] leading-relaxed text-amber-900/85">{children}</p>
+        <p className="mt-1 text-[13px] leading-relaxed text-warn/85">{children}</p>
       )}
       {action && <div className="mt-3">{action}</div>}
     </div>

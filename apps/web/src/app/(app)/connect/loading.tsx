@@ -51,7 +51,7 @@ export default function Loading() {
           {STEPS.map((s) => (
             <section key={s.n} className="mt-6">
               <div className="flex items-center gap-2.5">
-                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent text-[12px] font-semibold text-white">
+                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent text-[12px] font-semibold text-on-accent">
                   {s.n}
                 </span>
                 <h2 className="flex items-center gap-2 text-[17px] font-medium tracking-[-0.01em] text-ink">

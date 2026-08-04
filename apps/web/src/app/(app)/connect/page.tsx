@@ -52,7 +52,7 @@ function Step({
   return (
     <section className="mt-6">
       <div className="flex items-center gap-2.5">
-        <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent text-[12px] font-semibold text-white">
+        <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent text-[12px] font-semibold text-on-accent">
           {n}
         </span>
         <h2 className="flex items-center gap-2 text-[17px] font-medium tracking-[-0.01em] text-ink">
@@ -113,7 +113,7 @@ export default function ConnectPage() {
               href={EXTENSION_URL}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-[13px] font-medium text-white transition hover:bg-accent-ink"
+              className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-[13px] font-medium text-on-accent transition hover:bg-accent-ink"
             >
               <Puzzle size={13} /> Add Syla to Chrome
             </a>
@@ -173,7 +173,7 @@ export default function ConnectPage() {
                   <Loader2 size={20} className="animate-spin text-ink-faint" />
                 </div>
               ) : state.kind === "error" ? (
-                <p className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[13px] text-red-800">
+                <p className="mt-4 rounded-xl border border-bad-line bg-bad-soft px-3.5 py-2.5 text-[13px] text-bad">
                   Could not create a code: {state.message}
                 </p>
               ) : null}

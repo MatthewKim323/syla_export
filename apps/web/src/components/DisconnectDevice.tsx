@@ -34,7 +34,7 @@ export function DisconnectDevice({ deviceId, label }: { deviceId: string; label:
     return (
       <button
         onClick={() => setConfirming(true)}
-        className="shrink-0 text-[13px] font-medium text-ink-faint transition hover:text-red-700"
+        className="shrink-0 text-[13px] font-medium text-ink-faint transition hover:text-bad"
       >
         Disconnect
       </button>
@@ -43,12 +43,12 @@ export function DisconnectDevice({ deviceId, label }: { deviceId: string; label:
 
   return (
     <div className="flex shrink-0 items-center gap-2">
-      {error && <span className="text-[12.5px] text-red-700">{error}</span>}
+      {error && <span className="text-[12.5px] text-bad">{error}</span>}
       <button
         onClick={disconnect}
         disabled={busy}
         title={`Disconnect ${label}`}
-        className="inline-flex items-center gap-1.5 rounded-full bg-red-600 px-3 py-1.5 text-[12.5px] font-medium text-white transition hover:bg-red-700 disabled:opacity-60"
+        className="inline-flex items-center gap-1.5 rounded-full bg-red-600 px-3 py-1.5 text-[12.5px] font-medium text-on-accent transition hover:bg-red-700 disabled:opacity-60"
       >
         {busy && <Loader2 size={12} className="animate-spin" />}
         {busy ? "Disconnecting..." : "Confirm"}

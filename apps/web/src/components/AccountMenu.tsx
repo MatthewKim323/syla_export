@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -29,6 +30,13 @@ import { THEME_KEY, type ThemeChoice, applyTheme, readTheme } from "@/lib/theme"
  * itself becomes the trigger.
  *
  * Opens upward, because it is anchored to the bottom of the rail.
+ *
+ * Rendered through a portal into <body>, not inline. The rail is
+ * `overflow-hidden` so its width can animate, and a popover inside that gets
+ * clipped at the rail's edge — which is exactly what happened: the menu is
+ * wider than the rail's content column and lost its right edge. Fixed
+ * positioning off the trigger's own rect is the only way for it to be both
+ * anchored to the row and free of the clip.
  */
 export function AccountMenu({
   email,
@@ -45,14 +53,23 @@ export function AccountMenu({
   const [theme, setTheme] = useState<ThemeChoice>("system");
   const [signingOut, setSigningOut] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
+  const [anchor, setAnchor] = useState<{ left: number; bottom: number } | null>(null);
 
   // Read when the menu opens rather than synced from an effect on mount.
   // Touching localStorage during render makes the server and client disagree on
   // the first paint; reading it here is both correct and later, since the value
   // is only ever shown inside the open menu.
+  function measure() {
+    const r = wrap.current?.getBoundingClientRect();
+    if (r) setAnchor({ left: r.left, bottom: window.innerHeight - r.top + 8 });
+  }
+
   function toggle() {
     setOpen((wasOpen) => !wasOpen);
-    if (!open) setTheme(readTheme());
+    if (!open) {
+      setTheme(readTheme());
+      measure();
+    }
   }
 
   useEffect(() => {
@@ -63,11 +80,16 @@ export function AccountMenu({
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") setOpen(false);
     }
+    // Re-measured on resize because the anchor is a viewport coordinate, and a
+    // window that changes size moves the rail out from under it.
+    const onResize = () => measure();
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
+    window.addEventListener("resize", onResize);
     return () => {
       document.removeEventListener("mousedown", onDown);
       document.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", onResize);
     };
   }, [open]);
 
@@ -103,10 +125,11 @@ export function AccountMenu({
 
   return (
     <div ref={wrap} className="relative">
-      {open && (
+      {open && anchor && createPortal(
         <div
           role="menu"
-          className="syla-unfurl absolute bottom-full left-0 z-50 mb-2 w-[248px] overflow-hidden rounded-[14px] border border-line bg-card p-1.5 shadow-[var(--shadow-lift)]"
+          style={{ left: anchor.left, bottom: anchor.bottom }}
+          className="syla-unfurl fixed z-50 w-[252px] overflow-hidden rounded-[14px] border border-line bg-card p-1.5 shadow-[var(--shadow-lift)]"
         >
           <div className="px-2.5 pb-2 pt-1.5">
             <p className="truncate text-[13px] font-medium text-ink">{email}</p>
@@ -191,7 +214,8 @@ export function AccountMenu({
             )}
             {signingOut ? "Signing out…" : "Sign out"}
           </button>
-        </div>
+        </div>,
+        document.body
       )}
 
       <button

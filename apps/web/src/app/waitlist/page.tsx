@@ -61,7 +61,7 @@ export default function WaitlistPage() {
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@ucsb.edu"
                   autoComplete="email"
-                  className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-[14px] outline-none transition placeholder:text-ink-faint focus:border-accent focus:ring-4 focus:ring-accent-soft"
+                  className="w-full rounded-xl border border-line bg-field px-3.5 py-2.5 text-[14px] outline-none transition placeholder:text-ink-faint focus:border-accent focus:ring-4 focus:ring-accent-soft"
                 />
               </div>
 
@@ -74,7 +74,7 @@ export default function WaitlistPage() {
                   value={school}
                   onChange={(e) => setSchool(e.target.value)}
                   placeholder="UC Santa Barbara"
-                  className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-[14px] outline-none transition placeholder:text-ink-faint focus:border-accent focus:ring-4 focus:ring-accent-soft"
+                  className="w-full rounded-xl border border-line bg-field px-3.5 py-2.5 text-[14px] outline-none transition placeholder:text-ink-faint focus:border-accent focus:ring-4 focus:ring-accent-soft"
                 />
               </div>
 
@@ -88,21 +88,21 @@ export default function WaitlistPage() {
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   placeholder="The class that's kicking my ass right now is..."
-                  className="w-full resize-none rounded-xl border border-line bg-white px-3.5 py-2.5 text-[14px] outline-none transition placeholder:text-ink-faint focus:border-accent focus:ring-4 focus:ring-accent-soft"
+                  className="w-full resize-none rounded-xl border border-line bg-field px-3.5 py-2.5 text-[14px] outline-none transition placeholder:text-ink-faint focus:border-accent focus:ring-4 focus:ring-accent-soft"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={state === "sending"}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-accent px-4 py-2.5 text-[14px] font-medium text-white transition hover:bg-accent-ink disabled:opacity-60"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-accent px-4 py-2.5 text-[14px] font-medium text-on-accent transition hover:bg-accent-ink disabled:opacity-60"
               >
                 {state === "sending" && <Loader2 size={14} className="animate-spin" />}
                 {state === "sending" ? "Joining..." : "Request access"}
               </button>
 
               {state === "error" && (
-                <p className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[13px] text-red-800">
+                <p className="rounded-xl border border-bad-line bg-bad-soft px-3.5 py-2.5 text-[13px] text-bad">
                   Something went wrong. Try again in a moment.
                 </p>
               )}

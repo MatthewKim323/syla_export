@@ -27,10 +27,10 @@ const ICON: Record<SourceState, React.ComponentType<{ size?: number; className?:
 
 const TONE: Record<SourceState, string> = {
   searchable: "bg-accent-soft text-accent-ink",
-  partial: "bg-amber-100 text-amber-900",
+  partial: "bg-warn-soft text-warn",
   processing: "bg-surface-2 text-ink-faint",
   skipped: "bg-surface-2 text-ink-faint",
-  failed: "bg-red-100 text-red-800",
+  failed: "bg-bad-soft text-bad",
 };
 
 const LABEL: Record<SourceState, string> = {
@@ -178,9 +178,9 @@ export function SyncHistory({
             <span
               className={`mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-[10px] ${
                 r.status === "failed"
-                  ? "bg-red-100 text-red-800"
+                  ? "bg-bad-soft text-bad"
                   : r.status === "partial"
-                    ? "bg-amber-100 text-amber-900"
+                    ? "bg-warn-soft text-warn"
                     : "bg-accent-soft text-accent-ink"
               }`}
             >
@@ -208,7 +208,7 @@ export function SyncHistory({
                 </div>
               )}
               {r.error && (
-                <div className="mt-0.5 text-[12.5px] leading-relaxed text-red-800">{r.error}</div>
+                <div className="mt-0.5 text-[12.5px] leading-relaxed text-bad">{r.error}</div>
               )}
             </div>
             <span className="label-mono shrink-0 pt-0.5">{r.status}</span>

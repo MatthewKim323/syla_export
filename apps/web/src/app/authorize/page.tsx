@@ -142,14 +142,14 @@ function Authorize() {
       <button
         onClick={authorize}
         disabled={busy || !me}
-        className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-accent px-4 py-2.5 text-[14px] font-medium text-white transition hover:bg-accent-ink disabled:opacity-60"
+        className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-accent px-4 py-2.5 text-[14px] font-medium text-on-accent transition hover:bg-accent-ink disabled:opacity-60"
       >
         {busy && <Loader2 size={14} className="animate-spin" />}
         {busy ? "Connecting..." : "Connect this browser"}
       </button>
 
       {error && (
-        <p className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[13px] leading-relaxed text-red-800">
+        <p className="mt-3 rounded-xl border border-bad-line bg-bad-soft px-3.5 py-2.5 text-[13px] leading-relaxed text-bad">
           {error}
         </p>
       )}

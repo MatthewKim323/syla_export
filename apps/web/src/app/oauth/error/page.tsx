@@ -18,7 +18,7 @@ export default async function OAuthErrorPage({
   return (
     <div className="aurora min-h-dvh">
       <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-6 py-12">
-        <span className="grid h-10 w-10 place-items-center rounded-2xl bg-amber-100 text-amber-900">
+        <span className="grid h-10 w-10 place-items-center rounded-2xl bg-warn-soft text-warn">
           <AlertTriangle size={19} />
         </span>
         <h1 className="mt-5 text-[24px] font-medium leading-tight tracking-[-0.02em]">
@@ -33,7 +33,7 @@ export default async function OAuthErrorPage({
         </p>
         <Link
           href="/connections"
-          className="mt-6 inline-block w-fit rounded-full bg-accent px-4 py-2 text-[13px] font-medium text-white transition hover:bg-accent-ink"
+          className="mt-6 inline-block w-fit rounded-full bg-accent px-4 py-2 text-[13px] font-medium text-on-accent transition hover:bg-accent-ink"
         >
           Back to Connections
         </Link>
