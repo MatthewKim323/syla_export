@@ -1,0 +1,224 @@
+import "server-only";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
+
+/**
+ * What is broken, across everyone.
+ *
+ * The health page answers "is Syla working for me" through the user-scoped
+ * client, which is right and also means that when a student's sync fails at
+ * 3am the only person who can see it is the one who has already stopped
+ * trusting the product. With five users the gap between that and a text message
+ * is a few days. With fifty it is silence, and the student who quietly gave up
+ * looks exactly like the student who is fine.
+ *
+ * So this reads across accounts on the admin client, gated on `is_operator`.
+ * Deliberately not a relaxed RLS policy: widening a security boundary to make a
+ * dashboard convenient is how a dashboard becomes a leak.
+ *
+ * It reports operational state and never course content. Knowing that a
+ * student's sync failed on eleven files is what running the service requires;
+ * knowing what is in those files is not, and the privacy policy says nobody
+ * reads their material.
+ */
+
+/** Past this with no sync, an account has probably stopped rather than paused. */
+const STALE_DAYS = 10;
+
+/** How far back failures are worth looking at. */
+const WINDOW_DAYS = 14;
+
+export interface AccountState {
+  userId: string;
+  email: string;
+  tier: string;
+  accessStatus: string;
+  courses: number;
+  /** Null when they have never synced, which is its own signal. */
+  lastSyncedAt: string | null;
+  /** Failed or partial runs in the window. */
+  badRuns: number;
+  /** Artifacts that failed to parse, ever. */
+  failedArtifacts: number;
+  /** Nothing in STALE_DAYS, having previously synced. */
+  stale: boolean;
+  /** Never synced at all, having been admitted. */
+  neverSynced: boolean;
+}
+
+export interface OpsReport {
+  accounts: AccountState[];
+  /** Distinct failure messages, most common first. The list of what to fix. */
+  failures: { reason: string; count: number; accounts: number }[];
+  totals: {
+    accounts: number;
+    admitted: number;
+    syncing: number;
+    stale: number;
+    neverSynced: number;
+  };
+  /** One line, or null when there is genuinely nothing wrong. */
+  headline: string | null;
+}
+
+/** Whether the signed-in account may read across accounts. */
+export async function isOperator(): Promise<boolean> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return false;
+
+  const admin = createAdminClient();
+  const { data } = await admin
+    .from("users")
+    .select("is_operator")
+    .eq("auth_user_id", user.id)
+    .maybeSingle();
+
+  return data?.is_operator === true;
+}
+
+export async function loadOps(now: number = Date.now()): Promise<OpsReport> {
+  const admin = createAdminClient();
+  const since = new Date(now - WINDOW_DAYS * 86_400_000).toISOString();
+
+  const [{ data: users }, { data: runs }, { data: courses }, { data: failed }] = await Promise.all([
+    admin.from("users").select("id, email, tier, access_status"),
+    admin
+      .from("sync_runs")
+      .select("user_id, status, error, started_at")
+      .gte("started_at", since),
+    admin.from("courses").select("id, user_id, last_synced_at"),
+    admin
+      .from("artifacts")
+      .select("user_id, parse_error")
+      .eq("parse_status", "failed"),
+  ]);
+
+  const byUser = new Map<string, AccountState>();
+  for (const u of users ?? []) {
+    byUser.set(u.id as string, {
+      userId: u.id as string,
+      email: u.email as string,
+      tier: u.tier as string,
+      accessStatus: u.access_status as string,
+      courses: 0,
+      lastSyncedAt: null,
+      badRuns: 0,
+      failedArtifacts: 0,
+      stale: false,
+      neverSynced: false,
+    });
+  }
+
+  for (const c of courses ?? []) {
+    const acct = byUser.get(c.user_id as string);
+    if (!acct) continue;
+    acct.courses += 1;
+    const at = c.last_synced_at as string | null;
+    if (at && (!acct.lastSyncedAt || at > acct.lastSyncedAt)) acct.lastSyncedAt = at;
+  }
+
+  // Grouped by message rather than by run, because the useful question is
+  // "what is going wrong" and a single broken institution produces one cause
+  // and many runs.
+  const reasons = new Map<string, { count: number; accounts: Set<string> }>();
+  for (const r of runs ?? []) {
+    if (r.status !== "failed" && r.status !== "partial") continue;
+    const acct = byUser.get(r.user_id as string);
+    if (acct) acct.badRuns += 1;
+
+    const reason = normalizeReason((r.error as string | null) ?? `${r.status} with no message`);
+    const entry = reasons.get(reason) ?? { count: 0, accounts: new Set<string>() };
+    entry.count += 1;
+    entry.accounts.add(r.user_id as string);
+    reasons.set(reason, entry);
+  }
+
+  for (const a of failed ?? []) {
+    const acct = byUser.get(a.user_id as string);
+    if (acct) acct.failedArtifacts += 1;
+    const reason = normalizeReason((a.parse_error as string | null) ?? "parse failed with no message");
+    const entry = reasons.get(reason) ?? { count: 0, accounts: new Set<string>() };
+    entry.count += 1;
+    entry.accounts.add(a.user_id as string);
+    reasons.set(reason, entry);
+  }
+
+  const staleCutoff = new Date(now - STALE_DAYS * 86_400_000).toISOString();
+  for (const acct of byUser.values()) {
+    if (acct.accessStatus !== "approved") continue;
+    if (!acct.lastSyncedAt) acct.neverSynced = acct.courses > 0 || acct.courses === 0;
+    else acct.stale = acct.lastSyncedAt < staleCutoff;
+  }
+
+  const accounts = [...byUser.values()].sort(
+    (a, b) =>
+      // Problems first, then by how recently they were seen. An operator opens
+      // this to find what is wrong, not to browse a user list.
+      score(b) - score(a) || (b.lastSyncedAt ?? "").localeCompare(a.lastSyncedAt ?? "")
+  );
+
+  const failures = [...reasons.entries()]
+    .map(([reason, v]) => ({ reason, count: v.count, accounts: v.accounts.size }))
+    .sort((a, b) => b.accounts - a.accounts || b.count - a.count);
+
+  const admitted = accounts.filter((a) => a.accessStatus === "approved");
+  const totals = {
+    accounts: accounts.length,
+    admitted: admitted.length,
+    syncing: admitted.filter((a) => a.lastSyncedAt && !a.stale).length,
+    stale: admitted.filter((a) => a.stale).length,
+    neverSynced: admitted.filter((a) => a.neverSynced).length,
+  };
+
+  return { accounts, failures, totals, headline: headlineFor(totals, failures) };
+}
+
+function score(a: AccountState): number {
+  return (a.badRuns > 0 ? 4 : 0) + (a.neverSynced ? 3 : 0) + (a.stale ? 2 : 0) + (a.failedArtifacts > 0 ? 1 : 0);
+}
+
+/**
+ * Collapse messages that differ only by their specifics.
+ *
+ * "HTTP 403 on /courses/123/files" and the same for course 456 are one problem
+ * with one fix, and listing them separately turns the most common failure into
+ * the least visible one.
+ */
+function normalizeReason(raw: string): string {
+  return raw
+    .replace(/\b\d{4,}\b/g, "N")
+    .replace(/https?:\/\/\S+/g, "URL")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 120);
+}
+
+function headlineFor(
+  totals: OpsReport["totals"],
+  failures: OpsReport["failures"]
+): string | null {
+  if (!totals.admitted) return null;
+
+  const problems: string[] = [];
+  if (totals.neverSynced) problems.push(`${totals.neverSynced} never synced`);
+  if (totals.stale) problems.push(`${totals.stale} stopped syncing`);
+
+  if (!problems.length && !failures.length) {
+    return `${totals.admitted} admitted, all syncing, nothing failing.`;
+  }
+
+  const lead = problems.length
+    ? `${totals.syncing} of ${totals.admitted} syncing: ${problems.join(", ")}.`
+    : `${totals.admitted} admitted and syncing.`;
+
+  // The most common failure is named in the headline rather than left to be
+  // found, because the whole point is that nobody scrolls a page they opened
+  // hoping to see nothing.
+  const worst = failures[0];
+  return worst
+    ? `${lead} Most common failure: ${worst.reason} (${worst.accounts} account${worst.accounts === 1 ? "" : "s"}).`
+    : lead;
+}

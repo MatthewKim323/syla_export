@@ -34,7 +34,8 @@
     "preflight:dataset": "tsx --conditions=react-server --env-file=.env.local preflight/dataset.mts",
     "eval:collector": "tsx evals/collector.test.mts",
     "note": "tsx --conditions=react-server --env-file=.env.local tools/generate-note.mts",
-    "preflight:admission": "tsx --conditions=react-server --env-file=.env.local preflight/admission.mts"
+    "preflight:admission": "tsx --conditions=react-server --env-file=.env.local preflight/admission.mts",
+    "preflight:ops": "tsx --conditions=react-server --env-file=.env.local preflight/ops.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.115.0",

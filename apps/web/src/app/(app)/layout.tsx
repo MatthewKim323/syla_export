@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { Sidebar } from "@/components/Sidebar";
 import { Palette } from "@/components/Palette";
 import { getAccount, getRailTree } from "@/lib/queries";
+import { isOperator } from "@/lib/ops";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const account = await getAccount();
@@ -10,11 +11,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // account that reaches the product can spend money on embeddings and storage.
   if (account.accessStatus !== "approved") redirect("/pending");
 
-  const terms = await getRailTree();
+  const [terms, operator] = await Promise.all([getRailTree(), isOperator()]);
 
   return (
     <div className="flex h-screen overflow-hidden bg-canvas">
-      <Sidebar email={account.email} tier={account.tier} terms={terms} />
+      <Sidebar email={account.email} tier={account.tier} terms={terms} operator={operator} />
       {/* Padded at the top on small screens so the first heading clears the
           floating menu button rather than sitting under it. */}
       <main className="relative flex-1 overflow-y-auto max-lg:pt-14">{children}</main>

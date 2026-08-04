@@ -10,12 +10,16 @@ import {
   ChevronLeft,
   LayoutGrid,
   Menu,
+  Siren,
 } from "lucide-react";
 import type { Tier } from "@syla/core";
 import { CourseTree } from "@/components/CourseTree";
 import { Wordmark } from "@/components/ui";
 import { AccountMenu } from "@/components/AccountMenu";
 import type { RailTerm } from "@/lib/queries";
+
+/** Only rendered for operators. Kept out of NAV so it cannot leak by default. */
+const OPS_NAV = { href: "/ops", label: "Operations", icon: Siren };
 
 const NAV = [
   { href: "/home", label: "Semester", icon: LayoutGrid, exact: true },
@@ -83,10 +87,13 @@ export function Sidebar({
   email,
   tier,
   terms,
+  operator = false,
 }: {
   email: string;
   tier: Tier;
   terms: RailTerm[];
+  /** Adds the operations link. The page enforces this itself; this only shows it. */
+  operator?: boolean;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -236,7 +243,7 @@ export function Sidebar({
           className="space-y-px border-t border-line"
           onMouseLeave={() => setHovered(null)}
         >
-          {NAV.map((item) => {
+          {(operator ? [...NAV, OPS_NAV] : NAV).map((item) => {
             const active = activeHref === item.href;
             const isHovered = hovered === item.href;
             return (
