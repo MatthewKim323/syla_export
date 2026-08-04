@@ -446,18 +446,38 @@ export interface LectureNoteDetail {
 export async function getLectureNote(noteId: string): Promise<LectureNoteDetail | null> {
   const supabase = await createClient();
 
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("lecture_notes")
     .select(
-      "id, status, doc, lecture_date, model, course_id, courses(code, name, professor), artifact_id, artifacts(title, source_url, page_count, blob_key)"
+      // The join is named explicitly. lecture_notes has two foreign keys into
+      // artifacts, the deck and the transcript, so a bare `artifacts(...)`
+      // is ambiguous and PostgREST refuses the whole query rather than
+      // guessing. That surfaced as every note 404ing, because the row came
+      // back null and the page could not tell "no such note" from "bad query".
+      "id, status, doc, lecture_date, model, course_id, courses(code, name, professor), artifact_id, artifacts!lecture_notes_artifact_id_fkey(title, source_url, page_count, blob_key)"
     )
     .eq("id", noteId)
     .single();
 
+  // A failed query and a missing note are different things and must not look
+  // the same. Returning null for both meant a broken join rendered as "404 page
+  // not found", which sent us looking at routing while the real fault was an
+  // ambiguous embed. Anything that is not simply "no such row" gets said out
+  // loud.
+  if (error && error.code !== "PGRST116") {
+    console.error(`[getLectureNote] ${noteId}: ${error.message}`);
+    throw new Error(`could not load note: ${error.message}`);
+  }
   if (!data?.doc) return null;
 
   const parsed = LectureNote.safeParse(data.doc);
-  if (!parsed.success) return null;
+  if (!parsed.success) {
+    // A note whose stored shape no longer matches the schema is a real defect,
+    // usually a prompt change that outran a migration. Silently 404ing it hides
+    // exactly the case worth knowing about.
+    console.error(`[getLectureNote] ${noteId} failed to parse:`, parsed.error.issues.slice(0, 3));
+    return null;
+  }
 
   const course = data.courses as unknown as {
     code: string | null;
