@@ -25,6 +25,21 @@ const check = (what: string, ok: boolean, detail = "") => {
 };
 
 const admin = createAdminClient();
+
+/**
+ * A redirect is not an answer.
+ *
+ * Pointed at the wrong host, every request 307s to the canonical one and the
+ * checks below quietly grade the redirect instead of the route. That is the
+ * same failure that made a run against localhost report as production, so it
+ * stops the run rather than colouring one line red.
+ */
+const probe = await fetch(`${BASE}/api/waitlist`, { method: "POST", redirect: "manual", headers: { "Content-Type": "application/json" }, body: "{}" });
+if (probe.status === 307 || probe.status === 308) {
+  console.error(`  ${BASE} redirects to ${probe.headers.get("location")}. Point PREFLIGHT_BASE at the canonical host.`);
+  process.exit(1);
+}
+
 const email = `ops-${randomBytes(4).toString("hex")}@example.invalid`;
 const password = randomBytes(16).toString("hex");
 let authUserId: string | null = null;
