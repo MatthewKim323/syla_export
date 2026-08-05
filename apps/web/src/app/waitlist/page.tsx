@@ -8,6 +8,7 @@ import { Check, Loader2 } from "lucide-react";
 export default function WaitlistPage() {
   const [email, setEmail] = useState("");
   const [school, setSchool] = useState("");
+  const [referral, setReferral] = useState("");
   const [note, setNote] = useState("");
   const [state, setState] = useState<"idle" | "sending" | "done" | "error">("idle");
 
@@ -17,13 +18,18 @@ export default function WaitlistPage() {
     const res = await fetch("/api/waitlist", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, school, note }),
+      // `referral` was accepted by the API and never sent by this form, so
+      // every signup landed with a null source. It is the only attribution
+      // Syla has: the launch plan is student creators, campus channels, and
+      // word of mouth (docs/PRODUCT.md §38), and none of those arrive with a
+      // referrer header worth trusting.
+      body: JSON.stringify({ email, school, referral, note }),
     });
     setState(res.ok ? "done" : "error");
   }
 
   return (
-    <div className="aurora grid min-h-dvh place-items-center px-6">
+    <div className="grid min-h-dvh place-items-center px-6">
       <div className="w-full max-w-md">
         <Wordmark height={34} className="mb-7 block" />
 
@@ -74,6 +80,19 @@ export default function WaitlistPage() {
                   value={school}
                   onChange={(e) => setSchool(e.target.value)}
                   placeholder="UC Santa Barbara"
+                  className="w-full rounded-xl border border-line bg-field px-3.5 py-2.5 text-[14px] outline-none transition placeholder:text-ink-faint focus:border-accent focus:ring-4 focus:ring-accent-soft"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="referral" className="label-mono mb-2 block">
+                  How did you hear about Syla?
+                </label>
+                <input
+                  id="referral"
+                  value={referral}
+                  onChange={(e) => setReferral(e.target.value)}
+                  placeholder="TikTok, a friend, Reddit..."
                   className="w-full rounded-xl border border-line bg-field px-3.5 py-2.5 text-[14px] outline-none transition placeholder:text-ink-faint focus:border-accent focus:ring-4 focus:ring-accent-soft"
                 />
               </div>

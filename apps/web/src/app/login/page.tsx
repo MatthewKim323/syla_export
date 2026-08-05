@@ -2,12 +2,33 @@
 
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { Loader2, MailCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Wordmark } from "@/components/ui";
 
-type State = { kind: "idle" } | { kind: "sending" } | { kind: "sent" } | { kind: "error"; message: string };
-
+/**
+ * Sign in.
+ *
+ * No card. The content sits directly on the ground, centred in the viewport,
+ * with more space around it than feels comfortable while writing it. That
+ * restraint is the design: a sign-in screen has three elements, and putting a
+ * bordered, shadowed panel around three elements is how it ends up looking like
+ * a form rather than a threshold. It is also what docs/SURFACE.md §3.1 already
+ * asks for everywhere else in the product, and this screen had not been swept.
+ *
+ * **One dominant action.** Google is a full-width, full-contrast button; the
+ * magic link is folded behind a text link. Students have .edu Google accounts,
+ * so this is genuinely the primary path rather than a guess, and starting there
+ * means Gmail and Drive ingestion are later a scope request on an existing
+ * grant instead of a new connection flow. Two equally weighted buttons make a
+ * person choose before they have any basis to. One button and an escape hatch
+ * does not.
+ *
+ * The ground is the theme's own canvas, so this is warm paper on a light
+ * machine and warm near-black on a dark one, flat in both, with grain over it.
+ * Nothing here is pinned to one theme.
+ */
 export default function LoginPage() {
   return (
     <Suspense>
@@ -19,7 +40,7 @@ export default function LoginPage() {
 /** Google's mark. lucide dropped brand icons in v1, so this is inlined. */
 function GoogleMark() {
   return (
-    <svg width="16" height="16" viewBox="0 0 18 18" aria-hidden="true">
+    <svg width="17" height="17" viewBox="0 0 18 18" aria-hidden="true">
       <path
         fill="#4285F4"
         d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62Z"
@@ -40,10 +61,18 @@ function GoogleMark() {
   );
 }
 
+type State =
+  | { kind: "idle" }
+  | { kind: "sending" }
+  | { kind: "sent" }
+  | { kind: "error"; message: string };
+
 function LoginForm() {
   const [email, setEmail] = useState("");
   const [state, setState] = useState<State>({ kind: "idle" });
   const [googleBusy, setGoogleBusy] = useState(false);
+  /** The magic link is opt-in, so the screen opens with exactly one action. */
+  const [emailOpen, setEmailOpen] = useState(false);
   const next = useSearchParams().get("next");
 
   /**
@@ -89,95 +118,149 @@ function LoginForm() {
   }
 
   return (
-    <div className="aurora grid min-h-dvh place-items-center px-6">
-      <div className="w-full max-w-sm">
-        {/* The drawn lockup rather than a mark beside typed text. This is the
-            first screen anybody sees, and the one place worth the bytes. */}
-        <Wordmark height={34} className="mb-7 block" />
+    <div className="grain grid min-h-dvh place-items-center px-6 py-14">
+      {/* The measure is set by the button, not the prose.
+       *
+       * Everything here is sized as a ratio of that button, because that is
+       * what the eye actually compares: the reference this was built against
+       * runs a stack roughly two thirds as tall as its button is wide, and the
+       * first pass came out at one and a half times, which is what "too spaced
+       * out" looks like when you measure it. The title also has to hold one
+       * line at this width. Two lines of serif at the top of a screen with
+       * four elements on it turns the heading into the subject of the page. */}
+      <div className="arrive w-full max-w-[25rem] text-center">
+        <Wordmark height={40} className="mx-auto mb-9 w-fit" />
 
         {state.kind === "sent" ? (
-          <div className="glass-strong rounded-2xl p-6">
-            <MailCheck size={20} className="text-accent" />
-            <h1 className="mt-3 text-[19px] font-medium tracking-[-0.01em]">Check your email</h1>
-            <p className="mt-1.5 text-[14px] leading-relaxed text-ink-soft">
-              We sent a sign-in link to <span className="text-ink">{email}</span>. It expires in an
-              hour.
+          <>
+            <span className="mx-auto mb-5 grid h-10 w-10 place-items-center rounded-xl bg-accent-soft text-accent-ink">
+              <MailCheck size={18} />
+            </span>
+            <h1 className="display text-[25px] leading-tight text-ink">Check your email</h1>
+            <p className="mx-auto mt-2 max-w-[21rem] text-[13.5px] leading-relaxed text-ink-soft">
+              We sent a sign-in link to <span className="text-ink">{email}</span>. It expires in
+              an hour.
             </p>
             <button
               onClick={() => setState({ kind: "idle" })}
-              className="mt-4 text-[13px] font-medium text-accent-ink hover:text-accent"
+              className="mt-5 text-[13px] font-medium text-accent-ink transition hover:text-accent"
             >
               Use a different email
             </button>
-          </div>
+          </>
         ) : (
-          <div className="glass-strong rounded-2xl p-6">
-            <h1 className="text-[22px] font-medium leading-tight tracking-[-0.02em]">
+          <>
+            {/* Sized to hold one line rather than forced to with `nowrap`,
+                which on a 360px phone would have overflowed the viewport
+                instead of wrapping. It fits at both steps; if a longer string
+                ever lands here it wraps, which is the failure worth having. */}
+            <h1 className="display text-[22px] leading-[1.2] tracking-[-0.012em] text-ink sm:text-[25px]">
               Your classes, inside ChatGPT
             </h1>
-            <p className="mt-1.5 text-[14px] leading-relaxed text-ink-soft">
-              Connect Canvas once. Then talk to the AI you already use like it understands your
-              semester.
+            {/* Short enough to hold one line at this measure. The previous
+                wording wrapped and left "it." alone on the second line, and a
+                one-word orphan under a heading is the loudest small mistake a
+                screen this empty can make. */}
+            <p className="mt-2 text-[13.5px] leading-relaxed text-ink-soft">
+              Sign in to connect Canvas and your assistants.
             </p>
 
-            {/* Primary path. Students have .edu Google accounts, and starting
-                on Google means Gmail and Drive ingestion are later a scope
-                request on an existing grant, not a new connection flow. */}
+            {/* The one action.
+             *
+             * Deliberately not `bg-accent`. On a light ground the brand navy is
+             * already a near-black slab and this looks identical; on a dark one
+             * the accent lifts to #86A9E8 (apps/web/AGENTS.md, because navy
+             * vanishes on near-black) and a pale blue button reads soft where
+             * this wants to be the most present thing on the screen. Inverted
+             * ink is a near-black slab on paper and a white one on dark, which
+             * is maximum contrast in both directions.
+             *
+             * This is the one place in the product a primary fill is not the
+             * accent. It is a signed-out screen with a single action and no
+             * other brand colour competing, so the fill is carrying hierarchy
+             * rather than identity. */}
             <button
               onClick={signInWithGoogle}
               disabled={googleBusy}
-              className="mt-5 inline-flex w-full items-center justify-center gap-2.5 rounded-full border border-line bg-field px-4 py-2.5 text-[14px] font-medium text-ink transition hover:bg-sidebar disabled:opacity-60"
+              className="mt-7 inline-flex h-[50px] w-full items-center justify-center gap-2.5 rounded-[14px] bg-ink text-[14.5px] font-medium text-canvas shadow-[var(--shadow-card)] transition hover:opacity-90 disabled:opacity-60"
             >
-              {googleBusy ? <Loader2 size={15} className="animate-spin" /> : <GoogleMark />}
+              {googleBusy ? (
+                <Loader2 size={16} className="animate-spin" />
+              ) : (
+                // On its own white disc. Google's mark is four fixed brand
+                // colours that need a light ground, and in light mode the
+                // button under it is near-black. In dark mode the button is
+                // already white, so the disc is simply invisible: one element
+                // that is correct in both beats branching on the theme.
+                <span className="grid h-[22px] w-[22px] place-items-center rounded-full bg-white">
+                  <GoogleMark />
+                </span>
+              )}
               {googleBusy ? "Opening Google..." : "Continue with Google"}
             </button>
 
-            <div className="my-4 flex items-center gap-3">
-              <div className="rule-fade flex-1" />
-              <span className="label-mono">or</span>
-              <div className="rule-fade flex-1" />
-            </div>
-
-            <form onSubmit={onSubmit}>
-              <label htmlFor="email" className="label-mono mb-2 block">
-                Email
-              </label>
-              <input
-                id="email"
-                type="email"
-                required
-                autoFocus
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@ucsb.edu"
-                autoComplete="email"
-                className="w-full rounded-xl border border-line bg-field px-3.5 py-2.5 text-[14px] outline-none transition placeholder:text-ink-faint focus:border-accent focus:ring-4 focus:ring-accent-soft"
-              />
-
+            {emailOpen ? (
+              <form onSubmit={onSubmit} className="mt-3 space-y-3">
+                <label htmlFor="email" className="sr-only">
+                  Email
+                </label>
+                <input
+                  id="email"
+                  type="email"
+                  required
+                  autoFocus
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@ucsb.edu"
+                  autoComplete="email"
+                  className="h-[46px] w-full rounded-[14px] border border-line bg-field px-4 text-center text-[14px] outline-none transition placeholder:text-ink-faint focus:border-accent focus:ring-4 focus:ring-accent-soft"
+                />
+                <button
+                  type="submit"
+                  disabled={state.kind === "sending"}
+                  className="inline-flex h-[46px] w-full items-center justify-center gap-2 rounded-[14px] border border-line bg-card text-[13.5px] font-medium text-ink transition hover:bg-surface-2 disabled:opacity-60"
+                >
+                  {state.kind === "sending" && <Loader2 size={14} className="animate-spin" />}
+                  {state.kind === "sending" ? "Sending..." : "Send a sign-in link"}
+                </button>
+              </form>
+            ) : (
               <button
-                type="submit"
-                disabled={state.kind === "sending"}
-                className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full bg-accent px-4 py-2.5 text-[14px] font-medium text-on-accent transition hover:bg-accent-ink disabled:opacity-60"
+                onClick={() => setEmailOpen(true)}
+                className="mt-3.5 text-[13px] text-ink-faint transition hover:text-ink"
               >
-                {state.kind === "sending" && <Loader2 size={14} className="animate-spin" />}
-                {state.kind === "sending" ? "Sending..." : "Send sign-in link"}
+                Use email instead
               </button>
+            )}
 
-              {state.kind === "error" && (
-                <p className="mt-3 rounded-xl border border-bad-line bg-bad-soft px-3.5 py-2.5 text-[13px] leading-relaxed text-bad">
-                  {state.message}
-                </p>
-              )}
-            </form>
-          </div>
+            {state.kind === "error" && (
+              <p className="mt-4 rounded-xl border border-bad-line bg-bad-soft px-4 py-3 text-left text-[13px] leading-relaxed text-bad">
+                {state.message}
+              </p>
+            )}
+          </>
         )}
 
-        <p className="mt-4 px-1 text-[12.5px] leading-relaxed text-ink-faint">
-          Syla is invite-only right now.{" "}
-          <a href="/waitlist" className="text-accent-ink hover:text-accent">
+        {/* The quiet floor of the page: what a person needs if the button above
+            is not for them, and nothing else.
+
+            One line, because it was two, and two lines of small grey text under
+            a single button is a paragraph the eye has to process on a screen
+            whose whole point is that there is nothing to process. The Canvas
+            password line moved to its own quieter line rather than being cut:
+            it is the first objection anyone has and dropping it to save a row
+            would be trading the wrong thing for tidiness. */}
+        <p className="mt-8 text-[12.5px] leading-relaxed text-ink-quiet">
+          Invite-only right now.{" "}
+          <Link
+            href="/waitlist"
+            className="text-ink-faint underline-offset-4 transition hover:text-ink hover:underline"
+          >
             Request access
-          </a>
-          . It never receives your Canvas password.
+          </Link>
+        </p>
+        <p className="mt-1 text-[12px] leading-relaxed text-ink-quiet">
+          Syla never receives your Canvas password.
         </p>
       </div>
     </div>

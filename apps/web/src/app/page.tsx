@@ -1,23 +1,52 @@
 import Link from "next/link";
-import { ArrowRight, Check, FileText, Lock, RefreshCw } from "lucide-react";
+import { ArrowRight, Lock } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { AnswerSurface } from "@/components/landing/AnswerSurface";
+import { BrainConvergence } from "@/components/landing/BrainConvergence";
+import { ChangeTimeline } from "@/components/landing/ChangeTimeline";
+import { Figure, FigAsk, FigConnect, FigGround } from "@/components/landing/Figures";
+import { Footer } from "@/components/landing/Footer";
+import { Beat, Cta, Feature, Shell } from "@/components/landing/Frame";
+import { HonestyBand } from "@/components/landing/HonestyBand";
+import { Motion } from "@/components/landing/Motion";
+import { Nav } from "@/components/landing/Nav";
+import { NoteSurface } from "@/components/landing/NoteSurface";
+import { Pricing } from "@/components/landing/Pricing";
+import { Reveal } from "@/components/landing/Reveal";
+import { SemesterChart } from "@/components/landing/SemesterChart";
 
 /**
  * The landing page.
  *
  * One job: make a student understand, before they scroll, that this is not
- * another chatbot. Everything else on this page is in service of that, because
- * "AI for students" is a category so crowded that being mistaken for the rest
- * of it is the default outcome rather than a risk.
+ * another chatbot. "AI for students" is a category crowded enough that being
+ * mistaken for the rest of it is the default outcome rather than a risk.
  *
  * The argument runs in one line and the page never leaves it: you already use
  * ChatGPT, it does not know what class you are in, Syla is the part that does.
- * The product surface below the hero is a real answer with a real citation,
- * because the citation is the whole difference and describing it is weaker than
- * showing it.
  *
- * Public. The proxy exempts `/` specifically: a landing page that redirects a
- * stranger to a sign-in form has failed at the only thing it was for.
+ * ── How this page is built ──────────────────────────────────────────────────
+ *
+ * Every section carries a real artifact, and each artifact is built from the
+ * primitives the product actually renders rather than drawn for the page. The
+ * lecture note uses `.callout` and the same KaTeX call as the reader; the
+ * semester chart sizes its bars by share-of-course exactly as
+ * `packages/core/src/workload.ts` does; the citation chip resolves to the slide
+ * because that is what it does in the product. Where copy and artifact would
+ * disagree, the artifact wins, which is a constraint on what this page is
+ * allowed to claim, and the point of doing it this way.
+ *
+ * Sections are numbered. A number is a claim that the page has an order and
+ * that somebody chose it, which is most of what separates a product page from
+ * a pile of features.
+ *
+ * Motion is Lenis plus one GSAP context (`components/landing/Motion.tsx`), and
+ * it is the only client component here. Everything else is server-rendered.
+ *
+ * ── Public ──────────────────────────────────────────────────────────────────
+ *
+ * `proxy.ts` exempts `/` specifically. A landing page that redirects a stranger
+ * to a sign-in form has failed at the only thing it was for.
  */
 
 export const metadata = {
@@ -26,286 +55,330 @@ export const metadata = {
     "Connect your Canvas courses once. ChatGPT and Claude answer from your actual lecture slides, with the file and page they came from.",
 };
 
+/**
+ * Rendered per request, but only just.
+ *
+ * The single dynamic thing on this page is whether the nav says "Sign in" or
+ * "Open Syla", which needs the session. It is deliberately wrapped so a failure
+ * to read a session a stranger does not have cannot take the page down, and so
+ * everything else stays static.
+ */
 export const dynamic = "force-dynamic";
 
-function Eyebrow({ children }: { children: React.ReactNode }) {
-  return <p className="label-mono mb-5">{children}</p>;
-}
-
-/**
- * The screenshot that is not a screenshot.
- *
- * A real exchange, rendered rather than captured, so it stays sharp, stays
- * legible on a phone, and cannot go stale against a redesign of ChatGPT. The
- * citation row is the point of the whole component: an answer without it is
- * indistinguishable from what a student already gets for free.
- */
-function AnswerSurface() {
-  return (
-    <div className="card overflow-hidden">
-      <div className="flex items-center gap-2 border-b border-[var(--color-line-soft)] px-5 py-3">
-        <span className="h-2.5 w-2.5 rounded-full bg-[var(--color-line)]" />
-        <span className="h-2.5 w-2.5 rounded-full bg-[var(--color-line)]" />
-        <span className="h-2.5 w-2.5 rounded-full bg-[var(--color-line)]" />
-        <span className="label-mono ml-2">chatgpt.com</span>
-        <span className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-2.5 py-1">
-          <span className="h-1.5 w-1.5 rounded-full bg-accent" />
-          <span className="text-[11px] font-medium text-accent-ink">Syla · ECON 10A</span>
-        </span>
-      </div>
-
-      <div className="space-y-5 px-5 py-6 sm:px-7 sm:py-8">
-        <div className="flex justify-end">
-          <p className="max-w-[80%] rounded-2xl bg-surface-2 px-4 py-2.5 text-[14.5px] leading-relaxed text-ink">
-            wait what did he say about the substitution effect
-          </p>
-        </div>
-
-        <div className="space-y-3">
-          <p className="text-[14.5px] leading-relaxed text-ink">
-            Your lecture defines it as the change in consumption from a price change{" "}
-            <span className="italic">holding utility constant</span> — you slide along the same
-            indifference curve to the new price ratio. It&apos;s separated from the income effect,
-            which is the shift to a different curve.
-          </p>
-          <p className="text-[14.5px] leading-relaxed text-ink-soft">
-            Your professor works the Giffen case on the next slide, where the income effect is
-            large enough to reverse the sign.
-          </p>
-
-          <div className="flex flex-wrap gap-2 pt-1">
-            {[
-              ["9. Substitution and Income Effects.pdf", "p13"],
-              ["9. Substitution and Income Effects.pdf", "p8"],
-            ].map(([file, page], i) => (
-              <span
-                key={i}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-canvas px-2.5 py-1.5"
-              >
-                <FileText size={11} className="shrink-0 text-accent" />
-                <span className="text-[12px] text-ink-soft">{file}</span>
-                <span className="label-mono">{page}</span>
-              </span>
-            ))}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function Step({
-  n,
-  title,
-  children,
-}: {
-  n: string;
-  title: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div>
-      <div className="label-mono mb-3">{n}</div>
-      <h3 className="text-[19px] font-medium tracking-[-0.01em] text-ink">{title}</h3>
-      <p className="mt-2 text-[14.5px] leading-relaxed text-ink-soft">{children}</p>
-    </div>
-  );
-}
-
-export default async function LandingPage() {
-  // Only to decide what the nav button says. A returning student should not be
-  // asked to sign in to a thing they are already signed in to.
-  let signedIn = false;
+async function isSignedIn(): Promise<boolean> {
   try {
     const supabase = await createClient();
     const {
       data: { user },
     } = await supabase.auth.getUser();
-    signedIn = !!user;
+    return !!user;
   } catch {
-    // The landing page renders for strangers. A failure to check a session
-    // they do not have must not take the page down.
+    return false;
   }
+}
+
+export default async function LandingPage() {
+  const signedIn = await isSignedIn();
 
   return (
-    <div className="aurora min-h-dvh">
-      <header className="mx-auto flex max-w-5xl items-center justify-between px-6 py-6">
-        <Link href="/" className="flex items-center gap-2.5" aria-label="Syla">
-          <span className="grid h-8 w-8 place-items-center rounded-xl bg-accent text-on-accent">
-            <span className="text-[15px] font-semibold">S</span>
-          </span>
-          <span className="text-[17px] font-semibold tracking-[-0.01em] text-ink">Syla</span>
-        </Link>
-        <nav className="flex items-center gap-5">
-          <Link
-            href="/privacy"
-            className="text-[13.5px] text-ink-soft transition hover:text-ink"
-          >
-            Privacy
-          </Link>
-          <Link
-            href={signedIn ? "/home" : "/login"}
-            className="rounded-full bg-accent px-4 py-2 text-[13.5px] font-medium text-on-accent transition hover:bg-accent-ink"
-          >
-            {signedIn ? "Open Syla" : "Sign in"}
-          </Link>
-        </nav>
-      </header>
+    <>
+      <Motion />
+      <Nav signedIn={signedIn} />
 
-      <main className="mx-auto max-w-5xl px-6 pb-28">
-        {/* --- hero ------------------------------------------------------- */}
-        <section className="pt-14 sm:pt-20">
-          <div className="mx-auto max-w-[46rem] text-center">
-            <Eyebrow>For students who already use ChatGPT</Eyebrow>
-            <h1 className="display text-[clamp(2.35rem,5.4vw,3.9rem)] leading-[1.04] text-ink">
-              Your classes, inside the AI you already use.
-            </h1>
-            <p className="mx-auto mt-6 max-w-[34rem] text-[17px] leading-relaxed text-ink-soft">
-              Connect Canvas once. ChatGPT and Claude start answering from your actual lecture
-              slides, readings, and deadlines, and tell you which file and page they got it from.
-            </p>
-            <div className="mt-9 flex flex-wrap items-center justify-center gap-x-5 gap-y-3">
-              <Link
-                href="/waitlist"
-                className="inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-[14px] font-medium text-on-accent transition hover:bg-accent-ink"
-              >
-                Request access <ArrowRight size={14} />
-              </Link>
-              <Link
-                href="/login"
-                className="text-[13.5px] text-accent-ink transition hover:text-accent"
-              >
-                Already have an account
-              </Link>
-            </div>
-            {/* Said in the hero rather than in a FAQ, because it is the first
-                objection and the one that stops people signing up. */}
-            <p className="mx-auto mt-5 max-w-[30rem] text-[13px] leading-relaxed text-ink-faint">
-              Syla never sees your Canvas password. It reads through the session already open in
-              your own browser, only for the classes you pick.
-            </p>
-          </div>
+      <main>
+        {/* ── hero ──────────────────────────────────────────────────────────
+            No gradient field. This reverses docs/SURFACE.md §6, which moved the
+            aurora onto the signed-out surfaces: on a full-width hero it read as
+            a blue wash sitting on top of the page rather than as light behind
+            it, and it was the first thing anyone noticed instead of the
+            headline. A flat ground and a serif at this size carry the surface
+            on their own.
 
-          <div className="mt-14 sm:mt-20">
-            <AnswerSurface />
-          </div>
-        </section>
-
-        {/* --- the distinction -------------------------------------------- */}
-        <section className="mt-28">
-          <div className="mx-auto max-w-[42rem] text-center">
-            <Eyebrow>What this is not</Eyebrow>
-            <h2 className="display text-[clamp(1.7rem,3.4vw,2.4rem)] leading-tight text-ink">
-              Syla is not another chatbot.
-            </h2>
-            <p className="mt-5 text-[15.5px] leading-relaxed text-ink-soft">
-              You do not need a second assistant, and you would not use one. You need the one you
-              already talk to every day to stop guessing about your semester. Syla is the layer
-              underneath it: the part that knows what your professor actually posted.
-            </p>
-          </div>
-        </section>
-
-        {/* --- how ---------------------------------------------------------- */}
-        <section className="mt-24 grid gap-10 sm:grid-cols-3">
-          <Step n="01" title="Connect Canvas once">
-            A browser extension reads your courses using the Canvas session you already have. You
-            pick which classes. Nothing is submitted, posted, or changed.
-          </Step>
-          <Step n="02" title="It stays current on its own">
-            Syla re-checks every few hours. When a deadline moves or a new problem set appears, it
-            notices, and tells you rather than waiting to be asked.
-          </Step>
-          <Step n="03" title="Ask in ChatGPT or Claude">
-            No new app to open. Your assistant gains access to the material, and every answer
-            names the file and page it came from.
-          </Step>
-        </section>
-
-        {/* --- proof -------------------------------------------------------- */}
-        <section className="mt-28">
-          <div className="mx-auto mb-10 max-w-[42rem] text-center">
-            <Eyebrow>Why the citation matters</Eyebrow>
-            <h2 className="display text-[clamp(1.7rem,3.4vw,2.4rem)] leading-tight text-ink">
-              A confident wrong answer is worse than no answer.
-            </h2>
-            <p className="mt-5 text-[15.5px] leading-relaxed text-ink-soft">
-              General models are fluent about your subject and know nothing about your course. They
-              will invent a due date, a grading policy, or a definition your professor never used,
-              and sound certain doing it. Syla answers from the documents themselves, and when your
-              materials do not cover something, it says so instead of filling the gap.
-            </p>
-          </div>
-
-          <div className="card divide-y divide-[var(--color-line-soft)] p-1">
-            {[
-              [
-                RefreshCw,
-                "It knows when something changed",
-                "A midterm moved a week earlier is the kind of thing you find out too late. Syla compares every sync against the last one.",
-              ],
-              [
-                FileText,
-                "It knows what it does not have",
-                "If your professor never posted the study guide, Syla tells you that rather than describing one.",
-              ],
-              [
-                Lock,
-                "It stays yours",
-                "No selling, no advertising, nothing shown to your school or your instructor. Delete a class, or everything, whenever you want.",
-              ],
-            ].map(([Icon, title, body], i) => {
-              const I = Icon as React.ComponentType<{ size?: number; className?: string }>;
-              return (
-                <div key={i} className="flex items-start gap-4 px-5 py-5">
-                  <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent-ink">
-                    <I size={15} />
+            The section still runs to the very top of the document and carries
+            the fixed nav's height in its own top padding, so content clears the
+            nav rather than starting under it. `overflow-hidden` stays for the
+            artifact that bleeds past the right edge. */}
+        <section className="relative overflow-hidden pb-24 pt-[calc(64px+4rem)] sm:pt-[calc(64px+5.5rem)]">
+          <Shell>
+            {/* Copy left, artifact right, artifact running off the edge.
+             *
+             * The stacked version put a wide window under a wide headline, which
+             * is the arrangement every SaaS page uses and it reads as a template.
+             * Side by side, the headline gets to be the size it wants to be and
+             * the artifact gets depth from leaving the frame rather than from
+             * being large. It also means the fold carries the claim *and* the
+             * proof instead of making somebody scroll for the proof. */}
+            <div className="grid items-center gap-16 lg:grid-cols-[minmax(0,45%)_minmax(0,55%)] lg:gap-10">
+              <div>
+                {/* A feature announcement, pointing at the section that shows
+                    it. Not a stat: the file count belongs to the proof strip a
+                    few lines below and the school belongs to the same place, so
+                    putting either here means saying it twice in one fold. */}
+                <Link
+                  href="#notes"
+                  className="mb-8 inline-flex items-center gap-2.5 rounded-full border border-line bg-card py-1 pl-1 pr-3.5 transition hover:bg-surface-2"
+                >
+                  <span className="rounded-full bg-accent px-2.5 py-1 text-[11px] font-medium text-on-accent">
+                    New
                   </span>
-                  <div>
-                    <div className="text-[15px] font-medium text-ink">{title as string}</div>
-                    <p className="mt-1 text-[14px] leading-relaxed text-ink-soft">
-                      {body as string}
-                    </p>
-                  </div>
+                  <span className="text-[12.5px] text-ink-soft">
+                    Lecture notes, written for you
+                  </span>
+                  <ArrowRight size={12} className="text-ink-faint" />
+                </Link>
+
+                <h1 className="display display-hero text-ink">
+                  Your classes, inside the AI you already use.
+                </h1>
+
+                <p className="mt-7 max-w-[30rem] text-[16.5px] leading-relaxed text-ink-soft">
+                  Connect Canvas once. ChatGPT and Claude answer from your real lecture
+                  slides and deadlines, and tell you the file and page it came from.
+                </p>
+
+                <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
+                  <Cta href="/waitlist">Request access</Cta>
+                  <Link
+                    href="/login"
+                    className="text-[13.5px] text-accent-ink transition hover:text-accent"
+                  >
+                    Already have an account
+                  </Link>
                 </div>
-              );
-            })}
-          </div>
+
+                {/* Said here rather than in a FAQ, because it is the first
+                    objection and the one that stops people signing up. */}
+                <p className="mt-6 flex items-start gap-2 text-[13px] leading-relaxed text-ink-faint">
+                  <Lock size={13} className="mt-0.5 shrink-0" />
+                  Syla never sees your Canvas password. It reads the session already open in
+                  your own browser, only for the classes you pick.
+                </p>
+              </div>
+
+              {/* Runs past the right gutter and off the viewport, clipped by the
+                  section rather than by the document. `stage` pools light under
+                  it: bounded to the object, so it reads as the ground being lit
+                  rather than as a wash laid over the page. */}
+              <div className="stage lg:-mr-[7vw] lg:pl-4">
+                <AnswerSurface />
+              </div>
+            </div>
+          </Shell>
         </section>
 
-        {/* --- close -------------------------------------------------------- */}
-        <section className="mt-28">
-          <div className="mx-auto max-w-[38rem] text-center">
-            <h2 className="display text-[clamp(1.7rem,3.4vw,2.4rem)] leading-tight text-ink">
-              Set it up once, at the start of a term.
-            </h2>
-            <p className="mt-4 text-[15.5px] leading-relaxed text-ink-soft">
-              Then stop explaining your semester to a model that has never seen it.
+        {/* ── an honest proof line ──────────────────────────────────────────
+            Where a company with customers puts its logo wall. We have neither
+            logos nor a number worth printing, and a fabricated one would be
+            noticed by exactly the audience we want. */}
+        <section className="border-y border-[var(--color-line-soft)] bg-sidebar">
+          <Shell className="flex flex-col gap-3 py-6 sm:flex-row sm:items-center sm:justify-between">
+            <p className="max-w-[58ch] text-[14px] text-ink-soft">
+              <span className="font-medium text-ink">Running on real courses today.</span>{" "}
+              Three classes, 345 indexed materials, answering in ChatGPT and Claude.
             </p>
-            <Link
-              href="/waitlist"
-              className="mt-8 inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-[14px] font-medium text-on-accent transition hover:bg-accent-ink"
-            >
-              Request access <ArrowRight size={14} />
-            </Link>
-            <p className="mt-4 inline-flex items-center gap-1.5 text-[13px] text-ink-faint">
-              <Check size={12} /> Free while Syla is in early access
-            </p>
-          </div>
+            <p className="label-fig shrink-0">Private beta · UC Santa Barbara</p>
+          </Shell>
+        </section>
+
+        {/* ── the distinction ───────────────────────────────────────────────
+            A manifesto beat, set at section scale in the softer ink. Muted type
+            at a large size reads as an aside from the author rather than as
+            another feature heading. */}
+        <section className="py-24 sm:py-32">
+          <Shell>
+            <Reveal>
+              <h2 className="display display-section max-w-[24ch] text-ink-soft">
+                Syla is not another chatbot. It is the layer underneath the one you already
+                talk to.
+              </h2>
+              <p className="mt-8 max-w-[46rem] text-[16px] leading-relaxed text-ink-soft">
+                You do not need a second assistant, and you would not use one. You need the
+                one you open every day to stop guessing about your semester: to know what
+                your professor actually posted, what moved, and what is on the exam.
+              </p>
+            </Reveal>
+          </Shell>
+        </section>
+
+        {/* ── how it works ──────────────────────────────────────────────────── */}
+        <section id="how" className="scroll-mt-24 pb-24 sm:pb-32">
+          <Shell>
+            <Reveal>
+              <div className="figcols grid border-t border-[var(--color-line-faint)] pt-10 md:grid-cols-3">
+                <Figure n="Fig 0.1" title="Connect Canvas once" drawing={<FigConnect />}>
+                  A browser extension reads your courses using the Canvas session you already
+                  have. You pick which classes. Nothing is submitted, posted, or changed.
+                </Figure>
+                <Figure n="Fig 0.2" title="Everything becomes citable" drawing={<FigGround />}>
+                  Slides, readings, and announcements are split into passages that never span
+                  a page, so every one of them can name the slide it came from.
+                </Figure>
+                <Figure n="Fig 0.3" title="Ask wherever you already are" drawing={<FigAsk />}>
+                  No new app. Your assistant gains access through one connection, and
+                  switching from ChatGPT to Claude costs you nothing.
+                </Figure>
+              </div>
+            </Reveal>
+          </Shell>
+        </section>
+
+        {/* ── 1.0 the Brain ─────────────────────────────────────────────────── */}
+        <Feature
+          n="1.0"
+          name="Classroom Brains"
+          title="Every class gets a brain that keeps up."
+          artifact={
+            <Reveal>
+              <BrainConvergence />
+            </Reveal>
+          }
+        >
+          <p>
+            A syllabus, forty lecture decks, an announcement from July, a problem set, three
+            past exams and a dataset are not a folder. Syla turns them into one structured
+            understanding of the course, scoped so an answer about ECON never quietly
+            arrives from your statistics class.
+          </p>
+          <p>
+            It re-checks every few hours on its own. New slides are indexed within minutes of
+            being posted.
+          </p>
+        </Feature>
+
+        {/* ── what changed ──────────────────────────────────────────────────── */}
+        <section className="pb-24 sm:pb-32">
+          <Shell>
+            <Reveal>
+              <div className="mb-12 flex flex-wrap items-end justify-between gap-4 border-t border-[var(--color-line-faint)] pt-10">
+                <h2 className="display max-w-[30ch] text-[28px] leading-[1.15] text-ink">
+                  A midterm moving a week earlier is the kind of thing you find out too late.
+                </h2>
+                <p className="label-fig pb-1.5">Compared against the last sync</p>
+              </div>
+              <ChangeTimeline />
+            </Reveal>
+          </Shell>
+        </section>
+
+        {/* ── 2.0 the semester ──────────────────────────────────────────────── */}
+        <Feature
+          n="2.0"
+          name="Cross-course planning"
+          title="The week that ruins you is the one no single class can see."
+          artifact={
+            <Reveal>
+              <div data-parallax="4">
+                <SemesterChart />
+              </div>
+            </Reveal>
+          }
+        >
+          <p>
+            Each course&rsquo;s own page looks reasonable. Syla is looking at all of them at
+            once, and it measures work by share of your grade rather than by points, because
+            a 20-point midterm in one class and a 20-point lab in another are not remotely
+            the same thing.
+          </p>
+          <p>
+            Ask your assistant what to do tonight and it answers from your whole term, not
+            from one syllabus.
+          </p>
+        </Feature>
+
+        {/* ── 3.0 notes ─────────────────────────────────────────────────────── */}
+        <Feature
+          id="notes"
+          n="3.0"
+          name="Lecture notes"
+          title="Notes for a lecture you missed, written before you asked."
+          artifact={
+            <Reveal>
+              <NoteSurface />
+            </Reveal>
+          }
+        >
+          <p>
+            When new slides appear, Syla writes the notes: every concept defined, every
+            formula rendered properly with its variables named, every graph explained, and
+            the places students lose marks called out.
+          </p>
+          <p>
+            Not a summary. The bar is that someone who missed the lecture can read it and sit
+            the exam. Every section names the slide it came from, so you can check.
+          </p>
+        </Feature>
+
+        {/* ── the one dark moment ───────────────────────────────────────────── */}
+        <HonestyBand />
+
+        {/* ── integrity ─────────────────────────────────────────────────────── */}
+        <section id="integrity" className="scroll-mt-24 py-24 sm:py-32">
+          <Shell>
+            <Reveal>
+              <div className="grid gap-10 md:grid-cols-2 md:gap-16">
+                <h2 className="display display-section text-ink">
+                  This is not a way to cheat.
+                </h2>
+                <div className="max-w-[34rem] space-y-4 text-[15.5px] leading-relaxed text-ink-soft md:pt-2">
+                  <p>
+                    Syla helps you find what your professor said, understand it, keep track of
+                    what is due, and prepare. It does not sit exams, submit work, or act as
+                    you anywhere.
+                  </p>
+                  <p>
+                    Nothing here is hidden from your school, because nothing here touches your
+                    school. Syla reads your own course material and answers from it, and your
+                    instructor is never shown anything.
+                  </p>
+                  <p>
+                    It is the same material you were given, organised so the assistant you
+                    already use stops making things up about it.
+                  </p>
+                </div>
+              </div>
+            </Reveal>
+          </Shell>
+        </section>
+
+        {/* ── pricing ───────────────────────────────────────────────────────── */}
+        <section id="pricing" className="scroll-mt-24 pb-24 sm:pb-32">
+          <Shell>
+            <Reveal>
+              <div className="border-t border-[var(--color-line-faint)] pt-10">
+                <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
+                  <h2 className="display text-[30px] leading-tight text-ink">What it costs</h2>
+                  <p className="label-fig">Free while in early access</p>
+                </div>
+                <Pricing />
+              </div>
+            </Reveal>
+          </Shell>
+        </section>
+
+        {/* ── close ─────────────────────────────────────────────────────────── */}
+        <section className="pb-32 pt-8">
+          <Shell>
+            <Reveal>
+              <Beat title={<>Set it up once, at the start of a term.</>}>
+                <p>
+                  Then stop explaining your semester to a model that has never seen it.
+                </p>
+              </Beat>
+              <div className="mt-10 flex flex-wrap items-center justify-center gap-x-5 gap-y-3">
+                <Cta href="/waitlist">Request access</Cta>
+                <Link
+                  href="/privacy"
+                  className="text-[13.5px] text-ink-faint transition hover:text-ink"
+                >
+                  Read the privacy policy
+                </Link>
+              </div>
+            </Reveal>
+          </Shell>
         </section>
       </main>
 
-      <footer className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 border-t border-[var(--color-line-soft)] px-6 py-8">
-        <span className="text-[13px] text-ink-faint">Syla</span>
-        <div className="flex items-center gap-5">
-          <Link href="/privacy" className="text-[13px] text-ink-faint transition hover:text-ink">
-            Privacy
-          </Link>
-          <Link href="/login" className="text-[13px] text-ink-faint transition hover:text-ink">
-            Sign in
-          </Link>
-        </div>
-      </footer>
-    </div>
+      <Footer />
+    </>
   );
 }

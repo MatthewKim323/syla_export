@@ -1,6 +1,20 @@
 import type { Metadata, Viewport } from "next";
 import { Hanken_Grotesk, Inter, Newsreader } from "next/font/google";
 import "./globals.css";
+/**
+ * KaTeX's own stylesheet.
+ *
+ * `components/note/Math.tsx` renders equations to KaTeX's HTML on the server,
+ * and that HTML is a tree of spans positioned entirely by these rules, without
+ * them a fraction renders as its numerator and denominator side by side and an
+ * exponent renders inline, which is to say every formula in every lecture note
+ * came out wrong. It went unnoticed because nothing generated a note until the
+ * engine landed, so the reader had never been pointed at real output.
+ *
+ * Global rather than per-route: globals.css already styles `.katex` inside
+ * `.eq`, so the two halves of that arrangement belong in the same place.
+ */
+import "katex/dist/katex.min.css";
 import { THEME_SCRIPT } from "@/lib/theme";
 
 // Brand fonts, self-hosted by next/font. Hanken Grotesk is the body face.
@@ -61,11 +75,21 @@ export const metadata: Metadata = {
     ],
     apple: [{ url: "/icon-180.png", sizes: "180x180", type: "image/png" }],
   },
+  // No `images` here on purpose. Setting it would override the generated card
+  // in `opengraph-image.tsx`, which is what this used to do: it named the
+  // 512x512 app icon, so every shared link previewed as a square logo with no
+  // words on it. The file convention supplies both the OG and Twitter images.
   openGraph: {
+    type: "website",
     title: "Syla — your classes, inside ChatGPT",
     description:
       "Connect your classes once, then talk to ChatGPT or Claude like they already understand your semester.",
-    images: [{ url: "/icon-512.png", width: 512, height: 512, alt: "Syla" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Syla — your classes, inside ChatGPT",
+    description:
+      "Connect your classes once, then talk to ChatGPT or Claude like they already understand your semester.",
   },
 };
 

@@ -93,6 +93,15 @@ export async function proxy(request: NextRequest) {
     // at the URL declared on the listing. Behind auth it redirects a reviewer
     // to /login, which reads as no policy at all and fails review.
     pathname.startsWith("/privacy") ||
+    // The generated social cards. Next serves these from `/opengraph-image` and
+    // `/twitter-image` with a cache-busting query and *no file extension*, so
+    // the matcher's `.png$` exclusion below does not catch them and they arrive
+    // here like any other route. Behind auth every scraper that fetched a link
+    // to Syla — Discord, iMessage, Slack, X — followed a 307 to the sign-in
+    // page and rendered a card with no image, which is the same failure this
+    // file already documents for the privacy policy.
+    pathname.startsWith("/opengraph-image") ||
+    pathname.startsWith("/twitter-image") ||
     pathname.startsWith("/login") ||
     pathname.startsWith("/waitlist") ||
     pathname.startsWith("/pending") ||

@@ -46,6 +46,18 @@ function Mark({
   );
 }
 
+/**
+ * The lockup.
+ *
+ * Two `<img>` elements switched by CSS rather than one `<picture>` with a
+ * `prefers-color-scheme` source. `<picture>` only ever consults the operating
+ * system, and this app also lets a student override the theme by hand, so on a
+ * light OS with dark chosen the browser served the light cut onto a near-black
+ * ground: the mark is a black shape on a black field and the lettering is
+ * unreadable. The `cut-light` / `cut-dark` rules in globals.css follow the same
+ * system-then-override order as the colour tokens, so all four combinations are
+ * right and the choice is still made before first paint.
+ */
 export function Wordmark({
   height = 34,
   className = "",
@@ -53,17 +65,28 @@ export function Wordmark({
   height?: number;
   className?: string;
 }) {
+  const shared = "w-auto";
   return (
-    <picture className={`block ${className}`}>
-      <source srcSet="/wordmark-dark@2x.png" media="(prefers-color-scheme: dark)" />
+    <span className={`block ${className}`}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src="/wordmark-light@2x.png"
         alt="Syla"
         style={{ height }}
-        className="w-auto"
+        className={`cut-light ${shared}`}
         fetchPriority="high"
         decoding="async"
       />
-    </picture>
+      {/* Empty alt: the light cut above already names the brand, and two images
+          with the same alt announces "Syla Syla" to a screen reader. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/wordmark-dark@2x.png"
+        alt=""
+        style={{ height }}
+        className={`cut-dark ${shared}`}
+        decoding="async"
+      />
+    </span>
   );
 }

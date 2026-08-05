@@ -152,6 +152,7 @@ export function SyncHistory({
     counts: Record<string, number> | null;
     error: string | null;
     filesVia: string | null;
+    warnings: string[];
   }[];
 }) {
   if (!runs.length) {

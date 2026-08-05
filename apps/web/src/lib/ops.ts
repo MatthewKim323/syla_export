@@ -87,7 +87,7 @@ export async function loadOps(now: number = Date.now()): Promise<OpsReport> {
     admin.from("users").select("id, email, tier, access_status"),
     admin
       .from("sync_runs")
-      .select("user_id, status, error, started_at")
+      .select("user_id, status, error, warnings, started_at")
       .gte("started_at", since),
     admin.from("courses").select("id, user_id, last_synced_at"),
     admin
@@ -129,11 +129,23 @@ export async function loadOps(now: number = Date.now()): Promise<OpsReport> {
     const acct = byUser.get(r.user_id as string);
     if (acct) acct.badRuns += 1;
 
-    const reason = normalizeReason((r.error as string | null) ?? `${r.status} with no message`);
-    const entry = reasons.get(reason) ?? { count: 0, accounts: new Set<string>() };
-    entry.count += 1;
-    entry.accounts.add(r.user_id as string);
-    reasons.set(reason, entry);
+    // Warnings carry the detail; the status carries none. A run that says only
+    // "partial" is what this page existed to explain and could not, so the
+    // warnings are what get grouped and the bare status is the fallback.
+    const detail = ((r.warnings as string[] | null) ?? []).filter(
+      (w) => !/files reached through modules/i.test(w)
+    );
+    const messages = detail.length
+      ? detail
+      : [(r.error as string | null) ?? `${r.status} with no message`];
+
+    for (const m of messages) {
+      const reason = normalizeReason(m);
+      const entry = reasons.get(reason) ?? { count: 0, accounts: new Set<string>() };
+      entry.count += 1;
+      entry.accounts.add(r.user_id as string);
+      reasons.set(reason, entry);
+    }
   }
 
   for (const a of failed ?? []) {

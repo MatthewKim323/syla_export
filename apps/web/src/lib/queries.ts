@@ -579,6 +579,7 @@ export interface SyncRunRow {
   counts: Record<string, number> | null;
   error: string | null;
   filesVia: string | null;
+  warnings: string[];
 }
 
 /** Recent sync attempts for a course, newest first. */
@@ -586,7 +587,7 @@ export async function getSyncRuns(courseId: string, limit = 6): Promise<SyncRunR
   const supabase = await createClient();
   const { data } = await supabase
     .from("sync_runs")
-    .select("id, status, started_at, finished_at, counts_json, error, files_via")
+    .select("id, status, started_at, finished_at, counts_json, error, files_via, warnings")
     .eq("course_id", courseId)
     .order("started_at", { ascending: false })
     .limit(limit);
@@ -599,5 +600,6 @@ export async function getSyncRuns(courseId: string, limit = 6): Promise<SyncRunR
     counts: (r.counts_json as Record<string, number> | null) ?? null,
     error: (r.error as string | null) ?? null,
     filesVia: (r.files_via as string | null) ?? null,
+    warnings: (r.warnings as string[] | null) ?? [],
   }));
 }

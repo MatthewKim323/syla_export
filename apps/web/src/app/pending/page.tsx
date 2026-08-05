@@ -20,7 +20,7 @@ export default async function PendingPage() {
   const denied = account.accessStatus === "denied";
 
   return (
-    <div className="aurora grid min-h-dvh place-items-center px-6">
+    <div className="grid min-h-dvh place-items-center px-6">
       <div className="w-full max-w-sm">
         <div className="mb-7 flex items-center gap-2.5">
           <span className="grid h-8 w-8 place-items-center rounded-xl bg-accent text-on-accent">

@@ -437,6 +437,10 @@ export async function POST(request: NextRequest) {
         .update({
           status: lostData.length ? "partial" : "success",
           counts_json: counts,
+          // Stored verbatim. The status says a run was partial; only this says
+          // which endpoint was blocked, which list was truncated, or which
+          // course came back empty, and without it "partial" is unactionable.
+          warnings: payload.warnings.length ? payload.warnings : null,
           files_via: payload.warnings.some((w) => w.includes("modules")) ? "modules" : "files",
           finished_at: new Date().toISOString(),
         })

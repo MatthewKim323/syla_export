@@ -59,7 +59,7 @@ function Complete() {
   }, [next]);
 
   return (
-    <div className="aurora grid min-h-dvh place-items-center px-6">
+    <div className="grid min-h-dvh place-items-center px-6">
       {error ? (
         <div className="glass-strong w-full max-w-sm rounded-2xl p-6">
           <p className="text-[14px] leading-relaxed text-ink-soft">{error}</p>

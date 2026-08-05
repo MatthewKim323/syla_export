@@ -45,7 +45,7 @@ export default async function ConsentPage({
   })();
 
   return (
-    <div className="aurora min-h-dvh">
+    <div className="min-h-dvh">
       <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-6 py-12">
         <div className="flex items-center gap-2.5">
           <span className="grid h-8 w-8 place-items-center rounded-xl bg-accent text-on-accent">

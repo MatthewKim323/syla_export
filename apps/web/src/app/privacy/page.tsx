@@ -29,7 +29,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 export default function PrivacyPage() {
   return (
-    <div className="aurora min-h-dvh">
+    <div className="min-h-dvh">
       <main className="mx-auto max-w-2xl px-6 pb-24 pt-12">
         <Link href="/" className="flex items-center gap-2.5">
           <span className="grid h-8 w-8 place-items-center rounded-xl bg-accent text-on-accent">

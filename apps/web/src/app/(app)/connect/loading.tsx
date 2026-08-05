@@ -29,7 +29,7 @@ const STEPS = [
 export default function Loading() {
   return (
     <LoadingShell>
-      <div className="aurora min-h-dvh">
+      <div className="min-h-dvh">
         <main className="mx-auto max-w-xl px-6 pb-24 pt-12">
           <Link
             href="/home"

@@ -80,7 +80,7 @@ export default async function ConnectPage() {
   const steps = await loadOnboarding();
 
   return (
-    <div className="aurora min-h-dvh">
+    <div className="min-h-dvh">
       <main className="mx-auto max-w-xl px-6 pb-24 pt-12">
         <Link
           href="/home"

@@ -16,7 +16,7 @@ export default async function OAuthErrorPage({
   const { description } = await searchParams;
 
   return (
-    <div className="aurora min-h-dvh">
+    <div className="min-h-dvh">
       <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-6 py-12">
         <span className="grid h-10 w-10 place-items-center rounded-2xl bg-warn-soft text-warn">
           <AlertTriangle size={19} />
