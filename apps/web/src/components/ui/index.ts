@@ -12,3 +12,4 @@ export { Button, ButtonLink, IconButton } from "./Button";
 export { Empty, EmptyLine, ErrorState, Notice } from "./Empty";
 export { Stat, Meter, KeyValue } from "./Stat";
 export { TONE_CHIP, TONE_DOT, TONE_TEXT, needsAttention } from "./tone";
+export * from "./Setting";

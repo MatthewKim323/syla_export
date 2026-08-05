@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { headers } from "next/headers";
-import { Check, Laptop, Plug, ShieldCheck } from "lucide-react";
+import { Laptop, Plug } from "lucide-react";
 import {
   getAccount,
   getConnectionsView,
@@ -10,6 +10,8 @@ import {
   timeAgo,
   type Integration,
 } from "@/lib/queries";
+import type { Tone } from "@syla/core";
+import { Chip, SettingRow, SettingSection } from "@/components/ui";
 import { StudyMemory } from "@/components/StudyMemory";
 import { DisconnectDevice } from "@/components/DisconnectDevice";
 import { DeleteAccount } from "@/components/DeleteAccount";
@@ -22,51 +24,32 @@ export const dynamic = "force-dynamic";
 /**
  * Everything that can reach a student's classes, in one place.
  *
- * This page used to be organised by machinery: Plan, Browsers, Assistants,
- * Memory. That is how the system is built and not how anyone looks for things.
- * Someone asking "can ChatGPT see my classes" should find a row called
- * ChatGPT, rather than having to infer it from a browser list and a list of
- * OAuth grants.
+ * Organised by integration rather than by subsystem: someone asking "can
+ * ChatGPT see my classes" should find a row called ChatGPT, not have to infer
+ * it from a browser list and a list of OAuth grants.
  *
- * Unbuilt integrations are listed too. A student seeing Gmail marked as not
- * built yet learns the shape of the product; hiding it means the only way to
- * know is to ask.
+ * Nothing here is a card. The first version boxed every integration in a
+ * bordered, rounded container, which is what docs/SURFACE.md §3.1 exists to
+ * stop: the box carries no information and five stacked read as a filing
+ * cabinet. Heading, hairline, rows.
  */
 
-const STATE_CHIP: Record<Integration["state"], { label: string; className: string }> = {
-  connected: { label: "Connected", className: "bg-accent-soft text-accent-ink" },
-  // Its own state, not a rounding of connected or disconnected: the connector
-  // works and the pill does not, and those are two different things a student
-  // may have wanted.
-  partial: { label: "Partly set up", className: "bg-amber-100 text-amber-900" },
-  available: { label: "Not connected", className: "bg-surface-2 text-ink-faint" },
-  planned: { label: "Not built yet", className: "bg-surface-2 text-ink-faint" },
+const STATE: Record<Integration["state"], { label: string; tone: Tone }> = {
+  connected: { label: "Connected", tone: "good" },
+  // Its own state rather than a rounding of the other two: the connector works
+  // and the pill does not, and a student may have wanted either.
+  partial: { label: "Partly set up", tone: "warn" },
+  available: { label: "Not connected", tone: "neutral" },
+  planned: { label: "Not built yet", tone: "neutral" },
 };
 
-function Row({
-  integration,
-  children,
-}: {
-  integration: Integration;
-  children?: React.ReactNode;
-}) {
-  const chip = STATE_CHIP[integration.state];
-  const dim = integration.state === "planned";
-
+function Name({ integration }: { integration: Integration }) {
+  const s = STATE[integration.state];
   return (
-    <div className={`card p-5 ${dim ? "opacity-60" : ""}`}>
-      <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-        <h3 className="text-[15.5px] font-semibold text-ink">{integration.name}</h3>
-        <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${chip.className}`}>
-          {chip.label}
-        </span>
-      </div>
-      <p className="mt-1.5 text-[13.5px] leading-relaxed text-ink-soft">{integration.blurb}</p>
-      {integration.detail && (
-        <p className="mt-1 text-[12.5px] text-ink-faint">{integration.detail}</p>
-      )}
-      {children}
-    </div>
+    <span className="flex items-center gap-2">
+      {integration.name}
+      <Chip tone={s.tone}>{s.label}</Chip>
+    </span>
   );
 }
 
@@ -90,112 +73,154 @@ export default async function ConnectionsPage() {
   const canvas = find("canvas");
   const chatgpt = find("chatgpt");
 
+  const pillStatus =
+    view.pillEnabled === true
+      ? "Running on chatgpt.com."
+      : view.pillEnabled === false
+        ? "Off. Chrome only lets an extension ask for permission to run on a site from inside the extension, so open the Syla icon in your toolbar and turn it on there."
+        : // Never reported is not the same as off, and saying "off" would be a
+          // confident claim about something nobody has told us.
+          "Has not reported in. Open the Syla icon in your toolbar once and it will say whether it is on.";
+
   return (
-    <div className="mx-auto max-w-4xl px-8 py-12">
-      <div className="label-mono mb-3">Connections</div>
-      <h1 className="text-[40px] font-medium leading-tight tracking-[-0.02em] text-ink">
-        What can reach your classes
+    <div className="mx-auto max-w-3xl px-8 py-12">
+      <h1 className="text-[32px] font-semibold leading-tight tracking-[-0.02em] text-ink">
+        Connections
       </h1>
-      <p className="mt-2 text-[15px] text-ink-soft">
+      <p className="mt-1.5 text-[14.5px] leading-relaxed text-ink-soft">
         Syla only sends the specific course context an assistant asks for, on the request it asks
         for it.
       </p>
 
-      <div className="label-mono mb-3 mt-9">Where your classes come from</div>
-      <Row integration={canvas}>
-        {devices.length === 0 ? (
-          <Link
-            href="/connect"
-            className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-[13px] font-medium text-on-accent transition hover:bg-accent-ink"
-          >
-            <Plug size={13} /> Set up the extension
-          </Link>
-        ) : (
-          <div className="mt-4 divide-y divide-[var(--color-line-soft)] border-t border-line-soft">
-            {devices.map((d) => (
-              <div key={d.id} className="flex items-center justify-between gap-3 py-3">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <Laptop size={14} className="shrink-0 text-ink-faint" />
-                  <span className="truncate text-[13.5px] text-ink">{d.label ?? "Browser"}</span>
-                  <span className="shrink-0 text-[12.5px] text-ink-faint">
-                    {timeAgo(d.lastSeenAt)}
-                  </span>
-                </div>
-                <DisconnectDevice deviceId={d.id} label={d.label ?? "Browser"} />
-              </div>
-            ))}
-          </div>
-        )}
-      </Row>
-
-      <div className="label-mono mb-3 mt-9">Assistants</div>
-      <div className="grid gap-3">
-        <Row integration={chatgpt}>
-          <div className="mt-4 grid gap-2.5 border-t border-line-soft pt-4">
-            <div className="flex items-start gap-2.5">
-              {view.pillEnabled ? (
-                <Check size={14} className="mt-0.5 shrink-0 text-accent" />
+      <div className="mt-10">
+        <SettingSection title="Where your classes come from">
+          <SettingRow
+            label={<Name integration={canvas} />}
+            description={canvas.blurb}
+            control={
+              devices.length === 0 ? (
+                <Link
+                  href="/connect"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3.5 py-1.5 text-[13px] font-medium text-on-accent transition hover:bg-accent-ink"
+                >
+                  <Plug size={13} /> Set up
+                </Link>
               ) : (
-                <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-ink-faint" />
-              )}
-              <p className="text-[13px] leading-relaxed text-ink-soft">
-                <span className="font-medium text-ink">The pill on ChatGPT</span>
-                {view.pillEnabled === true && " is running."}
-                {view.pillEnabled === false &&
-                  " is off. Chrome only lets an extension ask for permission to run on a site from inside the extension itself, so open the Syla icon in your toolbar and turn it on there."}
-                {/* Never reported is not the same as off, and saying "off" here
-                    would be a confident claim about something we have not been
-                    told. */}
-                {view.pillEnabled === null &&
-                  " has not reported in. Open the Syla icon in your toolbar once and it will say whether it is on."}
-              </p>
-            </div>
-          </div>
-          <PillSettings initial={view.panel} disabled={!view.pillEnabled} />
-        </Row>
+                <span className="text-[13px] text-ink-soft">{canvas.detail}</span>
+              )
+            }
+          >
+            {devices.length > 0 && (
+              <div className="divide-y divide-[var(--color-line-soft)]">
+                {devices.map((d) => (
+                  <div key={d.id} className="flex items-center justify-between gap-3 py-2.5">
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      <Laptop size={14} className="shrink-0 text-ink-faint" />
+                      <span className="truncate text-[13.5px] text-ink">
+                        {d.label ?? "Browser"}
+                      </span>
+                      <span className="shrink-0 text-[12.5px] text-ink-faint">
+                        {timeAgo(d.lastSeenAt)}
+                      </span>
+                    </span>
+                    <DisconnectDevice deviceId={d.id} label={d.label ?? "Browser"} />
+                  </div>
+                ))}
+              </div>
+            )}
+          </SettingRow>
+        </SettingSection>
 
-        <Row integration={find("claude")} />
+        <SettingSection
+          title="Assistants"
+          description={
+            account
+              ? `Your plan allows ${account.limits.llmIntegrations} connected ${account.limits.llmIntegrations === 1 ? "assistant" : "assistants"}.`
+              : undefined
+          }
+        >
+          <SettingRow
+            label={<Name integration={chatgpt} />}
+            description={chatgpt.blurb}
+            control={
+              chatgpt.detail ? (
+                <span className="text-[13px] text-ink-soft">{chatgpt.detail}</span>
+              ) : undefined
+            }
+          >
+            <p className="text-[13px] leading-relaxed text-ink-soft">
+              <span className="font-medium text-ink">The pill on ChatGPT.</span> {pillStatus}
+            </p>
+            <PillSettings initial={view.panel} disabled={!view.pillEnabled} />
+          </SettingRow>
+
+          <SettingRow
+            label={<Name integration={find("claude")} />}
+            description={find("claude").blurb}
+            control={
+              find("claude").detail ? (
+                <span className="text-[13px] text-ink-soft">{find("claude").detail}</span>
+              ) : undefined
+            }
+          />
+
+          <SettingRow
+            label="Connection URL"
+            description="Paste this into ChatGPT or Claude to connect. It carries no secret, so it is safe to share a screenshot of."
+          >
+            <AssistantConnect mcpUrl={mcpUrl} connections={assistants} />
+          </SettingRow>
+        </SettingSection>
+
+        <SettingSection
+          title="Coming"
+          description="Not built yet, and listed so you can see where this is going."
+        >
+          {(["gmail", "drive"] as const).map((key) => (
+            <SettingRow
+              key={key}
+              label={<Name integration={find(key)} />}
+              description={find(key).blurb}
+            />
+          ))}
+        </SettingSection>
+
+        <SettingSection title="Plan">
+          {account && (
+            <SettingRow label="Current plan">
+              <Billing tier={account.tier} status={account.subscriptionStatus} />
+            </SettingRow>
+          )}
+        </SettingSection>
+
+        {/* Sits with the other controls rather than on the dashboard, because
+            what a student most needs from it is the ability to read and erase
+            it, and that is what this page is for. */}
+        {account?.limits.learningMemory && (
+          <SettingSection
+            title="What Syla has noticed"
+            description="Patterns Syla has picked up from what you ask about. Yours to read and to erase."
+          >
+            <SettingRow label="Study memory">
+              <StudyMemory profile={studyProfile} />
+            </SettingRow>
+          </SettingSection>
+        )}
+
+        <SettingSection
+          title="Danger zone"
+          description="Syla never has your Canvas password. Disconnecting a browser or an assistant is instant, and deleting a course removes everything derived from it."
+        >
+          {account && (
+            <SettingRow
+              label="Delete your account"
+              description="Removes every course, note, and connection, and cannot be undone."
+            >
+              <DeleteAccount email={account.email} />
+            </SettingRow>
+          )}
+        </SettingSection>
       </div>
-
-      <div className="mt-4">
-        <AssistantConnect mcpUrl={mcpUrl} connections={assistants} />
-        <p className="mt-2 px-1 text-[12.5px] text-ink-faint">
-          {account &&
-            `Your plan allows ${account.limits.llmIntegrations} connected ${account.limits.llmIntegrations === 1 ? "assistant" : "assistants"}.`}
-        </p>
-      </div>
-
-      <div className="label-mono mb-3 mt-9">Coming</div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Row integration={find("gmail")} />
-        <Row integration={find("drive")} />
-      </div>
-
-      <div className="label-mono mb-3 mt-9">Plan</div>
-      {account && <Billing tier={account.tier} status={account.subscriptionStatus} />}
-
-      {/* Sits with the other controls rather than on the dashboard, because the
-          thing a student most needs from it is the ability to read and erase
-          it, and that is what this page is for. */}
-      {account?.limits.learningMemory && (
-        <>
-          <div className="label-mono mb-3 mt-9">What Syla has noticed</div>
-          <StudyMemory profile={studyProfile} />
-        </>
-      )}
-
-      <div className="mt-9 flex items-start gap-3 rounded-2xl border border-line bg-sidebar px-5 py-4">
-        <ShieldCheck size={16} className="mt-0.5 shrink-0 text-accent" />
-        <p className="text-[13px] leading-relaxed text-ink-soft">
-          Syla never has your Canvas password. You can disconnect a browser or an assistant at any
-          time, and deleting a course removes everything derived from it.
-        </p>
-      </div>
-
-      {/* Last on the page, and unstyled until opened. Every control the privacy
-          policy promises now exists somewhere a student can actually reach. */}
-      <div className="label-mono mb-3 mt-9">Danger zone</div>
-      {account && <DeleteAccount email={account.email} />}
     </div>
   );
 }

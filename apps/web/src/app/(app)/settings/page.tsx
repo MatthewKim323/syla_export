@@ -1,19 +1,18 @@
 import Link from "next/link";
-import { Activity, BookOpen, Download, ShieldCheck } from "lucide-react";
+import { Activity, Download } from "lucide-react";
 import { SUBSCRIPTION_STATUS, TIER_LABEL, meaning } from "@syla/core";
 import { getAccount, timeAgo } from "@/lib/queries";
 import { describeTool, loadActivity } from "@/lib/activity";
 import { ReadingPrefs } from "@/components/ReadingPrefs";
 import { DeleteAccount } from "@/components/DeleteAccount";
 import {
-  Card,
-  CardList,
   Chip,
+  SettingRow,
+  SettingSection,
+  SettingValue,
   EmptyLine,
-  KeyValue,
   Page,
   PageHeader,
-  Section,
 } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
@@ -53,57 +52,67 @@ export default async function SettingsPage() {
         description="What Syla holds, how it reads, and exactly what your assistants have asked it for."
       />
 
-      <Section title="Account">
-        <Card>
-          <dl className="divide-y divide-[var(--color-line-soft)]">
-            <KeyValue label="Email">{account.email}</KeyValue>
-            <KeyValue label="Plan">
-              <span className="inline-flex items-center gap-2">
-                {tier.label}
-                {account.subscriptionStatus !== "none" && (
-                  <Chip tone={sub.tone}>{sub.label}</Chip>
-                )}
-              </span>
-            </KeyValue>
-            <KeyValue label="Classes syncing">{account.limits.activeCourses} max</KeyValue>
-            <KeyValue label="File size limit">{account.limits.maxFileMb}MB</KeyValue>
-          </dl>
-          {/* The reason a subscription state matters is stated rather than left
-              in a chip. past_due still entitles Pro, and a student who reads
-              only "Payment failed" assumes they have already lost access. */}
-          {sub.detail && (
-            <p className="mt-4 border-t border-line-soft pt-3 text-[13px] leading-relaxed text-ink-soft">
-              {sub.detail}
-            </p>
-          )}
-          <p className="mt-3 text-[13px] text-ink-soft">
-            <Link href="/connections" className="text-accent-ink hover:text-accent">
-              Manage plan and connections
+      <SettingSection title="Account">
+        <SettingRow label="Email" control={<SettingValue>{account.email}</SettingValue>} />
+        <SettingRow
+          label="Plan"
+          description={
+            // The reason a subscription state matters is stated rather than left
+            // in a chip. past_due still entitles Pro, and a student who reads
+            // only "Payment failed" assumes they have already lost access.
+            sub.detail ?? undefined
+          }
+          control={
+            <span className="inline-flex items-center gap-2">
+              <SettingValue>{tier.label}</SettingValue>
+              {account.subscriptionStatus !== "none" && <Chip tone={sub.tone}>{sub.label}</Chip>}
+            </span>
+          }
+        />
+        <SettingRow
+          label="Classes syncing"
+          control={<SettingValue>{account.limits.activeCourses} max</SettingValue>}
+        />
+        <SettingRow
+          label="File size limit"
+          control={<SettingValue>{account.limits.maxFileMb}MB</SettingValue>}
+        />
+        <SettingRow
+          label="Connections"
+          description="Canvas, ChatGPT, Claude, and what is coming."
+          control={
+            <Link href="/connections" className="text-[13px] text-accent-ink hover:text-accent">
+              Manage
             </Link>
-          </p>
-        </Card>
-      </Section>
+          }
+        />
+      </SettingSection>
 
-      <Section
-        title="Reading"
-        description="How lecture notes are written out for you."
-      >
-        <ReadingPrefs initial={account.notePrefs} />
-      </Section>
+      <SettingSection title="Reading" description="How lecture notes are written out for you.">
+        <SettingRow label="Note style">
+          <ReadingPrefs initial={account.notePrefs} />
+        </SettingRow>
+        <SettingRow
+          label="When notes are written"
+          description={`The first time you open a lecture, and kept afterwards on ${
+            account.tier === "free" ? "your plan's history limit" : "your plan"
+          }. A re-synced deck never costs a second generation.`}
+        />
+      </SettingSection>
 
-      <Section
+      <SettingSection
         title="What your assistants asked for"
         description="Every request an assistant made, newest first. Syla records what was asked and how much came back, never the material itself."
       >
         {activity.length === 0 ? (
-          <EmptyLine>
-            Nothing yet. Once you connect ChatGPT or Claude and ask a question about a class, every
-            request shows up here.
-          </EmptyLine>
+          <SettingRow
+            label="Nothing yet"
+            description="Once you connect ChatGPT or Claude and ask a question about a class, every request shows up here."
+          />
         ) : (
-          <CardList>
+          <div className="divide-y divide-[var(--color-line-soft)]">
             {activity.map((row) => (
-              <div key={row.id} className="flex items-start gap-3 px-4 py-3">
+              <div key={row.id} className="flex items-start gap-3 py-3">
                 <Activity size={14} className="mt-1 shrink-0 text-ink-faint" />
                 <div className="min-w-0 flex-1">
                   <p className="text-[13.5px] text-ink">
@@ -131,77 +140,47 @@ export default async function SettingsPage() {
                 </span>
               </div>
             ))}
-          </CardList>
+          </div>
         )}
-      </Section>
+      </SettingSection>
 
-      <Section title="Privacy">
-        <Card>
-          <div className="flex items-start gap-3">
-            <ShieldCheck size={16} className="mt-0.5 shrink-0 text-ink-faint" />
-            <div className="min-w-0">
-              <p className="text-[13.5px] leading-relaxed text-ink-soft">
-                Assistants receive only the context they ask for on the request they ask for it.
-                Connecting Syla does not send your semester into every conversation.
-              </p>
-              <p className="mt-2 text-[13px]">
-                <Link href="/privacy" className="text-accent-ink hover:text-accent">
-                  How Syla handles your data
-                </Link>
-              </p>
-            </div>
-          </div>
-        </Card>
-      </Section>
+      <SettingSection title="Privacy">
+        <SettingRow
+          label="What assistants receive"
+          description="Only the context they ask for, on the request they ask for it. Connecting Syla does not send your semester into every conversation."
+          control={
+            <Link href="/privacy" className="text-[13px] text-accent-ink hover:text-accent">
+              Read the policy
+            </Link>
+          }
+        />
+        <SettingRow
+          label="Export your data"
+          description="Everything Syla holds, as one JSON file. Course files are not included: they belong to your institution and stay in Canvas, so a second copy would be a liability rather than a service."
+          control={
+            // A plain anchor, not fetch-and-blob. The endpoint already sets
+            // Content-Disposition, and the browser's own download is more
+            // reliable than anything reimplemented on top of it.
+            <a
+              href="/api/me/export"
+              download
+              className="inline-flex h-[34px] items-center gap-1.5 rounded-full border border-line bg-card px-3.5 text-[13px] font-medium text-ink transition hover:bg-surface-2"
+            >
+              <Download size={13} /> Download
+            </a>
+          }
+        />
+      </SettingSection>
 
-      <Section
-        title="Export"
-        description="Everything Syla holds for you, as one JSON file: classes, deadlines, announcements, lecture notes, and this activity log."
-      >
-        <Card>
-          <div className="flex items-start gap-3">
-            <Download size={16} className="mt-0.5 shrink-0 text-ink-faint" />
-            <div className="min-w-0 flex-1">
-              <p className="text-[13px] leading-relaxed text-ink-soft">
-                Course files themselves are not included. They belong to your institution and stay
-                available in Canvas, so putting a second copy in an export would be a liability
-                rather than a service.
-              </p>
-              {/* A plain anchor, not fetch-and-blob. The endpoint already sets
-                  Content-Disposition, and the browser's own download is more
-                  reliable than anything reimplemented on top of it. */}
-              <a
-                href="/api/me/export"
-                download
-                className="mt-3 inline-flex h-[36px] items-center gap-1.5 rounded-full border border-line bg-card px-4 text-[13px] font-medium text-ink transition hover:bg-surface-2"
-              >
-                <Download size={13} /> Download my data
-              </a>
-            </div>
-          </div>
-        </Card>
-      </Section>
+      <SettingSection title="Danger zone">
+        <SettingRow
+          label="Delete your account"
+          description="Deletes every class, every note, and every stored file. Your Canvas account is untouched, and this cannot be undone."
+        >
+          <DeleteAccount email={account.email} />
+        </SettingRow>
+      </SettingSection>
 
-      <Section
-        title="Leaving"
-        description="Deletes your account, every class, every note, and every stored file. Your Canvas account is untouched."
-      >
-        <DeleteAccount email={account.email} />
-      </Section>
-
-      <Section title="Notes">
-        <Card>
-          <div className="flex items-start gap-3">
-            <BookOpen size={16} className="mt-0.5 shrink-0 text-ink-faint" />
-            <p className="text-[13px] leading-relaxed text-ink-soft">
-              Notes are written the first time you open a lecture, and kept forever afterwards on
-              {" "}
-              {account.tier === "free" ? "your plan's history limit" : "your plan"}. A re-synced deck
-              never costs a second generation.
-            </p>
-          </div>
-        </Card>
-      </Section>
     </Page>
   );
 }

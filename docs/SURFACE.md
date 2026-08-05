@@ -73,6 +73,30 @@ Cards survive in exactly two places, both of which are genuinely objects rather
 than rows: the note callouts (definition, formula, trap), which must read as
 insets inside prose, and the stat tiles on Health.
 
+### 3.1b Settings are rows, not boxes
+
+The same rule, applied to the pages that were still ignoring it. Connections
+and Settings wrapped every control in `card p-5`. Five of those stacked is a
+filing cabinet, and the container carries nothing: it just makes each row look
+like an object worth boxing.
+
+The pattern is Notion's, because settings is the one surface Notion has
+genuinely solved:
+
+    Section title            15px semibold, ink, sentence case
+    ────────────────────     hairline across the full measure
+    Label            control 14px medium ink, control right-aligned
+    Description              13px ink-soft under the label
+    ────────────────────     hairline between rows only
+
+`SettingSection` and `SettingRow` in `components/ui/Setting.tsx`. The rule under
+the title is the container: it marks the group without enclosing it, which is
+the whole difference between structure and a box.
+
+Uppercase `label-mono` headings are for eyebrows above a page title, not for
+section headings on a settings page. At 12px uppercase they read as metadata,
+and a section heading is not metadata.
+
 ### 3.2 Sections become bands
 
 `Section` stops emitting a `label-mono` heading over a bordered box. It emits a
