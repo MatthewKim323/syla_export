@@ -603,3 +603,117 @@ export async function getSyncRuns(courseId: string, limit = 6): Promise<SyncRunR
     warnings: (r.warnings as string[] | null) ?? [],
   }));
 }
+
+// ---------------------------------------------------------------------------
+// Connections
+// ---------------------------------------------------------------------------
+
+export type IntegrationState = "connected" | "partial" | "available" | "planned";
+
+export interface Integration {
+  key: "canvas" | "chatgpt" | "claude" | "gmail" | "drive";
+  name: string;
+  state: IntegrationState;
+  /** What it is, in the student's terms. */
+  blurb: string;
+  /** The true current status, or null when there is nothing to report. */
+  detail: string | null;
+}
+
+export interface ConnectionsView {
+  integrations: Integration[];
+  /** Appearance of the pill, editable here. */
+  panel: { accent?: string; position?: string; collapsed?: string };
+  /**
+   * Whether the pill is actually running, as reported by the extension.
+   *
+   * Null means no extension has ever reported, which is genuinely different
+   * from off: one is "we do not know yet", the other is "we know it is not on".
+   * A settings page that collapses those two lies about one of them.
+   */
+  pillEnabled: boolean | null;
+}
+
+/**
+ * Everything the Connections page needs, grouped the way a student thinks.
+ *
+ * The page used to be organised by machinery: Plan, Browsers, Assistants. That
+ * is how the system is built, not how anyone looks for things. Somebody
+ * wanting to know whether ChatGPT can see their classes should find one row
+ * called ChatGPT, not deduce it from a browser list and an OAuth grant list.
+ */
+export async function getConnectionsView(): Promise<ConnectionsView> {
+  const supabase = await createClient();
+
+  const [account, devices, assistants, { data: row }, { count: courseCount }] = await Promise.all([
+    getAccount(),
+    getDevices(),
+    getAssistantConnections(),
+    supabase.from("users").select("panel_prefs").eq("auth_user_id", (await supabase.auth.getUser()).data.user?.id ?? "").maybeSingle(),
+    supabase.from("courses").select("id", { count: "exact", head: true }),
+  ]);
+
+  const prefs = (row?.panel_prefs ?? {}) as Record<string, string>;
+  const pillEnabled = prefs.pillEnabled === "on" ? true : prefs.pillEnabled === "off" ? false : null;
+
+  // Assistants identify themselves at OAuth registration, so a connection can
+  // be attributed to the product it came from rather than listed generically.
+  const named = (needle: string) =>
+    assistants.find((a) => a.name.toLowerCase().includes(needle)) ?? null;
+  const chatgpt = named("chatgpt") ?? named("openai");
+  const claude = named("claude") ?? named("anthropic");
+
+  const lastSync = devices
+    .map((d) => d.lastSeenAt)
+    .filter((v): v is string => Boolean(v))
+    .sort()
+    .at(-1) ?? null;
+
+  const integrations: Integration[] = [
+    {
+      key: "canvas",
+      name: "Canvas",
+      state: devices.length ? "connected" : "available",
+      blurb: "Read through the session in your own browser, so Syla never sees your password.",
+      detail: devices.length
+        ? `${courseCount ?? 0} ${courseCount === 1 ? "course" : "courses"} · ${devices.length} ${devices.length === 1 ? "browser" : "browsers"} · last active ${timeAgo(lastSync)}`
+        : null,
+    },
+    {
+      key: "chatgpt",
+      name: "ChatGPT",
+      // Partial is the honest state when the connector works but the pill does
+      // not, because those are two different things a student may want.
+      state: chatgpt ? (pillEnabled ? "connected" : "partial") : "available",
+      blurb: "Ask about your classes in ChatGPT, and see them in a pill on the page.",
+      detail: chatgpt
+        ? `Connected ${timeAgo(chatgpt.connectedAt)}${chatgpt.lastUsedAt ? ` · last asked ${timeAgo(chatgpt.lastUsedAt)}` : ""}`
+        : null,
+    },
+    {
+      key: "claude",
+      name: "Claude",
+      state: claude ? "connected" : "available",
+      blurb: "Ask about your classes in Claude, with the same access ChatGPT has.",
+      detail: claude
+        ? `Connected ${timeAgo(claude.connectedAt)}${claude.lastUsedAt ? ` · last asked ${timeAgo(claude.lastUsedAt)}` : ""}`
+        : null,
+    },
+    {
+      key: "gmail",
+      name: "Gmail",
+      state: "planned",
+      blurb: "Professor emails and course announcements that never reach Canvas.",
+      detail: null,
+    },
+    {
+      key: "drive",
+      name: "Drive",
+      state: "planned",
+      blurb: "Shared notes, study guides, and anything a class keeps outside its LMS.",
+      detail: null,
+    },
+  ];
+
+  return { integrations, panel: prefs, pillEnabled };
+}
