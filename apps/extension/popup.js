@@ -856,6 +856,10 @@ el.autosync.addEventListener("change", async () => {
     }
     await chrome.storage.local.set({ autoSync: granted });
     if (!granted) setStatus("Background sync needs permission to read your Canvas.");
+    else {
+      setStatus("Keeping your classes up to date. Checking now...");
+      chrome.runtime.sendMessage({ type: "syla:syncNow" }, () => void chrome.runtime.lastError);
+    }
   } else {
     await chrome.storage.local.set({ autoSync: false });
     // Hand the permission back rather than keeping access we have stopped

@@ -46,7 +46,15 @@ const DEFAULT_MIN_SYNC_MINUTES = 720;
 
 function scheduleAlarms() {
   chrome.alarms.create(CLAIM_ALARM, { periodInMinutes: 0.5 });
-  chrome.alarms.create(SYNC_ALARM, { periodInMinutes: SYNC_CHECK_MINUTES });
+  // A short first delay rather than waiting a full period. Without it, a
+  // freshly installed or freshly restarted extension does nothing at all for
+  // thirty minutes and reports no reason, which is indistinguishable from being
+  // broken and is exactly how the background schedule went a week without
+  // anyone noticing it had never run.
+  chrome.alarms.create(SYNC_ALARM, {
+    delayInMinutes: 0.5,
+    periodInMinutes: SYNC_CHECK_MINUTES,
+  });
 }
 
 chrome.runtime.onInstalled.addListener(() => {
@@ -179,7 +187,7 @@ async function grantedOrigin() {
   return has ? canvasOrigin : null;
 }
 
-async function backgroundSync() {
+async function backgroundSync({ force = false } = {}) {
   const { device, selectedCourses, autoSync, nextSyncAt, minSyncMinutes, canvasOrigin } =
     await chrome.storage.local.get([
       "device",
@@ -194,7 +202,11 @@ async function backgroundSync() {
 
   const decision = globalThis.sylaSyncDecision({
     now: new Date(),
-    nextSyncAt,
+    // A student who just switched this on is asking for a sync, so the schedule
+    // does not get to say "not due yet". Everything else still applies: no
+    // token, no courses, or no permission still refuses, because those are
+    // reasons it cannot run rather than reasons to wait.
+    nextSyncAt: force ? null : nextSyncAt,
     enabled: Boolean(autoSync),
     hasToken: Boolean(device?.token),
     hasCourses: Boolean(selectedCourses?.length),
@@ -333,6 +345,13 @@ async function updatePanel(body) {
 }
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  // Turning background sync on should do something now, not in half an hour.
+  // The student has just told Syla to start watching their classes, and a
+  // half-hour of silence is the wrong first answer to that.
+  if (message?.type === "syla:syncNow") {
+    backgroundSync({ force: true }).then(() => sendResponse({ ok: true }));
+    return true;
+  }
   if (message?.type === "syla:seenChanges") {
     // Clear the badge immediately rather than waiting for the round trip. The
     // student has just read them; leaving the number up while the server agrees

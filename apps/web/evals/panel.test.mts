@@ -60,6 +60,19 @@ check("the badge needs no new permission", !(manifest.permissions ?? []).include
 check("a sync problem outranks a change count", /if \(summary\.errors\.length\) badge\("!"/.test(worker));
 check("changes are re-checked when the laptop wakes", /onStartup[\s\S]{0,400}refreshChangeBadge/.test(worker));
 check("the badge caps rather than growing unbounded", worker.includes('n > 9 ? "9+"'));
+
+// --- the background schedule has to be observable and prompt -----------------
+// It ran for a week without firing once and nothing said why, because the
+// scheduler's reason was computed and then discarded. These are the three
+// things that made that possible.
+check("every scheduling decision is reported", /reportSyncState\(\{[\s\S]{0,200}reason: decision\.reason/.test(worker));
+check("state is reported before the decision is acted on", worker.indexOf("reportSyncState({") < worker.indexOf("if (!decision.sync)"));
+check("it does not report the same reason all day", worker.includes("changed && !stale"));
+check("the first check comes soon after startup, not a period later", /SYNC_ALARM, \{[\s\S]{0,80}delayInMinutes/.test(worker));
+check("turning it on syncs now rather than in half an hour", worker.includes('"syla:syncNow"') && /force \? null : nextSyncAt/.test(worker));
+
+const popup2 = readFileSync(join(here, "../../extension/popup.js"), "utf8");
+check("the popup asks for that sync", popup2.includes("syla:syncNow"));
 check("assignments can be picked", source.includes('type: "syla:updatePanel"') && source.includes("assignmentId"));
 check("picking one prefills rather than sends", source.includes("prefillComposer") && !/form\.requestSubmit|click\(\)/.test(source));
 check("prefill failure is survivable", /catch\s*{[^}]*context is set/.test(source));
