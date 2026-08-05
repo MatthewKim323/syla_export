@@ -67,6 +67,44 @@ export async function GET(request: NextRequest) {
  * Authenticated by the device token itself. A browser can always revoke
  * itself, and holding the token is exactly the authority being given up.
  */
+/**
+ * Record why this browser did or did not sync.
+ *
+ * Written by the service worker on every alarm whose reason changed. Small and
+ * frequent-ish, so it is deliberately a separate verb from GET rather than
+ * something bolted onto a heartbeat: the heartbeat says a browser is alive, and
+ * this says whether the thing that makes Syla proactive is actually running on
+ * it.
+ */
+export async function PATCH(request: NextRequest) {
+  const identity = await authenticateDevice(request);
+  if (!identity) {
+    return NextResponse.json({ error: "invalid_device" }, { status: 401, headers: DEVICE_CORS });
+  }
+
+  const body = await request.json().catch(() => ({}));
+  const state = body.syncState;
+  if (!state || typeof state !== "object") {
+    return NextResponse.json({ error: "syncState required" }, { status: 400, headers: DEVICE_CORS });
+  }
+
+  // Only the fields we understand. This is written by an extension that a
+  // student could modify, and it lands in a jsonb column an operator reads.
+  const clean = {
+    reason: String(state.reason ?? "").slice(0, 60),
+    autoSync: state.autoSync === true,
+    hasPermission: state.hasPermission === true,
+    hasCourses: state.hasCourses === true,
+    nextSyncAt: typeof state.nextSyncAt === "number" ? state.nextSyncAt : null,
+    at: new Date().toISOString(),
+  };
+
+  const admin = createAdminClient();
+  await admin.from("devices").update({ sync_state: clean }).eq("id", identity.deviceId);
+
+  return NextResponse.json({ ok: true }, { headers: DEVICE_CORS });
+}
+
 export async function DELETE(request: NextRequest) {
   const identity = await authenticateDevice(request);
   if (!identity) {

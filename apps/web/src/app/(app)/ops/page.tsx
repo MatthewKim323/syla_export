@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { AlertTriangle, Check, CircleSlash, Clock } from "lucide-react";
-import { isOperator, loadOps, type AccountState } from "@/lib/ops";
+import { isOperator, loadOps, needsAttention, type AccountState } from "@/lib/ops";
 import { timeAgo } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
@@ -48,6 +48,11 @@ function Row({ account }: { account: AccountState }) {
   }
   if (account.neverSynced) problems.push({ icon: CircleSlash, text: "never synced", bad: true });
   if (account.stale) problems.push({ icon: Clock, text: `last synced ${timeAgo(account.lastSyncedAt)}` });
+  if (account.backgroundUnknown) {
+    problems.push({ icon: CircleSlash, text: "no browser has ever reported a sync schedule", bad: true });
+  } else if (account.syncReason && account.syncReason !== "due" && account.syncReason !== "not due yet") {
+    problems.push({ icon: CircleSlash, text: `background sync is not running: ${account.syncReason}`, bad: true });
+  }
   if (account.failedArtifacts) {
     problems.push({ icon: AlertTriangle, text: `${account.failedArtifacts} files failed to parse` });
   }
@@ -96,10 +101,8 @@ export default async function OpsPage() {
   if (!(await isOperator())) notFound();
 
   const ops = await loadOps();
-  const problems = ops.accounts.filter(
-    (a) => a.badRuns || a.neverSynced || a.stale || a.failedArtifacts
-  );
-  const healthy = ops.accounts.filter((a) => !problems.includes(a));
+  const problems = ops.accounts.filter(needsAttention);
+  const healthy = ops.accounts.filter((a) => !needsAttention(a));
 
   return (
     <div className="mx-auto max-w-4xl px-8 py-12">

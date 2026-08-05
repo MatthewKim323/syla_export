@@ -44,6 +44,16 @@ export interface AccountState {
   stale: boolean;
   /** Never synced at all, having been admitted. */
   neverSynced: boolean;
+  /**
+   * Why their browser last declined to sync, if it said.
+   *
+   * The single most important field on this page under a proactive product. A
+   * student whose auto-sync is off is a student Syla cannot help at all, and
+   * without this they look identical to one it is working for.
+   */
+  syncReason: string | null;
+  /** No browser has ever reported a scheduling decision. */
+  backgroundUnknown: boolean;
 }
 
 export interface OpsReport {
@@ -83,13 +93,14 @@ export async function loadOps(now: number = Date.now()): Promise<OpsReport> {
   const admin = createAdminClient();
   const since = new Date(now - WINDOW_DAYS * 86_400_000).toISOString();
 
-  const [{ data: users }, { data: runs }, { data: courses }, { data: failed }] = await Promise.all([
+  const [{ data: users }, { data: runs }, { data: courses }, { data: devices }, { data: failed }] = await Promise.all([
     admin.from("users").select("id, email, tier, access_status"),
     admin
       .from("sync_runs")
       .select("user_id, status, error, warnings, started_at")
       .gte("started_at", since),
     admin.from("courses").select("id, user_id, last_synced_at"),
+    admin.from("devices").select("user_id, sync_state, last_seen_at"),
     admin
       .from("artifacts")
       .select("user_id, parse_error")
@@ -109,6 +120,8 @@ export async function loadOps(now: number = Date.now()): Promise<OpsReport> {
       failedArtifacts: 0,
       stale: false,
       neverSynced: false,
+      syncReason: null,
+      backgroundUnknown: true,
     });
   }
 
@@ -118,6 +131,17 @@ export async function loadOps(now: number = Date.now()): Promise<OpsReport> {
     acct.courses += 1;
     const at = c.last_synced_at as string | null;
     if (at && (!acct.lastSyncedAt || at > acct.lastSyncedAt)) acct.lastSyncedAt = at;
+  }
+
+  // Most recent report wins: a student with two browsers is syncing if either
+  // of them is, so the healthiest answer is the true one.
+  for (const d of devices ?? []) {
+    const acct = byUser.get(d.user_id as string);
+    const state = d.sync_state as { reason?: string; at?: string } | null;
+    if (!acct || !state?.reason) continue;
+    acct.backgroundUnknown = false;
+    const better = state.reason === "due" || state.reason === "not due yet";
+    if (!acct.syncReason || better) acct.syncReason = state.reason;
   }
 
   // Grouped by message rather than by run, because the useful question is
@@ -188,8 +212,29 @@ export async function loadOps(now: number = Date.now()): Promise<OpsReport> {
   return { accounts, failures, totals, headline: headlineFor(totals, failures) };
 }
 
+/**
+ * Whether this account needs a human to look at it.
+ *
+ * Exported so the page cannot drift from the ranking. The first version of the
+ * page filtered on a hand-written list of fields, so adding the schedule check
+ * put an account with a dead background sync into the "Fine" list with a red
+ * line printed inside it.
+ */
+export function needsAttention(a: AccountState): boolean {
+  return score(a) > 0;
+}
+
+/** A dead background schedule outranks a parse failure: one is the product not working. */
 function score(a: AccountState): number {
-  return (a.badRuns > 0 ? 4 : 0) + (a.neverSynced ? 3 : 0) + (a.stale ? 2 : 0) + (a.failedArtifacts > 0 ? 1 : 0);
+  const scheduleDead =
+    a.backgroundUnknown || (a.syncReason !== null && a.syncReason !== "due" && a.syncReason !== "not due yet");
+  return (
+    (scheduleDead ? 8 : 0) +
+    (a.badRuns > 0 ? 4 : 0) +
+    (a.neverSynced ? 3 : 0) +
+    (a.stale ? 2 : 0) +
+    (a.failedArtifacts > 0 ? 1 : 0)
+  );
 }
 
 /**

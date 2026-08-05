@@ -129,6 +129,41 @@ async function claimPending() {
   }
 }
 
+/**
+ * Tell Syla why this browser did or did not sync.
+ *
+ * Kept locally so the popup can explain itself offline, and sent onward so the
+ * operations page can see it. That second half is the point: a student whose
+ * auto-sync is off is a student for whom the proactive product does not exist,
+ * and until now they looked exactly like a student it was working for.
+ *
+ * Only sent when the reason changes or a day has passed, so a browser that
+ * wakes every thirty minutes and correctly declines does not write to the
+ * server forty-eight times a day to say nothing new.
+ */
+async function reportSyncState(state) {
+  const stamped = { ...state, at: new Date().toISOString() };
+  const { device, lastSyncState } = await chrome.storage.local.get(["device", "lastSyncState"]);
+  await chrome.storage.local.set({ lastSyncState: stamped });
+
+  if (!device?.token) return;
+
+  const changed = lastSyncState?.reason !== state.reason;
+  const stale =
+    !lastSyncState?.at || Date.now() - Date.parse(lastSyncState.at) > 24 * 60 * 60 * 1000;
+  if (!changed && !stale) return;
+
+  try {
+    await fetch(`${globalThis.SYLA_API}/api/devices/me`, {
+      method: "PATCH",
+      headers: { Authorization: `Bearer ${device.token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ syncState: stamped }),
+    });
+  } catch {
+    // Reporting why a sync did not happen must never be the reason one does not.
+  }
+}
+
 // --- background sync -------------------------------------------------------
 
 /**
@@ -164,6 +199,19 @@ async function backgroundSync() {
     hasToken: Boolean(device?.token),
     hasCourses: Boolean(selectedCourses?.length),
     hasPermission: Boolean(origin),
+  });
+
+  // Recorded before anything is acted on. The scheduler returns a reason
+  // precisely so a job that declines to run is distinguishable from one that is
+  // broken, and throwing it away made those two states identical: five syncs in
+  // three days, all manual, and no way to tell whether the schedule was off,
+  // blocked, or simply not due.
+  await reportSyncState({
+    reason: decision.reason,
+    autoSync: Boolean(autoSync),
+    nextSyncAt: nextSyncAt ?? null,
+    hasPermission: Boolean(origin),
+    hasCourses: Boolean(selectedCourses?.length),
   });
 
   if (!decision.sync) {
