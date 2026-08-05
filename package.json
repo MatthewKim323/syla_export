@@ -7,7 +7,8 @@
     "dev": "pnpm --filter web dev",
     "build": "pnpm --filter web build",
     "lint": "pnpm -r lint",
-    "typecheck": "pnpm -r exec tsc --noEmit"
+    "typecheck": "pnpm -r exec tsc --noEmit",
+    "deploy": "vercel deploy --prod --yes"
   },
   "packageManager": "pnpm@9.0.0",
   "engines": {

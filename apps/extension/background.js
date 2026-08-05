@@ -332,6 +332,13 @@ const PANEL_ORIGIN = "https://chatgpt.com/*";
  */
 async function syncPanelRegistration() {
   const granted = await chrome.permissions.contains({ origins: [PANEL_ORIGIN] });
+
+  // Tell Syla whether the pill is actually running. Only the extension can see
+  // this: it depends on a Chrome host permission the web app has no way to
+  // query. Without the report, Connections has to guess, and a settings page
+  // that guesses about a toggle is worse than one that admits it does not know.
+  void updatePanel({ prefs: { pillEnabled: granted ? "on" : "off" } });
+
   const existing = await chrome.scripting.getRegisteredContentScripts({ ids: [PANEL_SCRIPT_ID] })
     .catch(() => []);
 

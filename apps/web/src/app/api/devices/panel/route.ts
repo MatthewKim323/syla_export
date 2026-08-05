@@ -38,6 +38,12 @@ function cleanPrefs(raw: unknown): Record<string, string> {
 
   if (typeof p.position === "string" && POSITIONS.has(p.position)) out.position = p.position;
   if (typeof p.collapsed === "string" && COLLAPSED.has(p.collapsed)) out.collapsed = p.collapsed;
+
+  // Reported by the extension, not chosen by the student. Whether the pill is
+  // actually running depends on a Chrome host permission that only the
+  // extension can see, so the web app cannot work it out and must be told.
+  // Absent means no extension has reported yet, which is different from off.
+  if (p.pillEnabled === "on" || p.pillEnabled === "off") out.pillEnabled = p.pillEnabled;
   return out;
 }
 
