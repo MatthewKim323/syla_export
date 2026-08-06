@@ -22,4 +22,4 @@ jobs:
         run: |
           set -euo pipefail
           curl --fail --silent --show-error --max-time 20 https://usesyla.app/.well-known/oauth-authorization-server > /dev/null
-          test "$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 20 https://usesyla.app/mcp)" = "401"
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 20 https://usesyla.app/api/mcp)" = "401"
