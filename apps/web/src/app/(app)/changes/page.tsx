@@ -22,9 +22,8 @@ export default async function ChangesPage() {
     <Page>
       <AcknowledgeChanges />
       <PageHeader
-        eyebrow={shell.calendarLabel}
+        eyebrow={shell.currentTerm?.label ?? shell.calendarLabel}
         title="Changes"
-        description={`Meaningful updates in ${shell.currentTerm?.label ?? "your current term"}, ranked by what can affect your next decision.`}
       />
       <Section>
         <ChangeFeed digest={digest} limit={20} moreHref={null} />

@@ -22,13 +22,11 @@ export default async function DataSettingsPage() {
       <PageHeader
         eyebrow="Settings"
         title="Privacy & data"
-        description="See what Syla remembers, what your assistants accessed, and remove anything you no longer want stored."
       />
 
       <SettingSection title="Data controls">
         <SettingRow
-          label="What assistants receive"
-          description="Only context requested for the current question, never your entire term at once."
+          label="Question-scoped assistant access"
           control={
             <Link href="/privacy" className="text-[13px] text-accent-ink hover:text-accent">
               Policy
@@ -37,7 +35,6 @@ export default async function DataSettingsPage() {
         />
         <SettingRow
           label="Export your data"
-          description="Download the account and academic data Syla stores as JSON."
           control={
             <a
               href="/api/me/export"
@@ -51,20 +48,14 @@ export default async function DataSettingsPage() {
       </SettingSection>
 
       {account.limits.learningMemory && (
-        <SettingSection
-          title="Learning memory"
-          description="Patterns Syla has learned from your questions."
-        >
+        <SettingSection title="Learning memory">
           <SettingRow label="What Syla has noticed">
             <StudyMemory profile={studyProfile} />
           </SettingRow>
         </SettingSection>
       )}
 
-      <SettingSection
-        title="Assistant activity"
-        description="A private record of what connected assistants requested from Syla."
-      >
+      <SettingSection title="Assistant activity">
         {activity.length === 0 ? (
           <SettingRow label="No requests yet" />
         ) : (

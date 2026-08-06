@@ -45,10 +45,7 @@ export default async function SettingsPage() {
 
   return (
     <Page measure="read">
-      <PageHeader
-        title="Settings"
-        description="Your account, school, and data controls."
-      />
+      <PageHeader title="Settings" />
 
       <SettingSection title="Account">
         <SettingRow label="Email" control={<SettingValue>{account.email}</SettingValue>} />
@@ -70,7 +67,6 @@ export default async function SettingsPage() {
         />
         <SettingRow
           label="Connections"
-          description="Canvas and the AI assistants using your classes."
           control={
             <Link href="/connections" className="text-[13px] text-accent-ink hover:text-accent">
               Manage
@@ -79,10 +75,7 @@ export default async function SettingsPage() {
         />
       </SettingSection>
 
-      <SettingSection
-        title="School"
-        description="This determines whether Syla uses quarter or semester language."
-      >
+      <SettingSection title="School">
         <SettingRow label="School and calendar">
           <AcademicProfileForm
             institution={account.institution ?? ""}
@@ -107,7 +100,6 @@ export default async function SettingsPage() {
       <SettingSection title="Privacy & data">
         <SettingRow
           label="Manage your data"
-          description="Review assistant activity, learning memory, exports, and account deletion."
           control={
             <Link
               href="/settings/data"

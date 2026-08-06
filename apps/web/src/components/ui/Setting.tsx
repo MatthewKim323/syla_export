@@ -26,7 +26,7 @@ export function SettingSection({
   children: React.ReactNode;
 }) {
   return (
-    <section className="mt-11 first:mt-0">
+    <section className="mt-9 first:mt-0">
       <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-ink">{title}</h2>
       {description && (
         <p className="mt-1 text-[13px] leading-relaxed text-ink-faint">{description}</p>
@@ -61,7 +61,7 @@ export function SettingRow({
   children?: React.ReactNode;
 }) {
   return (
-    <div className="py-4">
+    <div className="py-3.5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
         <div className="min-w-0">
           <div className="text-[14px] font-medium leading-snug text-ink">{label}</div>

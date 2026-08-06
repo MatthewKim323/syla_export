@@ -30,15 +30,14 @@ export function Page({
 }) {
   // Narrower gutters on a phone. 32px each side of a 390px screen spends a
   // sixth of the width on nothing.
-  return <div className={`mx-auto ${MEASURE[measure]} px-5 py-10 sm:px-8`}>{children}</div>;
+  return <div className={`mx-auto ${MEASURE[measure]} px-5 py-8 sm:px-8`}>{children}</div>;
 }
 
 /**
- * The top of a page: eyebrow, title, one line of orientation, and actions.
+ * The top of a page: eyebrow, title, optional live state, and actions.
  *
- * `description` is not decoration and should say what this screen is for or
- * what state it is in. A heading with nothing under it makes the student work
- * out the purpose of the screen from its contents.
+ * Static descriptions that restate the title are noise. `description` is for
+ * state that changes, or context the controls below cannot communicate.
  */
 export function PageHeader({
   eyebrow,
@@ -52,19 +51,19 @@ export function PageHeader({
   actions?: React.ReactNode;
 }) {
   return (
-    <header className="mb-9">
+    <header className="mb-7">
       <div className="flex items-start justify-between gap-6">
         <div className="min-w-0">
           {eyebrow && <div className="label-mono mb-2.5">{eyebrow}</div>}
           {/* Serif, and large. One editorial face against an interface set in a
               grotesk is the contrast that carries most of the character, and a
               page title is the right place to spend it. */}
-          <h1 className="display text-[34px] leading-[1.15] text-ink">{title}</h1>
+          <h1 className="display text-[30px] leading-[1.15] text-ink">{title}</h1>
         </div>
         {actions && <div className="flex shrink-0 items-center gap-2 pt-1">{actions}</div>}
       </div>
       {description && (
-        <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-ink-soft">{description}</p>
+        <p className="mt-1.5 max-w-2xl text-[14px] leading-relaxed text-ink-soft">{description}</p>
       )}
     </header>
   );
@@ -90,7 +89,7 @@ export function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="mt-9 first:mt-0">
+    <section className="mt-8 first:mt-0">
       {(title || action) && (
         <div className="mb-2 flex items-center justify-between gap-4 px-3">
           {title && <h2 className="label-mono">{title}</h2>}

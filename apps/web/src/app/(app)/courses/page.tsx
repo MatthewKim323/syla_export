@@ -16,7 +16,7 @@ export default async function CoursesPage() {
 
   return (
     <Page measure="read">
-      <PageHeader title="Courses" description="Current and previous classes known to Syla." />
+      <PageHeader title="Courses" />
 
       {courses.length === 0 ? (
         <NoCoursesYet />

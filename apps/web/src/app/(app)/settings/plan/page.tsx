@@ -14,7 +14,6 @@ export default async function PlanPage() {
       <PageHeader
         eyebrow="Settings"
         title="Plan"
-        description="Choose your billing cadence or manage your current Syla Pro subscription."
       />
 
       <SettingSection title={account.subscription ? "Current subscription" : "Syla Pro"}>
