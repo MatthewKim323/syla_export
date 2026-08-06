@@ -74,4 +74,8 @@ export const LIMITS = {
   ingest: { limit: 60, windowMs: 60_000 },
   /** Per IP. Nothing legitimate needs to join a waitlist repeatedly. */
   waitlist: { limit: 5, windowMs: 60_000 },
+  /** Per IP. Pairing codes have high entropy, but the lookup is still public. */
+  devicePair: { limit: 30, windowMs: 60_000 },
+  /** Per IP. Token exchange and refresh are public database lookups. */
+  oauthToken: { limit: 60, windowMs: 60_000 },
 } as const;

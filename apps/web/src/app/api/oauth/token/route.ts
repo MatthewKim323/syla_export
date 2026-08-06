@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { exchangeCode, getClient, hash, refresh, sameHash } from "@/lib/oauth";
+import { LIMITS, rateLimit } from "@/lib/rate-limit";
 
 /**
  * Token endpoint.
@@ -29,6 +30,18 @@ function bad(error: string, description: string, status = 400) {
 }
 
 export async function POST(request: NextRequest) {
+  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+  const gate = rateLimit(`oauth-token:${ip}`, LIMITS.oauthToken.limit, LIMITS.oauthToken.windowMs);
+  if (!gate.allowed) {
+    return NextResponse.json(
+      { error: "too_many_requests" },
+      {
+        status: 429,
+        headers: { ...CORS, ...NO_STORE, "Retry-After": String(gate.retryAfterSeconds) },
+      }
+    );
+  }
+
   // RFC 6749 requires form encoding here. Some clients send JSON anyway, and
   // refusing them would be correct and useless.
   const contentType = request.headers.get("content-type") ?? "";

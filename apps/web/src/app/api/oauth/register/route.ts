@@ -36,7 +36,7 @@ export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => null);
   const redirectUris: unknown = body?.redirect_uris;
 
-  if (!Array.isArray(redirectUris) || !redirectUris.length) {
+  if (!Array.isArray(redirectUris) || !redirectUris.length || redirectUris.length > 10) {
     return NextResponse.json(
       { error: "invalid_client_metadata", error_description: "redirect_uris is required" },
       { status: 400, headers: CORS }
@@ -48,6 +48,12 @@ export async function POST(request: NextRequest) {
   // open redirect the moment it is echoed back.
   const uris = redirectUris.map(String);
   for (const uri of uris) {
+    if (uri.length > 2048) {
+      return NextResponse.json(
+        { error: "invalid_redirect_uri", error_description: "redirect URI is too long" },
+        { status: 400, headers: CORS }
+      );
+    }
     let parsed: URL;
     try {
       parsed = new URL(uri);
@@ -66,11 +72,24 @@ export async function POST(request: NextRequest) {
     }
   }
 
+  const authMethod =
+    typeof body?.token_endpoint_auth_method === "string"
+      ? body.token_endpoint_auth_method
+      : "none";
+  if (authMethod !== "none" && authMethod !== "client_secret_post") {
+    return NextResponse.json(
+      {
+        error: "invalid_client_metadata",
+        error_description: "token_endpoint_auth_method must be none or client_secret_post",
+      },
+      { status: 400, headers: CORS }
+    );
+  }
+
   const { client, clientSecret } = await registerClient({
     clientName: typeof body?.client_name === "string" ? body.client_name.slice(0, 120) : null,
     redirectUris: uris,
-    tokenEndpointAuthMethod:
-      typeof body?.token_endpoint_auth_method === "string" ? body.token_endpoint_auth_method : "none",
+    tokenEndpointAuthMethod: authMethod,
   });
 
   return NextResponse.json(
