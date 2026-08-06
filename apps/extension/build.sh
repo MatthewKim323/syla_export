@@ -33,7 +33,7 @@ fail() { echo "  BLOCKED: $1" >&2; exit 1; }
 # rather than left in place, so a reviewer reading config.js sees one URL.
 cat > "$STAGE/config.js" <<'JS'
 // Where the extension talks to Syla.
-globalThis.SYLA_API = "https://syla-nine.vercel.app";
+globalThis.SYLA_API = "https://usesyla.app";
 JS
 
 # Drop every non-https host permission. The development manifest keeps

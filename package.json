@@ -2,7 +2,7 @@
   "name": "syla",
   "version": "0.0.1",
   "private": true,
-  "description": "The academic context layer for AI. Connect your classes once, then talk to ChatGPT or Claude like they already understand your semester.",
+  "description": "The academic context layer for AI. Connect your classes once, then talk to ChatGPT like it already understands your term.",
   "scripts": {
     "dev": "pnpm --filter web dev",
     "build": "pnpm --filter web build",

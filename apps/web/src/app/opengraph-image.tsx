@@ -72,7 +72,7 @@ export default async function Image() {
               maxWidth: 840,
             }}
           >
-            Connect Canvas once. ChatGPT and Claude answer from your real lecture slides,
+            Connect Canvas once. ChatGPT answers from your real lecture slides,
             with the file and page they came from.
           </div>
         </div>

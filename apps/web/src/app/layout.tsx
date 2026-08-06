@@ -58,13 +58,13 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL
   ? new URL(process.env.NEXT_PUBLIC_SITE_URL)
   : process.env.VERCEL_PROJECT_PRODUCTION_URL
     ? new URL(`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`)
-    : new URL("https://syla-nine.vercel.app");
+    : new URL("https://usesyla.app");
 
 export const metadata: Metadata = {
   metadataBase: siteUrl,
   title: "Syla — your classes, inside ChatGPT",
   description:
-    "Syla connects your real academic life to the AI you already use. Connect your classes once, then talk to ChatGPT or Claude like they already understand your semester.",
+    "Syla connects your real academic life to the AI you already use. Connect your classes once, then talk to ChatGPT like it already understands your term.",
   // Generated from icon/logo_transparent.png with the source art's soft glow
   // trimmed off. Left in, the glow is most of a 32px favicon and the mark reads
   // as a smudge.
@@ -83,13 +83,13 @@ export const metadata: Metadata = {
     type: "website",
     title: "Syla — your classes, inside ChatGPT",
     description:
-      "Connect your classes once, then talk to ChatGPT or Claude like they already understand your semester.",
+      "Connect your classes once, then talk to ChatGPT like it already understands your term.",
   },
   twitter: {
     card: "summary_large_image",
     title: "Syla — your classes, inside ChatGPT",
     description:
-      "Connect your classes once, then talk to ChatGPT or Claude like they already understand your semester.",
+      "Connect your classes once, then talk to ChatGPT like it already understands your term.",
   },
 };
 

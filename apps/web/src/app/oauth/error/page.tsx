@@ -28,7 +28,7 @@ export default async function OAuthErrorPage({
           {description ?? "The connection request was not valid."}
         </p>
         <p className="mt-3 text-[13px] leading-relaxed text-ink-faint">
-          Nothing was shared. If you started this from ChatGPT or Claude, try connecting again from
+          Nothing was shared. If you started this from ChatGPT, try connecting again from
           there; if it keeps failing, the app may be misconfigured.
         </p>
         <Link

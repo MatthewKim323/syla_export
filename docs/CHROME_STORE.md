@@ -32,7 +32,7 @@ script is packaged, and the injected collector is a file in the extension.
 
 **Short description** (132 char limit)
 
-> Connect your Canvas courses to ChatGPT and Claude so they can answer using
+> Connect your Canvas courses to ChatGPT so it can answer using
 > your real lectures, assignments, and deadlines.
 
 **Detailed description**
@@ -42,7 +42,7 @@ script is packaged, and the injected collector is a file in the extension.
 > Instead of uploading the same lecture slides over and over and re-explaining
 > your class from scratch, connect Canvas once. Syla builds a searchable index
 > of each course from your lectures, readings, assignments, announcements, and
-> syllabus, and makes it available to ChatGPT or Claude when you ask.
+> syllabus, and makes it available to ChatGPT when you ask.
 >
 > Ask what a concept means and get an answer from your professor's own slides,
 > with the file and page number. Ask what changed and get the announcement.
@@ -52,7 +52,7 @@ script is packaged, and the injected collector is a file in the extension.
 > 1. Create a Syla account
 > 2. Install this extension and sign in
 > 3. Choose which classes to connect
-> 4. Connect Syla to ChatGPT or Claude
+> 4. Connect Syla to ChatGPT
 >
 > WHAT IT NEVER DOES
 > - Never asks for or receives your Canvas password
@@ -64,7 +64,7 @@ script is packaged, and the injected collector is a file in the extension.
 > it works at any school without your university needing to approve anything.
 >
 > Syla is not affiliated with or endorsed by Instructure, Canvas, OpenAI, or
-> Anthropic.
+> OpenAI.
 
 **Category**: Productivity
 **Language**: English
@@ -115,7 +115,7 @@ script is packaged, and the injected collector is a file in the extension.
 > the popup when it loses focus, so without a scheduled task a sign-in started
 > in the popup could never finish.
 
-**Host permission: `https://syla-nine.vercel.app/*`**
+**Host permission: `https://usesyla.app/*`**
 
 > Syla's own backend. The extension sends collected course data to this origin
 > and reads the student's account status from it. No Canvas host permission is
@@ -179,7 +179,7 @@ All three can be certified truthfully:
 
 ### Privacy policy URL
 
-> https://syla-nine.vercel.app/privacy
+> https://usesyla.app/privacy
 
 ---
 
@@ -206,7 +206,7 @@ why the design requires the permissions it asks for.
 
 - [ ] Register a Chrome Web Store developer account (one-time $5 fee)
 - [ ] Run `apps/extension/build.sh` and upload the zip it produces
-- [ ] Verify https://syla-nine.vercel.app/privacy loads publicly
+- [ ] Verify https://usesyla.app/privacy loads publicly
 - [ ] Screenshots: 1280x800 or 640x400. Show the picker, a sync, and a grounded
       answer inside ChatGPT. The answer-in-ChatGPT shot is the one that explains
       the product; lead with it.

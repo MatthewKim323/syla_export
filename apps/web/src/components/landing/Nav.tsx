@@ -24,7 +24,6 @@ import { NavScroll } from "./NavScroll";
 
 const LINKS: { label: string; href: string }[] = [
   { label: "How it works", href: "#how" },
-  { label: "Lecture notes", href: "#notes" },
   { label: "Pricing", href: "#pricing" },
   { label: "Privacy", href: "/privacy" },
 ];

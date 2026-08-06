@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Lock } from "lucide-react";
+import { Lock } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { AnswerSurface } from "@/components/landing/AnswerSurface";
 import { BrainConvergence } from "@/components/landing/BrainConvergence";
@@ -10,7 +10,6 @@ import { Beat, Cta, Feature, Shell } from "@/components/landing/Frame";
 import { HonestyBand } from "@/components/landing/HonestyBand";
 import { Motion } from "@/components/landing/Motion";
 import { Nav } from "@/components/landing/Nav";
-import { NoteSurface } from "@/components/landing/NoteSurface";
 import { Pricing } from "@/components/landing/Pricing";
 import { Reveal } from "@/components/landing/Reveal";
 import { SemesterChart } from "@/components/landing/SemesterChart";
@@ -52,7 +51,7 @@ import { SemesterChart } from "@/components/landing/SemesterChart";
 export const metadata = {
   title: "Syla — your classes, inside ChatGPT",
   description:
-    "Connect your Canvas courses once. ChatGPT and Claude answer from your actual lecture slides, with the file and page they came from.",
+    "Connect your Canvas courses once. ChatGPT answers from your actual lecture slides, with the file and page it came from.",
 };
 
 /**
@@ -110,30 +109,13 @@ export default async function LandingPage() {
              * proof instead of making somebody scroll for the proof. */}
             <div className="grid items-center gap-16 lg:grid-cols-[minmax(0,45%)_minmax(0,55%)] lg:gap-10">
               <div>
-                {/* A feature announcement, pointing at the section that shows
-                    it. Not a stat: the file count belongs to the proof strip a
-                    few lines below and the school belongs to the same place, so
-                    putting either here means saying it twice in one fold. */}
-                <Link
-                  href="#notes"
-                  className="mb-8 inline-flex items-center gap-2.5 rounded-full border border-line bg-card py-1 pl-1 pr-3.5 transition hover:bg-surface-2"
-                >
-                  <span className="rounded-full bg-accent px-2.5 py-1 text-[11px] font-medium text-on-accent">
-                    New
-                  </span>
-                  <span className="text-[12.5px] text-ink-soft">
-                    Lecture notes, written for you
-                  </span>
-                  <ArrowRight size={12} className="text-ink-faint" />
-                </Link>
-
                 <h1 className="display display-hero text-ink">
                   Your classes, inside the AI you already use.
                 </h1>
 
                 <p className="mt-7 max-w-[30rem] text-[16.5px] leading-relaxed text-ink-soft">
-                  Connect Canvas once. ChatGPT and Claude answer from your real lecture
-                  slides and deadlines, and tell you the file and page it came from.
+                  Connect Canvas once. ChatGPT answers from your real lecture slides and
+                  deadlines, and tells you the file and page it came from.
                 </p>
 
                 <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
@@ -174,7 +156,7 @@ export default async function LandingPage() {
           <Shell className="flex flex-col gap-3 py-6 sm:flex-row sm:items-center sm:justify-between">
             <p className="max-w-[58ch] text-[14px] text-ink-soft">
               <span className="font-medium text-ink">Running on real courses today.</span>{" "}
-              Three classes, 345 indexed materials, answering in ChatGPT and Claude.
+              Three classes, 345 indexed materials, answering in ChatGPT.
             </p>
             <p className="label-fig shrink-0">Private beta · UC Santa Barbara</p>
           </Shell>
@@ -193,7 +175,7 @@ export default async function LandingPage() {
               </h2>
               <p className="mt-8 max-w-[46rem] text-[16px] leading-relaxed text-ink-soft">
                 You do not need a second assistant, and you would not use one. You need the
-                one you open every day to stop guessing about your semester: to know what
+                one you open every day to stop guessing about your term: to know what
                 your professor actually posted, what moved, and what is on the exam.
               </p>
             </Reveal>
@@ -214,8 +196,8 @@ export default async function LandingPage() {
                   a page, so every one of them can name the slide it came from.
                 </Figure>
                 <Figure n="Fig 0.3" title="Ask wherever you already are" drawing={<FigAsk />}>
-                  No new app. Your assistant gains access through one connection, and
-                  switching from ChatGPT to Claude costs you nothing.
+                  No new chatbot. ChatGPT calls Syla automatically when your question needs
+                  course context, then answers in the conversation you already opened.
                 </Figure>
               </div>
             </Reveal>
@@ -285,29 +267,6 @@ export default async function LandingPage() {
           </p>
         </Feature>
 
-        {/* ── 3.0 notes ─────────────────────────────────────────────────────── */}
-        <Feature
-          id="notes"
-          n="3.0"
-          name="Lecture notes"
-          title="Notes for a lecture you missed, written before you asked."
-          artifact={
-            <Reveal>
-              <NoteSurface />
-            </Reveal>
-          }
-        >
-          <p>
-            When new slides appear, Syla writes the notes: every concept defined, every
-            formula rendered properly with its variables named, every graph explained, and
-            the places students lose marks called out.
-          </p>
-          <p>
-            Not a summary. The bar is that someone who missed the lecture can read it and sit
-            the exam. Every section names the slide it came from, so you can check.
-          </p>
-        </Feature>
-
         {/* ── the one dark moment ───────────────────────────────────────────── */}
         <HonestyBand />
 
@@ -347,7 +306,7 @@ export default async function LandingPage() {
               <div className="border-t border-[var(--color-line-faint)] pt-10">
                 <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
                   <h2 className="display text-[30px] leading-tight text-ink">What it costs</h2>
-                  <p className="label-fig">Free while in early access</p>
+                  <p className="label-fig">One free class. Upgrade anytime.</p>
                 </div>
                 <Pricing />
               </div>
@@ -361,7 +320,7 @@ export default async function LandingPage() {
             <Reveal>
               <Beat title={<>Set it up once, at the start of a term.</>}>
                 <p>
-                  Then stop explaining your semester to a model that has never seen it.
+                  Then stop explaining your classes to a model that has never seen them.
                 </p>
               </Beat>
               <div className="mt-10 flex flex-wrap items-center justify-center gap-x-5 gap-y-3">

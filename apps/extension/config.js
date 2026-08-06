@@ -7,5 +7,5 @@
 // build.sh replaces this file and strips the localhost host permission when
 // packaging for the Chrome Web Store, so neither ships. Do not hand-edit the
 // manifest before submitting: run build.sh.
-globalThis.SYLA_API = "https://syla-nine.vercel.app";
+globalThis.SYLA_API = "https://usesyla.app";
 // globalThis.SYLA_API = "http://localhost:3000";
