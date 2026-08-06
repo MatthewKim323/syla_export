@@ -23,3 +23,8 @@ jobs:
           set -euo pipefail
           curl --fail --silent --show-error --max-time 20 https://usesyla.app/.well-known/oauth-authorization-server > /dev/null
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 20 https://usesyla.app/api/mcp)" = "401"
+      - name: Check billing configuration and auth boundaries
+        run: |
+          set -euo pipefail
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 20 --request POST https://usesyla.app/api/billing/portal)" = "401"
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 20 --request POST --header 'Content-Type: application/json' --data '{"plan":"monthly"}' https://usesyla.app/api/billing/checkout)" = "401"

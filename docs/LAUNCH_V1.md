@@ -24,7 +24,7 @@ behind the product surface.
 - [x] Production health endpoint and scheduled GitHub smoke test exist
 - [x] CI runs lint, typecheck, deterministic evals, and production build
 - [x] Google Workspace MX, SPF, and monitoring-mode DMARC are live
-- [ ] Live Stripe customer portal configuration exists and its ID is in Vercel
+- [x] Live Stripe customer portal configuration exists and its ID is in Vercel
 - [x] Final production build passes all automated checks
 - [x] Final production deployment passes the 45-check preflight and public smoke test
 - [x] Release commit is pushed to the remote repository
