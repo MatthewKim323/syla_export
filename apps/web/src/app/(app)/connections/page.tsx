@@ -3,7 +3,6 @@ import Image from "next/image";
 import { headers } from "next/headers";
 import { AlertTriangle, Laptop, Plug } from "lucide-react";
 import {
-  getAccount,
   getAssistantConnections,
   getConnectionsView,
   getDevices,
@@ -51,9 +50,6 @@ function IntegrationLabel({ integration }: { integration: Integration }) {
           <span>{integration.name}</span>
           <Chip tone={state.tone}>{state.label}</Chip>
         </span>
-        <span className="mt-0.5 block text-[13px] font-normal leading-relaxed text-ink-soft">
-          {integration.blurb}
-        </span>
       </span>
     </span>
   );
@@ -82,8 +78,7 @@ function assistantConnection(
 }
 
 export default async function ConnectionsPage() {
-  const [account, view, devices, assistants, headerList] = await Promise.all([
-    getAccount(),
+  const [view, devices, assistants, headerList] = await Promise.all([
     getConnectionsView(),
     getDevices(),
     getAssistantConnections(),
@@ -102,24 +97,13 @@ export default async function ConnectionsPage() {
   const chatgptConnection = assistantConnection(assistants, "chatgpt", "openai");
 
   const pillStatus =
-    view.pillEnabled === true
-      ? "Running on chatgpt.com."
-      : view.pillEnabled === false
-        ? "Off. Open the Syla extension to turn it on. Chrome requires that permission from inside the extension."
-        : "Open the Syla extension once so it can report whether the pill is on.";
+    view.pillEnabled === true ? "On" : view.pillEnabled === false ? "Off" : "Open extension";
 
   return (
     <Page measure="read">
-      <PageHeader
-        eyebrow="Connections"
-        title="Connections"
-        description="Choose what continuously updates your academic state, then choose where you want to use it."
-      />
+      <PageHeader title="Connections" />
 
-      <SettingSection
-        title="Academic state"
-        description="Turning a source off pauses future updates. Everything Syla already learned stays available."
-      >
+      <SettingSection title="Academic state">
         <SettingRow
           label={<IntegrationLabel integration={canvas} />}
           control={
@@ -169,10 +153,7 @@ export default async function ConnectionsPage() {
       </SettingSection>
 
       {view.problems.length > 0 && (
-        <SettingSection
-          title="Needs attention"
-          description="These problems can leave ChatGPT with incomplete or stale course context."
-        >
+        <SettingSection title="Needs attention">
           {view.problems.map((problem, index) => (
             <SettingRow
               key={`${problem.courseId ?? "sync"}-${index}`}
@@ -197,14 +178,7 @@ export default async function ConnectionsPage() {
         </SettingSection>
       )}
 
-      <SettingSection
-        title="Assistants"
-        description={
-          account
-            ? `Use the same academic state in up to ${account.limits.llmIntegrations} ${account.limits.llmIntegrations === 1 ? "assistant" : "assistants"} on your plan.`
-            : undefined
-        }
-      >
+      <SettingSection title="Assistants">
         <SettingRow
           label={<IntegrationLabel integration={chatgpt} />}
           control={
@@ -219,19 +193,17 @@ export default async function ConnectionsPage() {
             {chatgpt.detail && <p className="text-[12.5px] text-ink-faint">{chatgpt.detail}</p>}
             <details className="group mt-2 border-t border-line-soft pt-3">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-[12.5px] text-ink-faint transition hover:text-ink">
-                <span>ChatGPT extension settings</span>
-                <span className="shrink-0 text-accent-ink group-open:hidden">Show</span>
+                <span>ChatGPT pill</span>
+                <span className="shrink-0 text-accent-ink group-open:hidden">{pillStatus}</span>
                 <span className="hidden shrink-0 text-accent-ink group-open:inline">Hide</span>
               </summary>
-              <p className="mt-3 text-[13px] leading-relaxed text-ink-soft">{pillStatus}</p>
               <PillSettings initial={view.panel} disabled={!view.pillEnabled} />
             </details>
           </div>
         </SettingRow>
 
         <SettingRow
-          label="Connection URL"
-          description="Paste this into ChatGPT as a custom connector. It contains no secret."
+          label="Custom connector URL"
         >
           <div id="assistant-connection-url">
             <AssistantConnect mcpUrl={mcpUrl} />

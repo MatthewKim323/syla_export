@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { COURSE_COLORS } from "@syla/core";
 
 /**
  * How the Syla pill looks inside ChatGPT.
@@ -32,10 +31,9 @@ export function PillSettings({
   initial,
   disabled,
 }: {
-  initial: { accent?: string; position?: string; collapsed?: string };
+  initial: { position?: string; collapsed?: string };
   disabled: boolean;
 }) {
-  const [accent, setAccent] = useState(initial.accent ?? "");
   const [position, setPosition] = useState(initial.position ?? "bottom-right");
   const [collapsed, setCollapsed] = useState(initial.collapsed ?? "course");
 
@@ -91,43 +89,6 @@ export function PillSettings({
         </div>
       </Row>
 
-      <Row label="Accent">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {COURSE_COLORS.map((c) => (
-            <button
-              key={c.name}
-              type="button"
-              disabled={disabled}
-              onClick={() => {
-                setAccent(c.dot);
-                save({ accent: c.dot });
-              }}
-              aria-label={c.name}
-              aria-pressed={accent === c.dot}
-              className={`h-6 w-6 rounded-full transition ${
-                accent === c.dot ? "ring-2 ring-accent ring-offset-2 ring-offset-card" : ""
-              }`}
-              style={{ background: c.dot }}
-            />
-          ))}
-          {/* ChatGPT's own palette, which is what it uses when nothing is set.
-              On someone else's page a brand colour reads as an advert. */}
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={() => {
-              setAccent("");
-              save({ accent: "#10a37f" });
-            }}
-            aria-pressed={!accent}
-            className={`rounded-full border border-line px-2.5 py-1 text-[12px] font-medium text-ink-soft transition hover:text-ink ${
-              !accent ? "bg-surface-2 text-ink" : ""
-            }`}
-          >
-            Match ChatGPT
-          </button>
-        </div>
-      </Row>
     </div>
   );
 }

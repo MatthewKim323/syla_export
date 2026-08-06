@@ -807,8 +807,6 @@ export interface Integration {
   key: "canvas" | "chatgpt";
   name: string;
   state: IntegrationState;
-  /** What it is, in the student's terms. */
-  blurb: string;
   /** The true current status, or null when there is nothing to report. */
   detail: string | null;
 }
@@ -818,7 +816,7 @@ export interface ConnectionsView {
   /** Account-wide switch. Off pauses future ingestion and keeps existing state. */
   canvasEnabled: boolean;
   /** Appearance of the pill, editable here. */
-  panel: { accent?: string; position?: string; collapsed?: string };
+  panel: { position?: string; collapsed?: string };
   /**
    * Whether the pill is actually running, as reported by the extension.
    *
@@ -888,7 +886,6 @@ export async function getConnectionsView(): Promise<ConnectionsView> {
       key: "canvas",
       name: "Canvas",
       state: devices.length ? (canvasEnabled ? "connected" : "paused") : "available",
-      blurb: "Courses, deadlines, grades, files, and professor announcements.",
       detail: devices.length
         ? `${courseCount ?? 0} ${courseCount === 1 ? "course" : "courses"} · ${devices.length} ${devices.length === 1 ? "browser" : "browsers"} · last active ${timeAgo(lastSync)}`
         : null,
@@ -904,7 +901,6 @@ export async function getConnectionsView(): Promise<ConnectionsView> {
           : chatgpt || pillEnabled === true
             ? "partial"
             : "available",
-      blurb: "Ask about your classes in ChatGPT, and see them in a pill on the page.",
       detail: chatgpt
         ? `Connected ${timeAgo(chatgpt.connectedAt)}${chatgpt.lastUsedAt ? ` · last asked ${timeAgo(chatgpt.lastUsedAt)}` : ""}`
         : null,

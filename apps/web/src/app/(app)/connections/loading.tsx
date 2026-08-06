@@ -17,11 +17,7 @@ export default function Loading() {
   return (
     <LoadingShell>
       <Page measure="read">
-        <PageHeader
-          eyebrow="Connections"
-          title="Connections"
-          description="Choose what continuously updates your academic state, then choose where you want to use it."
-        />
+        <PageHeader title="Connections" />
 
         <SettingSection title="Academic state">
           {Array.from({ length: 4 }, (_, index) => (
