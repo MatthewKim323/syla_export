@@ -55,7 +55,7 @@ export default function PrivacyPage() {
             <li>Syla does not sell your data, and does not use it for advertising.</li>
             <li>
               An AI assistant receives only the specific course context it requests, on the request
-              it requests it. Connecting Syla does not hand your semester to anyone.
+              it requests it. Connecting Syla does not hand your whole term to anyone.
             </li>
             <li>You can delete any course, or your whole account, at any time.</li>
           </ul>
@@ -116,7 +116,7 @@ export default function PrivacyPage() {
 
         <Section title="What assistants can see">
           <p>
-            When you connect an assistant such as ChatGPT or Claude, it can call Syla and receive
+            When you connect ChatGPT, it can call Syla and receive
             course context relevant to what you ask. It does not receive your entire academic
             history, and it receives nothing unless a request is made.
           </p>
@@ -207,8 +207,8 @@ export default function PrivacyPage() {
           <p>
             Material changes to this policy will be announced in the product before they take
             effect. Questions, requests for a copy of your data, or deletion requests:{" "}
-            <a href="mailto:founders@kalilabs.ai" className="text-accent-ink hover:text-accent">
-              founders@kalilabs.ai
+            <a href="mailto:founder@usesyla.app" className="text-accent-ink hover:text-accent">
+              founder@usesyla.app
             </a>
             .
           </p>
@@ -216,8 +216,7 @@ export default function PrivacyPage() {
 
         <div className="rule-fade my-10" />
         <p className="text-[13px] text-ink-faint">
-          Syla is not affiliated with, endorsed by, or sponsored by Instructure, Canvas, OpenAI, or
-          Anthropic.
+          Syla is not affiliated with, endorsed by, or sponsored by Instructure, Canvas, or OpenAI.
         </p>
       </main>
     </div>

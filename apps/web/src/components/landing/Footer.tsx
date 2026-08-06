@@ -12,7 +12,7 @@ import { Shell } from "./Frame";
  *
  * The affiliation disclaimer lives here rather than only on the privacy policy,
  * which is where it was. The landing page is where the claim about ChatGPT and
- * Claude is actually made, so it is where the disclaimer belongs.
+ * The assistant connection is actually made, so it is where the disclaimer belongs.
  */
 
 const COLUMNS: { title: string; links: { label: string; href: string }[] }[] = [
@@ -29,13 +29,15 @@ const COLUMNS: { title: string; links: { label: string; href: string }[] }[] = [
     title: "Trust",
     links: [
       { label: "Privacy policy", href: "/privacy" },
+      { label: "Terms", href: "/terms" },
+      { label: "Refund policy", href: "/refunds" },
       { label: "What assistants can see", href: "/privacy#what-assistants-can-see" },
       { label: "Academic integrity", href: "#integrity" },
     ],
   },
   {
     title: "Contact",
-    links: [{ label: "founders@kalilabs.ai", href: "mailto:founders@kalilabs.ai" }],
+    links: [{ label: "founder@usesyla.app", href: "mailto:founder@usesyla.app" }],
   },
 ];
 
@@ -72,8 +74,8 @@ export function Footer() {
 
         <div className="mt-14 flex flex-col gap-3 border-t border-[var(--color-line-soft)] pt-6 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-[12.5px] text-ink-quiet">
-            Syla is not affiliated with, endorsed by, or sponsored by Instructure, Canvas,
-            OpenAI, or Anthropic.
+            Syla is not affiliated with, endorsed by, or sponsored by Instructure, Canvas, or
+            OpenAI.
           </p>
           <p className="shrink-0 font-mono text-[11px] uppercase tracking-[0.1em] text-ink-quiet">
             Syla · 2026
