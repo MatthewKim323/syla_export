@@ -36,8 +36,7 @@ export default async function MaterialsPage({
 
       {course.materials === 0 ? (
         <Empty icon={FileText} title="Nothing collected yet">
-          Course materials appear here once the extension syncs them. This list is the honest answer
-          to what Syla actually has for this class.
+          Sync Canvas to import files, pages, and announcements.
         </Empty>
       ) : (
         <>

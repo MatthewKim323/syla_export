@@ -25,13 +25,9 @@ export default async function CourseChangesPage({
   return (
     <Page>
       <CourseHeader course={course} active="changes" />
-      <Section
-        title="Meaningful changes"
-        description="Corrections, moved deadlines, new work, announcements, and source updates in this course."
-      >
+      <Section title="Meaningful changes">
         <ChangeFeed digest={digest} limit={50} />
       </Section>
     </Page>
   );
 }
-

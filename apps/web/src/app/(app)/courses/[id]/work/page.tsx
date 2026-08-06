@@ -73,8 +73,7 @@ export default async function WorkPage({ params }: { params: Promise<{ id: strin
 
       {work.length === 0 ? (
         <Empty icon={ClipboardList} title="No assignments yet">
-          Assignments appear after the first sync. If this class has work in Canvas and nothing is
-          here, the sync may not have reached the assignments tab.
+          Sync Canvas to import assignments.
         </Empty>
       ) : (
         <>

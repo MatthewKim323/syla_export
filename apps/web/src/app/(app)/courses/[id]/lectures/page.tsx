@@ -4,7 +4,7 @@ import { BookOpen, ExternalLink } from "lucide-react";
 import { NOTE_STATUS } from "@syla/core";
 import { getCourseHeader, getLectures } from "@/lib/course";
 import { CourseHeader } from "@/components/CourseHeader";
-import { Card, CardList, Empty, Page, Section, StatusChip } from "@/components/ui";
+import { CardList, Empty, Page, Section, StatusChip } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -33,8 +33,7 @@ export default async function LecturesPage({ params }: { params: Promise<{ id: s
 
       {lectures.length === 0 ? (
         <Empty icon={BookOpen} title="No lecture slides yet">
-          Syla writes notes from slide decks. None have synced for this class, so there is nothing
-          to write from. Decks appear here once the extension reaches the Files or Modules tab.
+          Lecture slides appear after Canvas files and modules sync.
         </Empty>
       ) : (
         <>
@@ -74,10 +73,7 @@ export default async function LecturesPage({ params }: { params: Promise<{ id: s
           )}
 
           {unwritten.length > 0 && (
-            <Section
-              title={`Not written yet · ${unwritten.length}`}
-              description="Notes are written the first time a lecture is opened, so these are ready when you are rather than generated in advance."
-            >
+            <Section title={`Not written yet · ${unwritten.length}`}>
               <CardList>
                 {unwritten.map((l) => (
                   <div key={l.artifactId} className="flex items-center gap-3 px-4 py-3">
@@ -104,14 +100,6 @@ export default async function LecturesPage({ params }: { params: Promise<{ id: s
               </CardList>
             </Section>
           )}
-
-          <Card className="mt-6">
-            <p className="text-[12.5px] leading-relaxed text-ink-soft">
-              Every section of a note carries the slide it came from. That is what makes it
-              checkable, and it is the same discipline your assistant follows when it cites a
-              passage.
-            </p>
-          </Card>
         </>
       )}
     </Page>

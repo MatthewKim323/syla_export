@@ -58,7 +58,14 @@ export function CourseHeader({
             <StatusChip table={BRAIN_STATUS} value={course.brainStatus} />
           </div>
           <p className="mt-1.5 text-[14.5px] text-ink-soft">
-            {[course.name, course.professor, course.term].filter(Boolean).join(" · ")}
+            {[
+              course.name,
+              course.professor,
+              course.term,
+              `synced ${timeAgo(course.lastSyncedAt)}`,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </p>
         </div>
 
@@ -89,8 +96,6 @@ export function CourseHeader({
       {state.detail && (
         <p className="mt-2 text-[13px] leading-relaxed text-ink-faint">{state.detail}</p>
       )}
-
-      <p className="mt-1 text-[12.5px] text-ink-faint">Synced {timeAgo(course.lastSyncedAt)}</p>
 
       <nav
         className="mt-6 flex gap-1 overflow-x-auto border-b border-line"

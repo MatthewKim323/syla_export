@@ -29,7 +29,7 @@ export function Empty({
   return (
     <div className="card px-6 py-8 text-center">
       {Icon && (
-        <div className="mx-auto mb-4 grid h-11 w-11 place-items-center rounded-2xl bg-accent-soft text-accent-ink">
+        <div className="mx-auto mb-4 grid h-10 w-10 place-items-center rounded-lg bg-accent-soft text-accent-ink">
           <Icon size={19} />
         </div>
       )}
