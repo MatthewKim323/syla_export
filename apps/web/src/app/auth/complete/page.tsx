@@ -39,7 +39,9 @@ function Complete() {
     const refreshToken = params.get("refresh_token");
 
     if (!accessToken || !refreshToken) {
-      setError(params.get("error_description") ?? "This sign-in link is missing its tokens.");
+      const message =
+        params.get("error_description") ?? "This sign-in link is missing its tokens.";
+      queueMicrotask(() => setError(message));
       return;
     }
 

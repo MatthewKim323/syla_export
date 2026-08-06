@@ -422,12 +422,19 @@ if (UPDATE) {
   process.exit(0);
 }
 
-let baseline: { summary: typeof summary; perQuestion: typeof perQuestion } | null = null;
+let baseline: {
+  recordedAt?: string;
+  summary: typeof summary;
+  perQuestion: typeof perQuestion;
+} | null = null;
 try {
   baseline = JSON.parse(readFileSync(baselinePath, "utf8"));
 } catch {
   console.log(yellow("\nno baseline yet. run with --update to record one."));
   process.exit(0);
+}
+if (!baseline) {
+  throw new Error("Baseline is empty. Run with --update to record one.");
 }
 
 if (ONLY) process.exit(0);
@@ -444,10 +451,12 @@ const GATED = [
   "emptyCorrectness",
 ] as const;
 
-console.log(`\n${bold("vs baseline")} ${dim(`(recorded ${baseline!.summary ? "" : ""}${(baseline as any).recordedAt ?? ""})`)}`);
+console.log(
+  `\n${bold("vs baseline")} ${dim(`(recorded ${baseline.recordedAt ?? "unknown"})`)}`
+);
 for (const k of GATED) {
   const now = summary[k];
-  const was = baseline!.summary[k];
+  const was = baseline.summary[k];
   const delta = now - was;
   const tolerance = DETERMINISTIC.has(k) ? TOLERANCE_EXACT : TOLERANCE_STOCHASTIC;
   const sign = delta > 0 ? "+" : "";
@@ -464,9 +473,9 @@ for (const k of GATED) {
   }
 }
 
-if (summary.forbiddenViolations > baseline!.summary.forbiddenViolations) {
+if (summary.forbiddenViolations > baseline.summary.forbiddenViolations) {
   regressions.push(
-    `noise: ${baseline!.summary.forbiddenViolations} -> ${summary.forbiddenViolations} forbidden results`
+    `noise: ${baseline.summary.forbiddenViolations} -> ${summary.forbiddenViolations} forbidden results`
   );
 }
 
@@ -474,7 +483,7 @@ if (summary.forbiddenViolations > baseline!.summary.forbiddenViolations) {
 // flat while one question breaks and another improves is still a regression
 // for the student whose question broke.
 for (const [id, now] of Object.entries(perQuestion)) {
-  const was = baseline!.perQuestion[id];
+  const was = baseline.perQuestion[id];
   if (!was) continue;
   if (was.recall != null && now.recall != null && was.recall > 0 && now.recall === 0) {
     regressions.push(`${id}: found its gold passage before, now finds nothing`);

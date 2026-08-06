@@ -1,0 +1,25 @@
+name: Production smoke
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check public surfaces
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --max-time 20 https://usesyla.app/ > /dev/null
+          curl --fail --silent --show-error --max-time 20 https://usesyla.app/privacy > /dev/null
+          curl --fail --silent --show-error --max-time 20 https://usesyla.app/terms > /dev/null
+          curl --fail --silent --show-error --max-time 20 https://usesyla.app/refunds > /dev/null
+          test "$(curl --fail --silent --show-error --max-time 20 https://usesyla.app/api/health | jq -r .status)" = "ok"
+      - name: Check OAuth and MCP boundaries
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --max-time 20 https://usesyla.app/.well-known/oauth-authorization-server > /dev/null
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 20 https://usesyla.app/mcp)" = "401"

@@ -17,6 +17,11 @@ tsconfig.tsbuildinfo
 .gstack/
 .vercel
 .env*
+# Local conversation/session exports. Useful context, never application source.
+/aug1session.txt
+/functional.txt
+/landing page.txt
+/apps/web/backend.txt
 # The example carries shapes, not secrets, and is the only record of what
 # must be set for the app to run.
 !.env.example

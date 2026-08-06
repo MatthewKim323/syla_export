@@ -20,6 +20,7 @@ import { createClient } from "@supabase/supabase-js";
  */
 const OPEN_EXACT = [
   "/api/waitlist",
+  "/api/health",
   // Stripe signs its own requests and has no session.
   "/api/billing/webhook",
   // Leaving should never require permission to have arrived. Exact, because
@@ -93,6 +94,8 @@ export async function proxy(request: NextRequest) {
     // at the URL declared on the listing. Behind auth it redirects a reviewer
     // to /login, which reads as no policy at all and fails review.
     pathname.startsWith("/privacy") ||
+    pathname.startsWith("/terms") ||
+    pathname.startsWith("/refunds") ||
     // The generated social cards. Next serves these from `/opengraph-image` and
     // `/twitter-image` with a cache-busting query and *no file extension*, so
     // the matcher's `.png$` exclusion below does not catch them and they arrive

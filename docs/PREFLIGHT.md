@@ -2,7 +2,7 @@
 
 Two halves. The automated half runs everything reachable without a browser; the
 manual half is the part that needs a real Chrome, a real Canvas session, and a
-real ChatGPT or Claude account, which no script can stand in for.
+real ChatGPT account, which no script can stand in for.
 
 Run both before inviting anyone.
 
@@ -14,7 +14,7 @@ pnpm preflight                          # against localhost
 pnpm preflight --base=https://... --i-know   # against a deployment
 ```
 
-39 checks in about 12 seconds, covering the chain in the order a student meets
+45 checks in under a minute, covering the chain in the order a student meets
 it: account, device token, ingest, chunking, embedding, plan limits, OAuth
 discovery and exchange, MCP over bearer, the four questions a student actually
 asks, isolation, revocation, and deletion.
@@ -74,7 +74,7 @@ every student will hit it.
 ### 5. Connect an assistant
 
 - [ ] Syla → Connections → copy the connection URL
-- [ ] In ChatGPT or Claude, add it as a custom connector
+- [ ] In ChatGPT, add it as a custom connector
 - [ ] You are sent to Syla's consent screen, which names the app and lists what
       it can and cannot do
 - [ ] Approve. The assistant reports itself connected.
@@ -95,7 +95,7 @@ Ask these in the assistant, and check the answer against the actual course:
 
 ### 7. Money and exit
 
-- [ ] Connections → Plan shows the right tier
+- [ ] Settings → Plan shows the right tier
 - [ ] If Stripe is configured: upgrade with a test card, confirm the tier flips,
       then cancel in the portal and confirm it flips back
 - [ ] Disconnect the assistant, then ask it a question: it should fail

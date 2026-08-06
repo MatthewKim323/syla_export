@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
   // RFC 6749 requires form encoding here. Some clients send JSON anyway, and
   // refusing them would be correct and useless.
   const contentType = request.headers.get("content-type") ?? "";
-  let params: Record<string, string> = {};
+  const params: Record<string, string> = {};
   if (contentType.includes("application/json")) {
     const body = await request.json().catch(() => ({}));
     for (const [k, v] of Object.entries(body ?? {})) params[k] = String(v);

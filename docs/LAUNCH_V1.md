@@ -1,0 +1,89 @@
+# SYLA V1 LAUNCH
+
+Last updated: August 5, 2026
+
+## Release scope
+
+Syla v1 connects selected Canvas courses to ChatGPT. It synchronizes academic
+material, detects meaningful changes, retrieves source-grounded context, and
+lets students inspect and control what is connected.
+
+Public v1 does not promise Claude, Gmail, Google Drive, Google Calendar, or
+generated lecture notes. Experimental code for later releases may remain
+behind the product surface.
+
+## Automated release checklist
+
+- [x] Canonical origin is `https://usesyla.app`
+- [x] Support contact is `founder@usesyla.app`
+- [x] Canvas extension uses the canonical production origin
+- [x] ChatGPT OAuth and MCP routes are implemented
+- [x] Three auto-renewing Stripe prices are mapped server-side
+- [x] Signed, idempotent Stripe subscription webhooks are implemented
+- [x] Terms, privacy, and refund policies are public
+- [x] Production health endpoint and scheduled GitHub smoke test exist
+- [x] CI runs lint, typecheck, deterministic evals, and production build
+- [ ] Live Stripe customer portal configuration exists and its ID is in Vercel
+- [ ] Final production build passes all automated checks
+- [ ] Final production deployment is smoke-tested
+- [ ] Release commit is pushed to the remote repository
+
+## Human launch gates
+
+These require accounts or marketplace review and cannot be completed by CI.
+
+- [ ] Complete the full browser walkthrough in `docs/PREFLIGHT.md`
+- [ ] Complete one Stripe live-mode purchase with a real card, then refund it
+- [ ] Confirm cancellation and plan switching in the live customer portal
+- [ ] Submit the extension using `docs/CHROME_STORE.md`
+- [ ] Submit and verify the ChatGPT app or connector listing
+- [ ] Have the Terms, Privacy Policy, and Refund Policy reviewed for the actual
+      business entity and launch jurisdictions
+- [ ] Invite five students from at least two Canvas schools
+
+## Five-student pilot
+
+For every student, record only operational outcomes, not course content.
+
+- [ ] Account created without founder help
+- [ ] Extension installed and Canvas courses selected
+- [ ] First sync completed
+- [ ] ChatGPT connected
+- [ ] First source-grounded answer received
+- [ ] A real change or deadline was surfaced correctly
+- [ ] Billing or cancellation flow tested by at least one pilot user
+
+Go only if all five can reach a first grounded answer and there are no wrong
+deadlines, cross-account data leaks, stuck syncs, or charges without a working
+cancellation path.
+
+## Operations
+
+- Public health: `GET https://usesyla.app/api/health`
+- Internal diagnostics: `/health`
+- Production smoke: `.github/workflows/production-smoke.yml`
+- Server release checks: `apps/web/preflight/run.mts`
+- Retrieval quality: `pnpm --filter web eval:all`
+- Stripe webhook delivery: Stripe Dashboard, Developers, Webhooks
+- Customer support: `founder@usesyla.app`
+
+GitHub sends workflow failure notifications to repository watchers. Before a
+broader launch, add an error tracker with client and server source maps plus an
+external uptime monitor that pages the founder.
+
+## Rollback
+
+1. In Vercel, promote the previous healthy deployment.
+2. If billing is implicated, deactivate checkout access before changing Stripe
+   products or prices. Do not delete prices used by existing subscriptions.
+3. Disable the affected Stripe webhook endpoint only if it is causing harmful
+   writes. Re-enable it and replay failed events after the fix.
+4. If course data isolation is in doubt, take MCP and ingestion routes offline
+   until the cause is understood.
+5. Record the incident, affected accounts, remediation, and verification.
+
+## Definition of launched
+
+V1 is launched when the automated checklist is green, the four marketplace and
+policy gates are complete, the five-student pilot passes, and the exact source
+deployed to production is committed and pushed.

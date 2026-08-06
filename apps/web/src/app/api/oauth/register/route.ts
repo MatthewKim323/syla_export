@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { registerClient } from "@/lib/oauth";
-import { LIMITS, rateLimit } from "@/lib/rate-limit";
+import { rateLimit } from "@/lib/rate-limit";
 
 /**
  * Dynamic Client Registration (RFC 7591).

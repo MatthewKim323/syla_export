@@ -21,7 +21,7 @@
  * production by accident.
  */
 import { createClient } from "@supabase/supabase-js";
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 
 const args = process.argv.slice(2);
 const value = (n: string) => args.find((a) => a.startsWith(`--${n}=`))?.split("=").slice(1).join("=");
