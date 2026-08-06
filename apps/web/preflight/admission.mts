@@ -50,6 +50,7 @@ let authUserId: string | null = null;
 const cleanup = async () => {
   if (authUserId) await admin.auth.admin.deleteUser(authUserId).catch(() => {});
   await admin.from("users").delete().eq("email", email);
+  await admin.from("allowed_emails").delete().eq("email", email);
 };
 
 try {
@@ -76,6 +77,21 @@ try {
     String(row?.access_status)
   );
 
+  await admin
+    .from("users")
+    .update({ access_status: "approved", approved_at: new Date().toISOString() })
+    .eq("auth_user_id", authUserId);
+  const { data: forced } = await admin
+    .from("users")
+    .select("access_status")
+    .eq("auth_user_id", authUserId)
+    .single();
+  check(
+    "access_status cannot bypass the allowlist",
+    forced?.access_status === "pending",
+    String(forced?.access_status)
+  );
+
   // A real session, exactly as the browser would hold one.
   const anon = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -87,6 +103,14 @@ try {
   check("and can still obtain a session", !!token, token ? "" : "no token");
 
   if (!token) throw new Error("no session to test with");
+
+  const direct = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    { auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${token}` } } }
+  );
+  const { data: directRows } = await direct.from("users").select("id");
+  check("RLS exposes no account row to a pending session", directRows?.length === 0);
 
   // The proxy reads the Supabase session cookie, so send it as one.
   const projectRef = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!).hostname.split(".")[0];
@@ -150,13 +174,14 @@ try {
   // --- approving them opens it -----------------------------------------------
   // The gate has to be a gate, not a wall: proving it blocks means nothing if
   // it also blocks the people it is supposed to let through.
-  await admin
-    .from("users")
-    .update({ access_status: "approved", approved_at: new Date().toISOString() })
-    .eq("auth_user_id", authUserId);
+  await admin.from("allowed_emails").insert({ email, note: "admission preflight" });
 
   const afterApproval = await hit("/api/palette");
   check("approving the account opens the same route", afterApproval < 400, `HTTP ${afterApproval}`);
+
+  await admin.from("allowed_emails").delete().eq("email", email);
+  const afterRemoval = await hit("/api/palette");
+  check("removing the email closes the same route", afterRemoval === 403, `HTTP ${afterRemoval}`);
 } finally {
   await cleanup();
 }
