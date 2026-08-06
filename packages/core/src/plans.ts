@@ -191,10 +191,12 @@ const INGESTIBLE_MIME_PATTERNS = [
  * Nothing gets extracted above this, on any plan.
  *
  * A document this large is a scanned textbook or a corrupted export, not a
- * lecture. This is a judgement about content, separate from what a plan
- * entitles you to, which is why Pro's 200MB does not override it.
+ * lecture. This is also the live storage bucket's maximum object size, so a
+ * client never attempts an upload the bucket will reject before we can inspect
+ * it. It is separate from the plan entitlement, which is why Pro's 200MB does
+ * not override it.
  */
-export const ABSOLUTE_MAX_FILE_BYTES = 60 * 1024 * 1024;
+export const ABSOLUTE_MAX_FILE_BYTES = 50 * 1024 * 1024;
 
 /**
  * The largest file a tier may actually put through the pipeline.

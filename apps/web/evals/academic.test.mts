@@ -2,6 +2,7 @@ import {
   academicCalendarFromIpedsCode,
   inferAcademicCalendar,
   ipedsCalendarLabel,
+  maxFileBytes,
   SUBSCRIPTION_PLANS,
 } from "@syla/core";
 
@@ -24,6 +25,7 @@ check("unknown IPEDS calendar is null", ipedsCalendarLabel(99), null);
 check("monthly subscription is $7.99", SUBSCRIPTION_PLANS.monthly.priceCents, 799);
 check("three-month subscription is $19.99", SUBSCRIPTION_PLANS.three_month.priceCents, 1999);
 check("four-month subscription is $24.99", SUBSCRIPTION_PLANS.four_month.priceCents, 2499);
+check("Pro uploads match the 50 MB storage ceiling", maxFileBytes("pro"), 50 * 1024 * 1024);
 
 if (failures) process.exit(1);
 console.log("\nall passed");
