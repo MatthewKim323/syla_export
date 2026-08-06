@@ -18,9 +18,9 @@ export const metadata = {
 
 const UPDATED = "1 August 2026";
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ title, id, children }: { title: string; id?: string; children: React.ReactNode }) {
   return (
-    <section className="mt-9">
+    <section id={id} className="mt-9 scroll-mt-8">
       <h2 className="text-[19px] font-medium tracking-[-0.01em] text-ink">{title}</h2>
       <div className="mt-2.5 space-y-3 text-[14.5px] leading-relaxed text-ink-soft">{children}</div>
     </section>
@@ -81,7 +81,9 @@ export default function PrivacyPage() {
           <p>
             Syla does <strong className="text-ink">not</strong> collect your browsing history,
             keystrokes, passwords, authentication cookies, location, or any page outside Canvas. The
-            browser extension can only read a tab after you click the Syla icon on it.
+            extension reads only Canvas. It starts from a tab where you click Syla, and it can
+            later read the Canvas site in the background only if you explicitly enable automatic
+            sync for that site.
           </p>
         </Section>
 
@@ -94,6 +96,12 @@ export default function PrivacyPage() {
           <p>
             Only courses you check in the extension are read. Reading is read-only: Syla never
             submits work, posts, changes, or deletes anything in Canvas.
+          </p>
+          <p>
+            If you enable automatic sync, Chrome grants Syla access to that one Canvas origin so
+            selected courses can stay current in the background. The permission is optional, is
+            removed when you turn automatic sync off, and never grants background access to other
+            sites.
           </p>
         </Section>
 
@@ -114,7 +122,7 @@ export default function PrivacyPage() {
           </p>
         </Section>
 
-        <Section title="What assistants can see">
+        <Section title="What assistants can see" id="what-assistants-can-see">
           <p>
             When you connect ChatGPT, it can call Syla and receive
             course context relevant to what you ask. It does not receive your entire academic

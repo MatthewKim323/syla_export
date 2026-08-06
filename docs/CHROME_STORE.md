@@ -46,7 +46,7 @@ script is packaged, and the injected collector is a file in the extension.
 >
 > Ask what a concept means and get an answer from your professor's own slides,
 > with the file and page number. Ask what changed and get the announcement.
-> Ask what to study and get your own review materials.
+> Ask what to study and get the relevant course sources.
 >
 > HOW IT WORKS
 > 1. Create a Syla account
@@ -56,15 +56,15 @@ script is packaged, and the injected collector is a file in the extension.
 >
 > WHAT IT NEVER DOES
 > - Never asks for or receives your Canvas password
-> - Never reads any tab other than Canvas, and only when you click the icon
+> - Never reads outside Canvas. Background access happens only if you enable
+>   automatic sync for your Canvas site
 > - Never writes to Canvas: no submissions, posts, or changes
 > - Never sells your data or uses it for advertising
 >
 > Syla reads Canvas through the session already in your browser, which is why
 > it works at any school without your university needing to approve anything.
 >
-> Syla is not affiliated with or endorsed by Instructure, Canvas, OpenAI, or
-> OpenAI.
+> Syla is not affiliated with or endorsed by Instructure, Canvas, or OpenAI.
 
 **Category**: Productivity
 **Language**: English
@@ -166,7 +166,7 @@ Check exactly these, and no others:
 | Authentication information | **no** | Syla never collects passwords or authentication cookies. The Canvas session stays in the browser and is never transmitted. |
 | Personal communications | no | course announcements are class-wide instructor broadcasts, not private correspondence. **Revisit before shipping Gmail ingestion**, which would change this answer. |
 | Location | no | |
-| Web history | no | only the Canvas tab the student explicitly activates is read |
+| Web history | no | only the selected Canvas origin is read; optional background access is disclosed and granted separately |
 | User activity | no | no clicks, keystrokes, or mouse tracking |
 
 ### Certifications
