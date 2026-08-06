@@ -78,17 +78,29 @@ const email = `preflight-${TAG}@example.invalid`;
 
 async function main() {
   stage("1. Account provisioning");
+  const { error: allowError } = await admin
+    .from("allowed_emails")
+    .insert({ email, note: "production preflight" });
+  if (allowError) throw new Error(`could not allow test user: ${allowError.message}`);
+  cleanup.push(async () => {
+    await admin.from("allowed_emails").delete().eq("email", email);
+  });
+
   const { data: user, error: userErr } = await admin
     .from("users")
     .insert({ email, access_status: "approved", tier: "pro" })
-    .select("id")
+    .select("id, access_status")
     .single();
   if (userErr) throw new Error(`could not create test user: ${userErr.message}`);
   const userId = user!.id as string;
   cleanup.push(async () => {
     await admin.from("users").delete().eq("id", userId);
   });
-  check("synthetic account created and admitted", Boolean(userId), dim(email));
+  check(
+    "synthetic account created and admitted",
+    Boolean(userId) && user.access_status === "approved",
+    dim(email)
+  );
 
   // --- 2. device pairing ----------------------------------------------------
   stage("2. Extension device token");
@@ -387,14 +399,18 @@ async function main() {
   const afterRevoke = await fetch(`${BASE}/api/devices/me`, { headers: { Authorization: `Bearer ${deviceToken}` } });
   check("and the token immediately stops working", afterRevoke.status === 401, `HTTP ${afterRevoke.status}`);
 
-  await admin.from("users").update({ access_status: "pending" }).eq("id", userId);
+  await admin.from("allowed_emails").delete().eq("email", email);
   const afterSuspend = await fetch(`${BASE}/api/mcp`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${tokens.access_token}` },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
   });
-  check("suspending an account cuts off its assistants", afterSuspend.status === 401, `HTTP ${afterSuspend.status}`);
-  await admin.from("users").update({ access_status: "approved" }).eq("id", userId);
+  check(
+    "removing an account from the allowlist cuts off its assistants",
+    afterSuspend.status === 401,
+    `HTTP ${afterSuspend.status}`
+  );
+  await admin.from("allowed_emails").insert({ email, note: "production preflight" });
 
   // --- 9. deletion ----------------------------------------------------------
   stage("9. Deletion");
