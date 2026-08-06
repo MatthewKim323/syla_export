@@ -11,6 +11,10 @@ import {
 } from "lucide-react";
 import { loadOnboarding, type OnboardingStep } from "@/lib/onboarding";
 import { PairingCode } from "@/components/PairingCode";
+import { AcademicProfileForm } from "@/components/AcademicProfileForm";
+import { getAccount } from "@/lib/queries";
+import { getCurrentTerm } from "@/lib/queries";
+import { TermConfirmationForm } from "@/components/TermConfirmationForm";
 
 export const dynamic = "force-dynamic";
 
@@ -77,7 +81,11 @@ function Step({
 }
 
 export default async function ConnectPage() {
-  const steps = await loadOnboarding();
+  const [steps, account, currentTerm] = await Promise.all([
+    loadOnboarding(),
+    getAccount(),
+    getCurrentTerm(),
+  ]);
 
   return (
     <div className="min-h-dvh">
@@ -99,7 +107,19 @@ export default async function ConnectPage() {
             : "Syla reads Canvas through the session you already have, in your own browser. That is why it needs an extension, why it works at any school, and why it never asks for your Canvas password."}
         </p>
 
-        <Step n={1} title="Add the extension to Chrome" icon={Puzzle} state={steps.extension}>
+        <Step n={1} title="Set your school calendar" icon={BookOpen} state={steps.profile}>
+          <p className="mb-3 text-[14px] leading-relaxed text-ink-soft">
+            This controls whether Syla calls your academic period a quarter or semester and which
+            language Syla uses. Confirm it once, then you can change schools later in Settings.
+          </p>
+          <AcademicProfileForm
+            institution={account?.institution ?? ""}
+            institutionUnitId={account?.institutionUnitId ?? null}
+            calendar={account?.academicCalendar ?? null}
+          />
+        </Step>
+
+        <Step n={2} title="Add the extension to Chrome" icon={Puzzle} state={steps.extension}>
           {EXTENSION_URL ? (
             <a
               href={EXTENSION_URL}
@@ -131,7 +151,7 @@ export default async function ConnectPage() {
         </Step>
 
         <Step
-          n={2}
+          n={3}
           title="Sign in from the extension"
           icon={MousePointerClick}
           state={steps.extension}
@@ -145,7 +165,7 @@ export default async function ConnectPage() {
           <PairingCode />
         </Step>
 
-        <Step n={3} title="Pick your classes" icon={BookOpen} state={steps.classes}>
+        <Step n={4} title="Pick your classes" icon={BookOpen} state={steps.classes}>
           <p className="text-[14px] leading-relaxed text-ink-soft">
             Open a Canvas tab and make sure you are signed in there. Click the Syla icon, then{" "}
             <strong className="text-ink">Choose which classes to sync</strong>. Canvas keeps every
@@ -156,18 +176,37 @@ export default async function ConnectPage() {
           </p>
         </Step>
 
-        <Step n={4} title="Connect an assistant" icon={Plug} state={steps.assistant}>
+        <Step n={5} title="Confirm your current term" icon={BookOpen} state={steps.term}>
+          {currentTerm ? (
+            <>
+              <p className="mb-3 text-[14px] leading-relaxed text-ink-soft">
+                Syla detected <strong className="text-ink">{currentTerm.label}</strong>. Confirm
+                its last day so your pass covers finals and ends when this term is actually over.
+              </p>
+              <TermConfirmationForm
+                termId={currentTerm.id}
+                initialEnd={currentTerm.endsOn ?? ""}
+              />
+            </>
+          ) : (
+            <p className="text-[14px] leading-relaxed text-ink-soft">
+              Sync a current Canvas class first. Syla will detect the term from that class.
+            </p>
+          )}
+        </Step>
+
+        <Step n={6} title="Connect ChatGPT" icon={Plug} state={steps.assistant}>
           <p className="text-[14px] leading-relaxed text-ink-soft">
             Copy your connection URL from{" "}
             <Link href="/connections" className="text-accent-ink hover:text-accent">
               Connections
             </Link>{" "}
-            and add it in ChatGPT or Claude as a custom connector. You approve it on a Syla screen
+            and add it in ChatGPT as a custom connector. You approve it on a Syla screen
             that names the app and lists what it can read.
           </p>
         </Step>
 
-        <Step n={5} title="Ask your first question" icon={MessageSquare} state={steps.firstAnswer}>
+        <Step n={7} title="Ask your first question" icon={MessageSquare} state={steps.firstAnswer}>
           <p className="text-[14px] leading-relaxed text-ink-soft">
             Ask your assistant what is due this week, or to explain something from a recent lecture.
             It should answer from your own material and name the file and page.

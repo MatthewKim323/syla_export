@@ -10,7 +10,10 @@
     "eval": "tsx --conditions=react-server --env-file=.env.local evals/run.mts",
     "eval:router": "tsx evals/router.test.mts",
     "eval:metrics": "tsx evals/metrics.test.mts",
-    "eval:all": "pnpm eval:types && pnpm eval:metrics && pnpm eval:math && pnpm eval:schedule && pnpm eval:panel && pnpm eval:changes && pnpm eval:workload && pnpm eval:study && pnpm eval:sources && pnpm eval:dataset && pnpm eval:collector && pnpm eval:router && pnpm eval:toolchoice && pnpm eval",
+    "eval:all": "pnpm eval:types && pnpm eval:academic && pnpm eval:metrics && pnpm eval:math && pnpm eval:schedule && pnpm eval:panel && pnpm eval:changes && pnpm eval:workload && pnpm eval:study && pnpm eval:sources && pnpm eval:dataset && pnpm eval:collector && pnpm eval:router && pnpm eval:toolchoice && pnpm eval",
+    "eval:ci": "pnpm eval:types && pnpm eval:academic && pnpm eval:metrics && pnpm eval:math && pnpm eval:schedule && pnpm eval:panel && pnpm eval:changes && pnpm eval:workload && pnpm eval:study && pnpm eval:sources && pnpm eval:dataset && pnpm eval:collector && pnpm eval:router",
+    "eval:academic": "tsx evals/academic.test.mts",
+    "eval:billing-webhook": "tsx --env-file=.env.local evals/billing-webhook.integration.mts",
     "eval:types": "tsc -p evals/tsconfig.json",
     "eval:changes": "tsx evals/changes.test.mts",
     "eval:workload": "tsx evals/workload.test.mts",
@@ -35,7 +38,8 @@
     "eval:collector": "tsx evals/collector.test.mts",
     "note": "tsx --conditions=react-server --env-file=.env.local tools/generate-note.mts",
     "preflight:admission": "tsx --conditions=react-server --env-file=.env.local preflight/admission.mts",
-    "preflight:ops": "tsx --conditions=react-server --env-file=.env.local preflight/ops.mts"
+    "preflight:ops": "tsx --conditions=react-server --env-file=.env.local preflight/ops.mts",
+    "ipeds:sync": "tsx --env-file=.env.local tools/sync-ipeds.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.115.0",
@@ -63,6 +67,7 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "csv-parse": "^7.0.2",
     "eslint": "^9",
     "eslint-config-next": "16.2.12",
     "postgres": "^3.4.9",
