@@ -1,6 +1,10 @@
 import Link from "next/link";
 import { Check } from "lucide-react";
-import { PLANS, PLUS_PRICE_CENTS, PRO_PRICE_CENTS } from "@syla/core";
+import {
+  PLANS,
+  SUBSCRIPTION_PLANS,
+  formatPrice,
+} from "@syla/core";
 
 /**
  * What it costs.
@@ -13,16 +17,9 @@ import { PLANS, PLUS_PRICE_CENTS, PRO_PRICE_CENTS } from "@syla/core";
  * **Every number here is read from `packages/core/src/plans.ts`.** `BILLING.md`
  * requires it, the checkout session, the upgrade card, and any pricing page
  * all read from the same constants, so the number a student sees and the number
- * Stripe charges cannot drift apart. Typing "$8" into this file would work
- * today and be a lie the first time the price moves.
- *
- * Billing is not switched on yet: `STRIPE_SECRET_KEY` and friends are absent in
- * production, `billingConfigured()` is false, and the API returns 503. Hence
- * the line under the table. Advertising a price that cannot be paid is fine
- * only if the page says so.
+ * Stripe charges cannot drift apart. Typing a price directly into this file
+ * would work today and become a lie the first time the catalog moves.
  */
-
-const money = (cents: number) => `$${(cents / 100).toFixed(0)}`;
 
 interface Tier {
   name: string;
@@ -41,42 +38,54 @@ const TIERS: Tier[] = [
     pitch: "Enough to prove it on one real class.",
     features: [
       `${PLANS.free.activeCourses} classes, synced twice a day`,
-      `${PLANS.free.llmIntegrations} connected assistant`,
+      "Automatic context inside ChatGPT",
       "Source-grounded answers with citations",
-      `${PLANS.free.notesPerMonth} lecture notes a month, last ${PLANS.free.noteHistory} kept`,
+      `${PLANS.free.changeHistoryDays} days of meaningful course changes`,
     ],
   },
   {
-    name: "Pro",
-    price: money(PRO_PRICE_CENTS),
-    cadence: "per month",
-    pitch: "Your whole semester, organised inside the AI you already use.",
+    name: "Monthly",
+    price: formatPrice(SUBSCRIPTION_PLANS.monthly.priceCents),
+    cadence: "every month",
+    pitch: "Full Syla access with the shortest commitment.",
+    features: [
+      `${PLANS.pro.activeCourses} classes, synced hourly`,
+      "Automatic context inside ChatGPT",
+      "Cross-course planning across your whole term",
+      "Contextual retrieval and learning memory",
+    ],
+  },
+  {
+    name: "3 months",
+    price: formatPrice(SUBSCRIPTION_PLANS.three_month.priceCents),
+    cadence: "every 3 months",
+    pitch: "A full academic quarter at the best balance.",
     emphasis: true,
     features: [
       `${PLANS.pro.activeCourses} classes, synced hourly`,
-      `${PLANS.pro.llmIntegrations} connected assistants`,
+      "Automatic context inside ChatGPT",
       "Cross-course planning across your whole term",
       "Contextual retrieval, the better index",
-      "Unlimited note history, and learning memory",
+      "One year of changes and learning memory",
     ],
   },
   {
-    name: "Plus",
-    price: money(PLUS_PRICE_CENTS),
-    cadence: "per month",
-    pitch: "Never take lecture notes again.",
+    name: "4 months",
+    price: formatPrice(SUBSCRIPTION_PLANS.four_month.priceCents),
+    cadence: "every 4 months",
+    pitch: "Continuous access across a full semester.",
     features: [
-      "Everything in Pro",
-      "Lecture recordings fused with the slides",
-      "Timestamped, so you can jump to what was said",
-      "Priority processing",
+      `${PLANS.pro.activeCourses} classes, synced hourly`,
+      "Automatic context inside ChatGPT",
+      "Cross-course planning and contextual retrieval",
+      "One year of changes and learning memory",
     ],
   },
 ];
 
 export function Pricing() {
   return (
-    <div className="figcols grid md:grid-cols-3">
+    <div className="figcols grid md:grid-cols-4">
       {TIERS.map((tier) => (
         <div key={tier.name} className="px-0 py-8 md:px-8 md:first:pl-0 md:last:pr-0">
           <div className="flex items-baseline gap-2.5">
@@ -108,9 +117,9 @@ export function Pricing() {
         </div>
       ))}
 
-      <p className="mt-2 text-[13.5px] leading-relaxed text-ink-faint md:col-span-3">
-        Everything is free while Syla is in early access, and nobody is charged without
-        being asked first.{" "}
+      <p className="mt-2 text-[13.5px] leading-relaxed text-ink-faint md:col-span-4">
+        Paid plans renew automatically at their listed cadence and can be canceled anytime through
+        Stripe.{" "}
         <Link href="/waitlist" className="text-accent-ink transition hover:text-accent">
           Request access
         </Link>
