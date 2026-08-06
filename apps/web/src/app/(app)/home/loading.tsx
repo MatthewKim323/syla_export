@@ -1,12 +1,12 @@
 import { CourseCardsSkeleton, LoadingShell, Skeleton, TitleSkeleton } from "@/components/Skeleton";
 
 /**
- * Semester shell.
+ * Current-term shell.
  *
  * The heading is the term name and the subtitle carries a sync timestamp, so
  * both are ghosts. Everything else here is fixed copy and renders for real: the
- * eyebrow and every section heading. Clicking Semester lands on something
- * recognisably the semester page before a row comes back from Postgres.
+ * eyebrow and every section heading. Clicking the current term lands on a
+ * recognisable briefing before a row comes back from Postgres.
  *
  * Kept in step with page.tsx. A shell describing an older version of the page
  * is a worse lie than a grey box, and this one drifted once already: it was
@@ -16,7 +16,7 @@ export default function Loading() {
   return (
     <LoadingShell>
       <div className="mx-auto max-w-[74rem] px-8 py-10">
-        <div className="label-mono mb-3">Semester</div>
+        <div className="label-mono mb-3">Current term</div>
         <TitleSkeleton width="w-64" />
         <Skeleton className="mt-3.5 h-[15px] w-96 max-w-full" />
 

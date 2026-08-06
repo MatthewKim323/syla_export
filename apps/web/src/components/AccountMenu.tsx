@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Check,
+  CreditCard,
   ChevronRight,
   Loader2,
   LogOut,
@@ -42,10 +43,12 @@ export function AccountMenu({
   email,
   tier,
   collapsed,
+  planLabel,
 }: {
   email: string;
   tier: Tier;
   collapsed: boolean;
+  planLabel?: string | null;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -142,17 +145,17 @@ export function AccountMenu({
           <div className="px-2.5 pb-2 pt-1.5">
             <p className="truncate text-[13px] font-medium text-ink">{email}</p>
             <p className="mt-0.5 text-[12px] text-ink-faint">
-              {tier === "free" ? "Free plan" : tier === "pro" ? "Pro plan" : "Plus plan"}
+              {planLabel ?? (tier === "free" ? "Free" : "Syla Pro")}
             </p>
           </div>
 
           {tier === "free" && (
             <Link
-              href="/connections"
+              href="/settings/plan"
               onClick={() => setOpen(false)}
               className="mb-1 flex h-[34px] w-full items-center justify-center gap-1.5 rounded-[10px] bg-accent text-[13px] font-medium text-on-accent transition hover:bg-accent-ink"
             >
-              <Sparkles size={13} /> Upgrade to Pro
+              <Sparkles size={13} /> Choose a plan
             </Link>
           )}
 
@@ -161,11 +164,16 @@ export function AccountMenu({
           <MenuLink href="/settings" icon={Settings} onNavigate={() => setOpen(false)}>
             Settings
           </MenuLink>
+          {tier !== "free" && (
+            <MenuLink href="/settings/plan" icon={CreditCard} onNavigate={() => setOpen(false)}>
+              Manage plan
+            </MenuLink>
+          )}
           <MenuLink href="/connections" icon={Plug} onNavigate={() => setOpen(false)}>
             Connections
           </MenuLink>
-          <MenuLink href="/privacy" icon={ShieldCheck} onNavigate={() => setOpen(false)}>
-            Privacy
+          <MenuLink href="/settings/data" icon={ShieldCheck} onNavigate={() => setOpen(false)}>
+            Privacy & data
           </MenuLink>
 
           {/* Appearance defaults to following the operating system, and says so
@@ -243,7 +251,7 @@ export function AccountMenu({
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[12.5px] font-medium text-ink">{email}</span>
               <span className="block text-[11.5px] text-ink-faint">
-                {tier === "free" ? "Free plan" : tier === "pro" ? "Pro" : "Plus"}
+                {planLabel ?? (tier === "free" ? "Free" : "Syla Pro")}
               </span>
             </span>
             <span className="shrink-0 text-[15px] leading-none text-ink-faint">···</span>

@@ -5,7 +5,7 @@ import { getAnnouncements, getCourseHeader, getWorkGroups } from "@/lib/course";
 import { CourseHeader } from "@/components/CourseHeader";
 import { RemoveCourse } from "@/components/RemoveCourse";
 import { timeAgo } from "@/lib/queries";
-import { Card, CardList, EmptyLine, KeyValue, Page, Section, Stat } from "@/components/ui";
+import { CardList, EmptyLine, Page, Section } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -33,34 +33,7 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
     <Page>
       <CourseHeader course={course} active="" />
 
-      <Section>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Stat
-            label="Materials"
-            value={course.materials.toLocaleString()}
-            href={`/courses/${course.id}/materials`}
-            hint="Searchable by your assistants"
-          />
-          <Stat
-            label="Lecture notes"
-            value={`${course.notesReady} / ${course.slideDecks}`}
-            href={`/courses/${course.id}/lectures`}
-            hint={
-              course.slideDecks === 0
-                ? "No slide decks synced"
-                : `${course.slideDecks - course.notesReady} still to write`
-            }
-          />
-          <Stat
-            label="Open work"
-            value={work.upcoming.length + work.missed.length + work.undated.length}
-            href={`/courses/${course.id}/work`}
-            hint={`${work.all.length} total`}
-          />
-        </div>
-      </Section>
-
-      <div className="mt-10 grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-8 lg:grid-cols-2">
         <Section title="Coming up">
           {upcoming.length === 0 ? (
             <EmptyLine>
@@ -126,23 +99,19 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
         </Section>
       </div>
 
-      <Section title="This class">
-        <Card>
-          <dl className="divide-y divide-[var(--color-line-soft)]">
-            <KeyValue label="Name">{course.name}</KeyValue>
-            {course.professor && <KeyValue label="Professor">{course.professor}</KeyValue>}
-            {course.term && <KeyValue label="Term">{course.term}</KeyValue>}
-            <KeyValue label="Last synced">{timeAgo(course.lastSyncedAt)}</KeyValue>
-          </dl>
-        </Card>
-      </Section>
-
-      <Section
-        title="Remove"
-        description="Deletes this class and everything Syla holds for it. Your Canvas account is untouched."
-      >
-        <RemoveCourse courseId={course.id} label={course.code ?? course.name} />
-      </Section>
+      <details className="group mt-10 border-t border-line pt-4">
+        <summary className="flex cursor-pointer list-none items-center justify-between text-[12.5px] text-ink-faint transition hover:text-ink">
+          <span>Course settings</span>
+          <span className="text-accent-ink group-open:hidden">Open</span>
+          <span className="hidden text-accent-ink group-open:inline">Close</span>
+        </summary>
+        <div className="mt-4 max-w-md">
+          <p className="mb-3 text-[12.5px] text-ink-faint">
+            Last synced {timeAgo(course.lastSyncedAt)}
+          </p>
+          <RemoveCourse courseId={course.id} label={course.code ?? course.name} />
+        </div>
+      </details>
     </Page>
   );
 }

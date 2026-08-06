@@ -1,313 +1,306 @@
 "use client";
 
-import Link, { useLinkStatus } from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
-import { LayoutGroup, motion } from "motion/react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useState } from "react";
+import { motion } from "motion/react";
 import {
-  Activity,
+  AlertTriangle,
+  Bell,
   BookOpen,
   ChevronLeft,
+  ChevronRight,
+  ExternalLink,
   LayoutGrid,
   Menu,
+  MessageSquare,
   Siren,
 } from "lucide-react";
-import type { Tier } from "@syla/core";
-import { CourseTree } from "@/components/CourseTree";
-import { Wordmark } from "@/components/ui";
+import { assignCourseColors, COURSE_COLORS, type Tier } from "@syla/core";
 import { AccountMenu } from "@/components/AccountMenu";
-import type { RailTerm } from "@/lib/queries";
+import { Wordmark } from "@/components/ui";
+import type { AppShell, ShellCourse } from "@/lib/queries";
 
-/** Only rendered for operators. Kept out of NAV so it cannot leak by default. */
-const OPS_NAV = { href: "/ops", label: "Operations", icon: Siren };
-
-const NAV = [
-  { href: "/home", label: "Semester", icon: LayoutGrid, exact: true },
-  { href: "/courses", label: "Courses", icon: BookOpen },
-  // Where the counts went when the semester page stopped opening with them.
-  { href: "/health", label: "Health", icon: Activity },
-];
-
-// Connections, Settings, and Privacy live in the account menu instead. They are
-// visited weekly at most, and a nav item that duplicates a menu item is two
-// doors into one room.
-
-const SIDEBAR_WIDTH = 252;
-const SIDEBAR_COLLAPSED_WIDTH = 60;
-const NAV_LABEL_WIDTH = 132;
-
+const WIDTH = 252;
+const COLLAPSED_WIDTH = 60;
 const EASE = [0.2, 0.9, 0.18, 1] as const;
-const SIDEBAR_TRANSITION = { type: "tween" as const, duration: 0.5, ease: EASE };
-const HIGHLIGHT_TRANSITION = {
-  type: "tween" as const,
-  duration: 0.34,
-  ease: [0.22, 1, 0.36, 1] as const,
-};
+const TRANSITION = { type: "tween" as const, duration: 0.38, ease: EASE };
 
-const REVEAL = {
-  opacity: { duration: 0.2, delay: 0.3, ease: EASE },
-  x: { duration: 0.3, delay: 0.24, ease: EASE },
-  filter: { duration: 0.26, delay: 0.26, ease: EASE },
-  width: SIDEBAR_TRANSITION,
-};
-const HIDE = {
-  opacity: { duration: 0.12, ease: EASE },
-  x: { duration: 0.2, ease: EASE },
-  filter: { duration: 0.16, ease: EASE },
-  width: { duration: 0.3, ease: EASE },
-};
+function Count({ value }: { value: number }) {
+  if (value < 1) return null;
+  return (
+    <span className="ml-auto grid min-w-5 shrink-0 place-items-center rounded-full bg-accent-soft px-1.5 text-[10.5px] font-semibold tabular-nums text-accent-ink">
+      {value > 99 ? "99+" : value}
+    </span>
+  );
+}
 
-/**
- * Reports its Link's pending state to the sidebar.
- *
- * `useLinkStatus` only works inside a Link descendant, so this renders nothing
- * and exists purely to lift the signal out. It self-clears when the navigation
- * commits or gets interrupted, which hand-rolled click state does not: a
- * navigation the user abandons by clicking elsewhere would otherwise leave the
- * highlight stranded on a tab they never landed on.
- *
- * Pending stays false when the route was already prefetched. That is correct.
- * The transition commits in a frame or two and pathname keeps up on its own.
- */
-function NavPending({
-  href,
-  onChange,
+function CourseLink({
+  course,
+  color,
+  active,
 }: {
-  href: string;
-  onChange: (href: string, pending: boolean) => void;
+  course: ShellCourse;
+  color: string;
+  active: boolean;
 }) {
-  const { pending } = useLinkStatus();
-  useEffect(() => {
-    onChange(href, pending);
-  }, [href, pending, onChange]);
-  return null;
+  return (
+    <Link
+      href={`/courses/${course.id}`}
+      title={course.name}
+      className={`flex h-8 items-center gap-2 rounded-md px-2 text-[12.5px] transition ${
+        active
+          ? "bg-[color:var(--row-hover)] font-semibold text-ink"
+          : "text-ink-soft hover:bg-[color:var(--row-hover)] hover:text-ink"
+      }`}
+    >
+      <span
+        className="h-1.5 w-1.5 shrink-0 rounded-full"
+        style={{ backgroundColor: color }}
+        aria-hidden
+      />
+      <span className="min-w-0 flex-1 truncate">{course.code ?? course.name}</span>
+      {course.needsRepair ? (
+        <AlertTriangle size={13} className="shrink-0 text-warn" aria-label="Sync needs attention" />
+      ) : (
+        <Count value={course.unreadChanges} />
+      )}
+    </Link>
+  );
 }
 
 export function Sidebar({
   email,
   tier,
-  terms,
+  shell,
+  planLabel,
   operator = false,
 }: {
   email: string;
   tier: Tier;
-  terms: RailTerm[];
-  /** Adds the operations link. The page enforces this itself; this only shows it. */
+  shell: AppShell;
+  planLabel?: string | null;
   operator?: boolean;
 }) {
   const pathname = usePathname();
-  const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
-  // Separate from `collapsed`, which is the desktop icon-rail state. Sharing
-  // one flag would mean collapsing on a laptop hid the rail on a phone.
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [hovered, setHovered] = useState<string | null>(null);
-  const [pendingHref, setPendingHref] = useState<string | null>(null);
+  const [previousOpen, setPreviousOpen] = useState(false);
 
-  const contentTransition = collapsed ? HIDE : REVEAL;
+  const activeCourseId = pathname.match(/^\/courses\/([^/]+)/)?.[1] ?? null;
+  const courses = shell.currentTerm?.courses ?? [];
+  const colors = assignCourseColors([
+    ...courses.map((course) => course.id),
+    ...shell.previousTerms.flatMap((term) => term.courses.map((course) => course.id)),
+  ]);
 
-  // Navigating closes the sheet. Without this, tapping a class on a phone
-  // leaves the rail sitting over the page it just opened.
-  //
-  // Adjusted during render rather than in an effect. React's own guidance for
-  // "reset state when a prop changes" is exactly this shape: an effect would
-  // paint the new route with the sheet still over it and then close it a frame
-  // later, which is a visible flash rather than a clean transition.
-  const [lastPath, setLastPath] = useState(pathname);
-  if (pathname !== lastPath) {
-    setLastPath(pathname);
-    if (sheetOpen) setSheetOpen(false);
+  function closeSheet() {
+    setSheetOpen(false);
   }
-
-  // Stable, or NavPending's effect would re-fire every render and loop.
-  const handlePending = useCallback((href: string, pending: boolean) => {
-    setPendingHref((prev) => (pending ? href : prev === href ? null : prev));
-  }, []);
-
-  // The tab the URL says we are on. Course detail pages live under /courses,
-  // so a prefix match keeps Courses lit while reading one.
-  const settled =
-    NAV.find((i) => (i.exact ? pathname === i.href : pathname.startsWith(i.href)))?.href ?? null;
-
-  // Move the highlight the moment a tab is clicked rather than when the server
-  // answers. On a slow connection the old behaviour left the highlight on the
-  // previous tab for the whole round trip, so the click read as ignored.
-  const activeHref = pendingHref ?? settled;
 
   return (
     <>
-      {/* Below lg the rail is off-canvas, so something has to open it. A fixed
-          button rather than a bar: a full-width header would cost 56px of
-          vertical space on the screen that has the least of it. */}
       <button
+        type="button"
         onClick={() => setSheetOpen(true)}
         aria-label="Open navigation"
-        className="glass-strong fixed left-3 top-3 z-30 grid h-10 w-10 place-items-center rounded-[14px] text-ink-soft lg:hidden"
+        className="glass-strong fixed left-3 top-3 z-30 grid h-10 w-10 place-items-center rounded-md text-ink-soft lg:hidden"
       >
-        <Menu size={18} strokeWidth={1.9} />
+        <Menu size={18} />
       </button>
 
-      {/* The scrim only exists on small screens, where the rail floats over the
-          content rather than sitting beside it. */}
       {sheetOpen && (
-        <div
+        <button
+          type="button"
+          aria-label="Close navigation"
           className="fixed inset-0 z-40 bg-scrim lg:hidden"
-          onClick={() => setSheetOpen(false)}
-          role="presentation"
+          onClick={closeSheet}
         />
       )}
 
       <motion.aside
         initial={false}
-        animate={{ width: collapsed ? SIDEBAR_COLLAPSED_WIDTH : SIDEBAR_WIDTH }}
-        transition={SIDEBAR_TRANSITION}
-        className={`z-40 flex h-screen shrink-0 flex-col overflow-hidden border-r border-line bg-sidebar max-lg:fixed max-lg:inset-y-0 max-lg:left-0 max-lg:transition-transform max-lg:duration-300 ${
+        animate={{ width: collapsed ? COLLAPSED_WIDTH : WIDTH }}
+        transition={TRANSITION}
+        className={`z-40 flex h-screen shrink-0 flex-col overflow-hidden border-r border-line bg-sidebar max-lg:fixed max-lg:inset-y-0 max-lg:left-0 max-lg:!w-[252px] max-lg:transition-transform ${
           sheetOpen ? "max-lg:translate-x-0" : "max-lg:-translate-x-full"
         }`}
-        style={{ willChange: "width" }}
       >
-      <motion.div
-        initial={false}
-        animate={{ paddingLeft: collapsed ? 10 : 16, paddingRight: collapsed ? 10 : 16 }}
-        transition={SIDEBAR_TRANSITION}
-        className="flex h-[64px] items-center justify-between"
-      >
-        <motion.div
-          initial={false}
-          animate={{
-            width: collapsed ? 0 : 72,
-            opacity: collapsed ? 0 : 1,
-            x: collapsed ? -10 : 0,
-            filter: collapsed ? "blur(7px)" : "blur(0px)",
-          }}
-          transition={contentTransition}
-          className="min-w-0 overflow-hidden"
-          aria-hidden={collapsed}
-          style={{ pointerEvents: collapsed ? "none" : "auto" }}
-        >
-          <Link href="/home" className="flex items-center" aria-label="Syla home">
-            {/* The drawn lockup, not the mark beside typed text. The wordmark
-                is set art with its own spacing and weight, and pairing the mark
-                with an interface font approximates it badly. Two cuts, swapped
-                on the system theme: the light-ground drawing is dark ink and
-                would disappear on the dark rail. */}
-            <Wordmark height={22} />
-          </Link>
-        </motion.div>
-
-        <button
-          onClick={() => setCollapsed((v) => !v)}
-          className="grid h-9 w-9 shrink-0 place-items-center rounded-[12px] text-ink-faint transition hover:bg-black/5 hover:text-ink-soft"
-          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-        >
-          <motion.span
-            initial={false}
-            animate={{ rotate: collapsed ? 180 : 0 }}
-            transition={SIDEBAR_TRANSITION}
-            className="grid place-items-center"
+        <div className="flex h-16 shrink-0 items-center justify-between px-3.5">
+          {!collapsed && (
+            <Link href="/home" onClick={closeSheet} aria-label="Syla home">
+              <Wordmark height={22} />
+            </Link>
+          )}
+          <button
+            type="button"
+            onClick={() => setCollapsed((value) => !value)}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            className={`grid h-8 w-8 place-items-center rounded-md text-ink-faint transition hover:bg-[color:var(--row-hover)] hover:text-ink ${
+              collapsed ? "mx-auto" : ""
+            }`}
           >
-            <ChevronLeft size={18} strokeWidth={1.9} />
-          </motion.span>
-        </button>
-      </motion.div>
+            <motion.span animate={{ rotate: collapsed ? 180 : 0 }} transition={TRANSITION}>
+              <ChevronLeft size={17} />
+            </motion.span>
+          </button>
+        </div>
 
+        <div className={`shrink-0 ${collapsed ? "px-2" : "px-3"}`}>
+          {shell.chatgptConnected ? (
+            <a
+              href="https://chatgpt.com/"
+              target="_blank"
+              rel="noreferrer"
+              title="Open in ChatGPT"
+              className={`flex h-9 items-center rounded-md bg-accent text-[12.5px] font-semibold text-on-accent transition hover:bg-accent-ink ${
+                collapsed ? "justify-center" : "gap-2 px-3"
+              }`}
+            >
+              <MessageSquare size={15} />
+              {!collapsed && (
+                <>
+                  <span className="flex-1">Open in ChatGPT</span>
+                  <ExternalLink size={12} />
+                </>
+              )}
+            </a>
+          ) : (
+            <Link
+              href="/connections#assistant-connection-url"
+              onClick={closeSheet}
+              title="Connect ChatGPT"
+              className={`flex h-9 items-center rounded-md bg-accent text-[12.5px] font-semibold text-on-accent transition hover:bg-accent-ink ${
+                collapsed ? "justify-center" : "gap-2 px-3"
+              }`}
+            >
+              <MessageSquare size={15} />
+              {!collapsed && <span>Connect ChatGPT</span>}
+            </Link>
+          )}
+        </div>
 
-      {/* The semester, which is what the rail is actually for. Hidden rather
-          than squeezed when collapsed: a 60px rail cannot show a course tree,
-          and a truncated one is worse than none. */}
-      <motion.div
-        initial={false}
-        animate={{ opacity: collapsed ? 0 : 1, x: collapsed ? -10 : 0 }}
-        transition={contentTransition}
-        className="flex min-h-0 flex-1 flex-col overflow-hidden pt-2"
-        aria-hidden={collapsed}
-        style={{ pointerEvents: collapsed ? "none" : "auto" }}
-      >
-        {!collapsed && <CourseTree terms={terms} />}
-      </motion.div>
-
-      <LayoutGroup id="sidebar-nav">
-        <motion.nav
-          initial={false}
-          animate={{
-            paddingLeft: collapsed ? 9 : 12,
-            paddingRight: collapsed ? 9 : 12,
-            // Symmetric. This block had a top padding and no bottom one, so
-            // there were sixteen pixels between the divider and the first row
-            // and none between the last row and the next divider, which is the
-            // lopsidedness that made the rail look unfinished.
-            paddingTop: collapsed ? 10 : 10,
-            paddingBottom: collapsed ? 10 : 10,
-          }}
-          transition={SIDEBAR_TRANSITION}
-          className="space-y-px border-t border-line"
-          onMouseLeave={() => setHovered(null)}
-        >
-          {(operator ? [...NAV, OPS_NAV] : NAV).map((item) => {
-            const active = activeHref === item.href;
-            const isHovered = hovered === item.href;
+        <nav className={`mt-3 shrink-0 space-y-0.5 ${collapsed ? "px-2" : "px-3"}`}>
+          {[
+            { href: "/home", label: shell.calendarLabel, icon: LayoutGrid, count: 0 },
+            { href: "/changes", label: "Changes", icon: Bell, count: shell.unreadChanges },
+          ].map((item) => {
+            const active = pathname === item.href;
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 title={item.label}
-                prefetch
-                onMouseEnter={() => {
-                  router.prefetch(item.href);
-                  setHovered(item.href);
-                }}
-                onFocus={() => setHovered(item.href)}
-                onBlur={() => setHovered(null)}
-                className={`relative flex h-[32px] items-center overflow-hidden rounded-[11px] text-[12.5px] font-medium transition-[background-color,color,padding] duration-300 ${
-                  collapsed ? "justify-center px-0" : "gap-3 px-3.5"
-                } ${active ? "font-semibold text-ink" : "text-ink-soft hover:text-ink"}`}
+                onClick={closeSheet}
+                className={`flex h-8 items-center rounded-md text-[12.5px] font-medium transition ${
+                  collapsed ? "justify-center" : "gap-2.5 px-2"
+                } ${
+                  active
+                    ? "bg-[color:var(--row-hover)] font-semibold text-ink"
+                    : "text-ink-soft hover:bg-[color:var(--row-hover)] hover:text-ink"
+                }`}
               >
-                {/* Hover is a tint; active is weight and colour.
-                    A filled white pill made the rail compete with the content
-                    it is meant to lead to, and the point of a sidebar is to
-                    recede. The active row is now simply the one set in ink. */}
-                {isHovered && !active && (
-                  <motion.span
-                    layoutId="nav-hover-highlight"
-                    className="absolute inset-0 rounded-[11px] bg-[color:var(--row-hover)]"
-                    transition={HIGHLIGHT_TRANSITION}
-                  />
+                <item.icon size={15} className="shrink-0" />
+                {!collapsed && (
+                  <>
+                    <span>{item.label}</span>
+                    <Count value={item.count} />
+                  </>
                 )}
-                <item.icon className="relative z-10 shrink-0" size={15} strokeWidth={1.85} />
-                <motion.span
-                  initial={false}
-                  animate={{
-                    width: collapsed ? 0 : NAV_LABEL_WIDTH,
-                    opacity: collapsed ? 0 : 1,
-                    x: collapsed ? -8 : 0,
-                    filter: collapsed ? "blur(5px)" : "blur(0px)",
-                  }}
-                  transition={contentTransition}
-                  className="relative z-10 inline-block overflow-hidden whitespace-nowrap"
-                  aria-hidden={collapsed}
-                >
-                  {item.label}
-                </motion.span>
-                <NavPending href={item.href} onChange={handlePending} />
               </Link>
             );
           })}
-        </motion.nav>
-      </LayoutGroup>
+        </nav>
 
-      {/* Account.
-       *
-       * Sign out used to be a permanent button here, which spends thirty-six
-       * pixels of the rail on the action a student takes least often. It moved
-       * into the account menu with everything else about the account. */}
-      <motion.div
-        initial={false}
-        animate={{ paddingLeft: collapsed ? 9 : 10, paddingRight: collapsed ? 9 : 10 }}
-        transition={SIDEBAR_TRANSITION}
-        className="border-t border-line py-2.5"
-      >
-        <AccountMenu email={email} tier={tier} collapsed={collapsed} />
-      </motion.div>
+        {!collapsed && (
+          <div className="mt-4 min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+            <div className="label-mono px-2 pb-1.5">Courses</div>
+            {courses.length ? (
+              <div className="space-y-0.5">
+                {courses.slice(0, 6).map((course) => (
+                  <CourseLink
+                    key={course.id}
+                    course={course}
+                    color={colors.get(course.id)?.dot ?? COURSE_COLORS[0].dot}
+                    active={activeCourseId === course.id}
+                  />
+                ))}
+                <Link
+                  href="/courses"
+                  onClick={closeSheet}
+                  className="flex h-8 items-center gap-2 rounded-md px-2 text-[12px] font-medium text-ink-faint transition hover:bg-[color:var(--row-hover)] hover:text-ink"
+                >
+                  <BookOpen size={13} /> View all courses
+                </Link>
+              </div>
+            ) : (
+              <Link
+                href="/connect"
+                onClick={closeSheet}
+                className="block rounded-md px-2 py-2 text-[12.5px] leading-relaxed text-ink-faint transition hover:bg-[color:var(--row-hover)] hover:text-ink"
+              >
+                Connect Canvas to add courses
+              </Link>
+            )}
+
+            {shell.previousTerms.length > 0 && (
+              <div className="mt-4 border-t border-line-soft pt-2">
+                <button
+                  type="button"
+                  onClick={() => setPreviousOpen((value) => !value)}
+                  aria-expanded={previousOpen}
+                  className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-[12px] font-medium text-ink-faint transition hover:bg-[color:var(--row-hover)] hover:text-ink"
+                >
+                  <ChevronRight
+                    size={13}
+                    className={`transition-transform ${previousOpen ? "rotate-90" : ""}`}
+                  />
+                  Previous terms
+                </button>
+                {previousOpen && (
+                  <div className="mt-1 space-y-2">
+                    {shell.previousTerms.map((term) => (
+                      <section key={`${term.id ?? "legacy"}-${term.label}`}>
+                        <div className="label-mono px-2 py-1">{term.label}</div>
+                        {term.courses.map((course) => (
+                          <CourseLink
+                            key={course.id}
+                            course={course}
+                            color={colors.get(course.id)?.dot ?? COURSE_COLORS[0].dot}
+                            active={activeCourseId === course.id}
+                          />
+                        ))}
+                      </section>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {operator && (
+          <div className={`shrink-0 border-t border-line py-2 ${collapsed ? "px-2" : "px-3"}`}>
+            <Link
+              href="/ops"
+              title="Operations"
+              className={`flex h-8 items-center rounded-md text-[12.5px] text-ink-faint transition hover:bg-[color:var(--row-hover)] hover:text-ink ${
+                collapsed ? "justify-center" : "gap-2.5 px-2"
+              }`}
+            >
+              <Siren size={15} /> {!collapsed && "Operations"}
+            </Link>
+          </div>
+        )}
+
+        <div className="shrink-0 border-t border-line px-2 py-2">
+          <AccountMenu
+            email={email}
+            tier={tier}
+            collapsed={collapsed}
+            planLabel={planLabel}
+          />
+        </div>
       </motion.aside>
     </>
   );

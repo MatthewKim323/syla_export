@@ -4,6 +4,7 @@ import { loadChangeDigest } from "@/lib/changes";
 import { loadWorkload } from "@/lib/workload";
 import { loadStudyProfile, recordStudySignalAsync } from "@/lib/study";
 import { recordRetrievalAsync } from "@/lib/capture";
+import { currentCourseIds } from "@/lib/academic";
 
 /** Canvas wraps instructions in editor markup; only the prose is useful here. */
 function htmlToPlainText(html: string | null): string | null {
@@ -80,9 +81,13 @@ async function resolveCourses(
   fromPanel?: boolean;
 }> {
   const asked = typeof course === "string" ? course.trim() : "";
+  const admin = createAdminClient();
 
-  // "all" is an explicit request to look everywhere, and overrides the panel.
-  if (asked.toLowerCase() === "all") return { ids: null, label: "all courses" };
+  // "all" means every current course. Archived context only enters when the
+  // student explicitly names an earlier course.
+  if (asked.toLowerCase() === "all") {
+    return { ids: await currentCourseIds(admin, userId), label: "all current courses" };
+  }
 
   // No course named. Fall back to whichever one the student has selected in the
   // Syla panel, so switching course there actually scopes the answer instead of
@@ -90,8 +95,9 @@ async function resolveCourses(
   // assistant usually cannot tell which class "explain question 3" is about,
   // and the student always can.
   if (!asked) {
-    if (!useActiveCourse) return { ids: null, label: "all courses" };
-    const admin = createAdminClient();
+    if (!useActiveCourse) {
+      return { ids: await currentCourseIds(admin, userId), label: "all current courses" };
+    }
     const { data: user } = await admin
       .from("users")
       .select("active_course_id, courses:active_course_id(code, name)")
@@ -100,7 +106,9 @@ async function resolveCourses(
 
 
     const activeId = user?.active_course_id as string | null | undefined;
-    if (!activeId) return { ids: null, label: "all courses" };
+    if (!activeId) {
+      return { ids: await currentCourseIds(admin, userId), label: "all current courses" };
+    }
 
     const c = user?.courses as unknown;
     const code =
@@ -131,7 +139,6 @@ async function resolveCourses(
 
   if (!safe) return { ids: [], label: asked, notFound: true };
 
-  const admin = createAdminClient();
   const { data } = await admin
     .from("courses")
     .select("id, code, name")
@@ -145,7 +152,7 @@ async function resolveCourses(
 const COURSE_ARG = {
   type: "string",
   description:
-    "Course code or name, for example 'ECON 10A'. Omit or pass 'all' to search every course.",
+    "Course code or name, for example 'ECON 10A'. Omit or pass 'all' for every current-term course. Name an earlier course explicitly to use archived context.",
 };
 
 export const TOOLS: ToolDefinition[] = [
@@ -157,11 +164,14 @@ export const TOOLS: ToolDefinition[] = [
     inputSchema: { type: "object", properties: {} },
     async handler(_args, { userId }) {
       const admin = createAdminClient();
-      const { data } = await admin
+      const currentIds = await currentCourseIds(admin, userId);
+      let query = admin
         .from("courses")
         .select("id, code, name, professor, term, brain_status, last_synced_at")
         .eq("user_id", userId)
         .order("code");
+      if (currentIds?.length) query = query.in("id", currentIds);
+      const { data } = await query;
 
       const courses = await Promise.all(
         (data ?? []).map(async (c) => {
@@ -325,7 +335,12 @@ export const TOOLS: ToolDefinition[] = [
       const weak = (result.debug.topCosine ?? 0) < PASSAGE_FLOOR;
       if (fromPanel && weak) {
         try {
-          const wider = await retrieve({ userId, query, courseIds: null, limit: 3 });
+          const wider = await retrieve({
+            userId,
+            query,
+            courseIds: await currentCourseIds(createAdminClient(), userId),
+            limit: 3,
+          });
           const best = wider.passages[0];
           // A margin, not merely "better". Two weak scores either side of the
           // floor is not evidence the student is in the wrong class.

@@ -1,5 +1,10 @@
 import "server-only";
 import Stripe from "stripe";
+import {
+  SUBSCRIPTION_PLANS,
+  type BillingPlan,
+  type SubscriptionPlan,
+} from "@syla/core";
 
 /**
  * Stripe client and the tier mapping.
@@ -20,17 +25,40 @@ export function stripe(): Stripe {
 }
 
 export function billingConfigured(): boolean {
-  return Boolean(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_PRICE_ID);
+  return Boolean(
+    process.env.STRIPE_SECRET_KEY &&
+      process.env.STRIPE_MONTHLY_PRICE_ID &&
+      process.env.STRIPE_3_MONTH_PRICE_ID &&
+      process.env.STRIPE_4_MONTH_PRICE_ID
+  );
 }
 
-/**
- * Map a Stripe subscription status onto ours.
- *
- * Stripe's vocabulary is larger than the product needs, and collapsing it here
- * rather than at each call site is what stops "unpaid" being handled in one
- * route and forgotten in another.
- */
-export type SubscriptionStatus =
+export function portalConfigurationId(): string {
+  const id = process.env.STRIPE_PORTAL_CONFIGURATION_ID;
+  if (!id) throw new Error("STRIPE_PORTAL_CONFIGURATION_ID is not set");
+  return id;
+}
+
+const PRICE_ENV: Record<BillingPlan, string> = {
+  monthly: "STRIPE_MONTHLY_PRICE_ID",
+  three_month: "STRIPE_3_MONTH_PRICE_ID",
+  four_month: "STRIPE_4_MONTH_PRICE_ID",
+};
+
+export function priceIdFor(plan: BillingPlan): string {
+  const id = process.env[PRICE_ENV[plan]];
+  if (!id) throw new Error(`Stripe ${plan} price is not configured`);
+  return id;
+}
+
+export function planForPriceId(priceId: string): SubscriptionPlan | null {
+  for (const plan of Object.values(SUBSCRIPTION_PLANS)) {
+    if (process.env[PRICE_ENV[plan.id]] === priceId) return plan;
+  }
+  return null;
+}
+
+export type StoredSubscriptionStatus =
   | "none"
   | "trialing"
   | "active"
@@ -38,35 +66,15 @@ export type SubscriptionStatus =
   | "canceled"
   | "incomplete";
 
-export function toStatus(s: Stripe.Subscription.Status): SubscriptionStatus {
-  switch (s) {
-    case "active":
-      return "active";
-    case "trialing":
-      return "trialing";
-    case "past_due":
-      return "past_due";
-    case "canceled":
-      return "canceled";
-    case "unpaid":
-      // Stripe has stopped retrying. Treat it as canceled for entitlement,
-      // because continuing to serve Pro to an account that has given up paying
-      // is a cost we carry indefinitely.
-      return "canceled";
-    default:
-      return "incomplete";
-  }
+export function toStatus(status: Stripe.Subscription.Status): StoredSubscriptionStatus {
+  if (status === "trialing") return "trialing";
+  if (status === "active") return "active";
+  if (status === "past_due") return "past_due";
+  if (status === "incomplete") return "incomplete";
+  return "canceled";
 }
 
-/**
- * Whether a status entitles Pro.
- *
- * `past_due` deliberately still counts. A card that failed on Tuesday is
- * usually a card that expired, not a student who left, and cutting off their
- * coursework mid-week over a retry that will succeed is the wrong trade.
- * Stripe moves the subscription to canceled or unpaid once it gives up, and
- * that is when access ends.
- */
-export function entitlesPro(status: SubscriptionStatus): boolean {
-  return status === "active" || status === "trialing" || status === "past_due";
+/** Keep access during Stripe's payment-retry window, then remove it on cancellation. */
+export function entitlesPro(status: StoredSubscriptionStatus): boolean {
+  return status === "trialing" || status === "active" || status === "past_due";
 }

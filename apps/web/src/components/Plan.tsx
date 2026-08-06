@@ -107,7 +107,7 @@ export function Plan({
         {days.length === 0 ? (
           <EmptyLine>
             Nothing due in the next {horizonDays} days. If that looks wrong, the class may not have
-            synced recently, and Health will say so.
+            synced recently, and Connections will show the repair state.
           </EmptyLine>
         ) : (
           <div className="flex flex-col gap-5">

@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import {
   IngestPayload,
   courseSyncAllowed,
+  inferAcademicCalendar,
   isDelimitedDataset,
   limitsFor,
   maxFileBytes,
@@ -12,6 +13,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { authenticateDevice, DEVICE_CORS } from "@/lib/device-auth";
 import { LIMITS, rateLimit } from "@/lib/rate-limit";
 import { creationChanges, diffRecord, htmlToText, recordChanges, type Change } from "@/lib/ingest";
+import { cleanSourcePrefs } from "@/lib/source-prefs";
 
 /**
  * Receive one course's worth of Canvas data from the extension.
@@ -32,6 +34,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "invalid_device" }, { status: 401, headers: DEVICE_CORS });
   }
   const { userId, deviceId } = identity;
+  const admin = createAdminClient();
 
   const gate = rateLimit(`ingest:${deviceId}`, LIMITS.ingest.limit, LIMITS.ingest.windowMs);
   if (!gate.allowed) {
@@ -41,6 +44,26 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // --- entitlement -------------------------------------------------------
+  // Tier is read live rather than trusted from the token, so a downgrade takes
+  // effect on the next sync instead of the next pairing.
+  const [{ data: user }, { data: sourceRow }] = await Promise.all([
+    admin
+      .from("users")
+      .select("tier, academic_calendar, academic_calendar_confirmed_at")
+      .eq("id", userId)
+      .single(),
+    admin.from("users").select("source_prefs").eq("id", userId).maybeSingle(),
+  ]);
+  if (!cleanSourcePrefs(sourceRow?.source_prefs).canvas.enabled) {
+    return NextResponse.json(
+      { error: "source_paused", source: "canvas" },
+      { status: 409, headers: DEVICE_CORS }
+    );
+  }
+  const tier = (user?.tier ?? "free") as Tier;
+  const limits = limitsFor(tier);
+
   const parsed = IngestPayload.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json(
@@ -49,14 +72,87 @@ export async function POST(request: NextRequest) {
     );
   }
   const payload = parsed.data;
-  const admin = createAdminClient();
 
-  // --- entitlement -------------------------------------------------------
-  // Tier is read live rather than trusted from the token, so a downgrade takes
-  // effect on the next sync instead of the next pairing.
-  const { data: user } = await admin.from("users").select("tier").eq("id", userId).single();
-  const tier = (user?.tier ?? "free") as Tier;
-  const limits = limitsFor(tier);
+  // Canvas already sends a durable enrollment-term id and, at many schools,
+  // the exact dates. Keep that identity instead of asking the rail to parse a
+  // label like "Summer 2026" forever.
+  let academicTermId: string | null = null;
+  if (payload.course.term) {
+    const today = new Date();
+    const starts = payload.course.termStartsAt ? new Date(payload.course.termStartsAt) : null;
+    const ends = payload.course.termEndsAt ? new Date(payload.course.termEndsAt) : null;
+    const termStatus =
+      ends && !Number.isNaN(ends.getTime()) && ends < today
+        ? "archived"
+        : starts && !Number.isNaN(starts.getTime()) && starts > today
+          ? "upcoming"
+          : "current";
+
+    let termQuery = admin
+      .from("academic_terms")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("source", "canvas");
+    termQuery = payload.course.termSourceId
+      ? termQuery.eq("source_term_id", payload.course.termSourceId)
+      : termQuery.eq("label", payload.course.term);
+    let { data: existingTerm } = await termQuery.maybeSingle();
+    if (!existingTerm && payload.course.termSourceId) {
+      const fallback = await admin
+        .from("academic_terms")
+        .select("id")
+        .eq("user_id", userId)
+        .eq("source", "canvas")
+        .eq("label", payload.course.term)
+        .maybeSingle();
+      existingTerm = fallback.data;
+    }
+
+    if (termStatus === "current") {
+      let archive = admin
+        .from("academic_terms")
+        .update({ status: "archived" })
+        .eq("user_id", userId)
+        .eq("status", "current");
+      if (existingTerm?.id) archive = archive.neq("id", existingTerm.id);
+      const { error } = await archive;
+      if (error) throw new Error(`could not archive prior term: ${error.message}`);
+    }
+
+    const termRow = {
+      user_id: userId,
+      label: payload.course.term,
+      source: "canvas",
+      source_term_id: payload.course.termSourceId,
+      calendar: user?.academic_calendar ?? null,
+      starts_on: payload.course.termStartsAt?.slice(0, 10) ?? null,
+      ends_on: payload.course.termEndsAt?.slice(0, 10) ?? null,
+      status: termStatus,
+    };
+    const result = existingTerm
+      ? await admin
+          .from("academic_terms")
+          .update(termRow)
+          .eq("id", existingTerm.id)
+          .eq("user_id", userId)
+          .select("id")
+          .single()
+      : await admin.from("academic_terms").insert(termRow).select("id").single();
+    if (result.error || !result.data) {
+      throw new Error(`academic term upsert failed: ${result.error?.message ?? "missing row"}`);
+    }
+    academicTermId = result.data.id as string;
+  }
+
+  // Known Canvas hosts can prefill the profile, but only onboarding confirms
+  // it. Checkout rejects an unconfirmed academic calendar.
+  const inferredCalendar = inferAcademicCalendar(payload.canvasBaseUrl);
+  const profilePatch: Record<string, unknown> = { canvas_base_url: payload.canvasBaseUrl };
+  if (!user?.academic_calendar && inferredCalendar) {
+    profilePatch.academic_calendar = inferredCalendar;
+    profilePatch.academic_calendar_source = "canvas";
+  }
+  await admin.from("users").update(profilePatch).eq("id", userId);
 
   const { data: existingCourse } = await admin
     .from("courses")
@@ -103,6 +199,7 @@ export async function POST(request: NextRequest) {
           name: payload.course.name,
           professor: payload.course.professor,
           term: payload.course.term,
+          academic_term_id: academicTermId,
           canvas_url: payload.course.canvasUrl,
           brain_status: "syncing",
           last_synced_at: new Date().toISOString(),

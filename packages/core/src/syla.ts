@@ -32,6 +32,9 @@ export const SylaCourse = z.object({
   name: z.string(),
   professor: z.string().nullable(),
   term: z.string().nullable(),
+  termSourceId: z.string().nullable().default(null),
+  termStartsAt: z.string().nullable().default(null),
+  termEndsAt: z.string().nullable().default(null),
   canvasUrl: z.string().nullable(),
 });
 export type SylaCourse = z.infer<typeof SylaCourse>;

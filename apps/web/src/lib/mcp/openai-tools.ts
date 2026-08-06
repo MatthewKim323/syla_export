@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { retrieve } from "@/lib/retrieval";
 import { recordStudySignalAsync } from "@/lib/study";
 import { recordRetrievalAsync } from "@/lib/capture";
+import { currentCourseIds } from "@/lib/academic";
 import type { ToolContext } from "@/lib/mcp/tools";
 
 /**
@@ -100,10 +101,13 @@ export const OPENAI_TOOLS = [
       const scoped = (active?.active_course_id as string | null) ?? null;
 
       const query = String(args.query ?? "");
+      const defaultScope = scoped
+        ? [scoped]
+        : await currentCourseIds(createAdminClient(), userId);
       const result = await retrieve({
         userId,
         query,
-        courseIds: scoped ? [scoped] : null,
+        courseIds: defaultScope,
         limit: 10,
       });
 
@@ -120,7 +124,7 @@ export const OPENAI_TOOLS = [
       recordRetrievalAsync({
         userId,
         query,
-        courseIds: scoped ? [scoped] : null,
+        courseIds: defaultScope,
         passages: result.passages,
         debug: result.debug,
       });

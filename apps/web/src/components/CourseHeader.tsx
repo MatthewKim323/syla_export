@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, ExternalLink } from "lucide-react";
+import { ArrowLeft, ExternalLink, MessageSquare } from "lucide-react";
 import { BRAIN_STATUS, courseColor, meaning } from "@syla/core";
 import type { CourseHeader as Header } from "@/lib/course";
 import { timeAgo } from "@/lib/queries";
@@ -17,10 +17,12 @@ import { StatusChip } from "@/components/ui";
 
 const TABS = [
   { segment: "", label: "Overview" },
-  { segment: "lectures", label: "Lectures" },
-  { segment: "materials", label: "Materials" },
   { segment: "work", label: "Work" },
+  { segment: "changes", label: "Changes" },
+  { segment: "materials", label: "Sources" },
 ] as const;
+
+type CourseSection = (typeof TABS)[number]["segment"] | "lectures";
 
 export function CourseHeader({
   course,
@@ -28,7 +30,7 @@ export function CourseHeader({
 }: {
   course: Header;
   /** The tab segment currently open. Empty string is Overview. */
-  active: (typeof TABS)[number]["segment"];
+  active: CourseSection;
 }) {
   const state = meaning(BRAIN_STATUS, course.brainStatus);
   const dot = courseColor(course.id).dot;
@@ -42,7 +44,7 @@ export function CourseHeader({
         <ArrowLeft size={14} /> Courses
       </Link>
 
-      <div className="mt-5 flex items-start justify-between gap-6">
+      <div className="mt-5 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
         <div className="min-w-0">
           <div className="flex items-center gap-2.5">
             <span
@@ -60,16 +62,26 @@ export function CourseHeader({
           </p>
         </div>
 
-        {course.canvasUrl && (
+        <div className="flex shrink-0 items-center gap-3 sm:pt-1.5">
           <a
-            href={course.canvasUrl}
+            href="https://chatgpt.com/"
             target="_blank"
             rel="noreferrer"
-            className="inline-flex shrink-0 items-center gap-1.5 pt-2 text-[13px] text-accent-ink transition hover:text-accent"
+            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-accent px-3 text-[12.5px] font-medium text-on-accent transition hover:bg-accent-ink"
           >
-            Canvas <ExternalLink size={12} />
+            <MessageSquare size={13} /> Open in ChatGPT
           </a>
-        )}
+          {course.canvasUrl && (
+            <a
+              href={course.canvasUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 text-[13px] text-accent-ink transition hover:text-accent"
+            >
+              Canvas <ExternalLink size={12} />
+            </a>
+          )}
+        </div>
       </div>
 
       {/* The reason a Brain is not ready sits under the title, where it is read,
@@ -78,12 +90,12 @@ export function CourseHeader({
         <p className="mt-2 text-[13px] leading-relaxed text-ink-faint">{state.detail}</p>
       )}
 
-      <p className="mt-1 text-[12.5px] text-ink-faint">
-        {course.materials.toLocaleString()} materials · {course.chunks.toLocaleString()} chunks ·
-        synced {timeAgo(course.lastSyncedAt)}
-      </p>
+      <p className="mt-1 text-[12.5px] text-ink-faint">Synced {timeAgo(course.lastSyncedAt)}</p>
 
-      <nav className="mt-6 flex gap-1 border-b border-line" aria-label="Class sections">
+      <nav
+        className="mt-6 flex gap-1 overflow-x-auto border-b border-line"
+        aria-label="Class sections"
+      >
         {TABS.map((tab) => {
           const href = tab.segment ? `/courses/${course.id}/${tab.segment}` : `/courses/${course.id}`;
           const on = tab.segment === active;
@@ -92,7 +104,7 @@ export function CourseHeader({
               key={tab.label}
               href={href}
               aria-current={on ? "page" : undefined}
-              className={`-mb-px border-b-2 px-3 py-2 text-[13.5px] font-medium transition ${
+              className={`-mb-px shrink-0 border-b-2 px-3 py-2 text-[13.5px] font-medium transition ${
                 on
                   ? "border-accent text-ink"
                   : "border-transparent text-ink-soft hover:border-line hover:text-ink"

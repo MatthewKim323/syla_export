@@ -28,7 +28,9 @@ export async function GET() {
 
   const { data: account } = await supabase
     .from("users")
-    .select("id, email, institution, canvas_base_url, tier, created_at")
+    .select(
+      "id, email, institution, institution_unit_id, academic_calendar, academic_calendar_source, academic_calendar_confirmed_at, canvas_base_url, tier, created_at"
+    )
     .eq("auth_user_id", user.id)
     .single();
   if (!account) return NextResponse.json({ error: "no_account" }, { status: 404 });

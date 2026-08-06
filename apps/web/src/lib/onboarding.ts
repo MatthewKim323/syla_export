@@ -27,8 +27,10 @@ export interface OnboardingStep {
 }
 
 export interface Onboarding {
+  profile: OnboardingStep;
   extension: OnboardingStep;
   classes: OnboardingStep;
+  term: OnboardingStep;
   assistant: OnboardingStep;
   firstAnswer: OnboardingStep;
   /**
@@ -59,12 +61,21 @@ function agoLabel(iso: string | null): string {
 export async function loadOnboarding(): Promise<Onboarding> {
   const supabase = await createClient();
 
-  const [devices, courses, grants, activity] = await Promise.all([
+  const [profileRow, devices, courses, termRow, grants, activity] = await Promise.all([
+    supabase
+      .from("users")
+      .select("institution, academic_calendar, academic_calendar_confirmed_at")
+      .maybeSingle(),
     supabase
       .from("devices")
       .select("label, last_seen_at, created_at")
       .order("created_at", { ascending: true }),
     supabase.from("courses").select("id, code, name"),
+    supabase
+      .from("academic_terms")
+      .select("label, ends_on, confirmed_at")
+      .eq("status", "current")
+      .maybeSingle(),
     supabase
       .from("oauth_tokens")
       .select("client_id, created_at, oauth_clients(client_name)")
@@ -81,6 +92,22 @@ export async function loadOnboarding(): Promise<Onboarding> {
   const courseRows = courses.data ?? [];
   const grant = grants.data?.[0] ?? null;
   const first = activity.data?.[0] ?? null;
+  const termData = termRow.data;
+  const profileData = profileRow.data;
+
+  const profile: OnboardingStep = {
+    done: Boolean(
+      profileData?.institution &&
+        profileData?.academic_calendar &&
+        profileData?.academic_calendar_confirmed_at
+    ),
+    detail:
+      profileData?.institution && profileData?.academic_calendar
+        ? `${profileData.institution} · ${
+            profileData.academic_calendar === "quarter" ? "Quarter system" : "Semester system"
+          }`
+        : null,
+  };
 
   // Counted in the database for the reason 0011_course_stats.sql records: a
   // count taken by measuring a fetched array stops going up at a thousand.
@@ -149,6 +176,14 @@ export async function loadOnboarding(): Promise<Onboarding> {
       : null,
   };
 
+  const term: OnboardingStep = {
+    done: Boolean(termData?.ends_on && termData?.confirmed_at),
+    detail:
+      termData?.label && termData?.ends_on
+        ? `${termData.label} · ends ${new Date(`${termData.ends_on}T00:00:00`).toLocaleDateString()}`
+        : null,
+  };
+
   const assistant: OnboardingStep = {
     done: Boolean(grant),
     detail: grant ? `${clientName} · connected ${agoLabel(grant.created_at as string)}` : null,
@@ -164,11 +199,14 @@ export async function loadOnboarding(): Promise<Onboarding> {
   };
 
   return {
+    profile,
     extension,
     classes,
+    term,
     assistant,
     firstAnswer,
     minutesToFirstAnswer,
-    complete: extension.done && classes.done && assistant.done && firstAnswer.done,
+    complete:
+      profile.done && extension.done && classes.done && term.done && assistant.done && firstAnswer.done,
   };
 }

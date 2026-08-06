@@ -1,100 +1,57 @@
 # BILLING
 
-Pro is **$8/month**, set in `packages/core/src/plans.ts` as `PRO_PRICE_CENTS`.
-The checkout session, the upgrade card, and any pricing page all read from
-there, so the number a student sees and the number Stripe charges cannot drift
-apart.
+Syla Pro has three auto-renewing subscription cadences:
 
-## Why $8
+| Plan | Exact Stripe price | Renewal |
+|---|---:|---|
+| Monthly | $7.99 USD | Every month |
+| 3 months | $19.99 USD | Every 3 months |
+| 4 months | $24.99 USD | Every 4 months |
 
-Measured, not guessed. Ingest costs about **$0.34 per two-course corpus**, paid
-the moment someone signs up whether or not they ever convert. Fixed
-infrastructure is about **$45/month**. At a 2% conversion rate:
+Prices are defined once in `packages/core/src/plans.ts`. The browser submits a
+plan key, never a Stripe price id or amount. The server maps that key to an
+environment-specific price id.
 
-| price | break-even | signups needed per semester |
-|---|---|---|
-| $5 | covers ingest, barely | ~880 |
-| $8 | real margin per conversion | ~410 |
+## Entitlement
 
-$8 leaves room for the reranker and embeddings to grow with usage. Free-tier
-users do not get contextual retrieval precisely because giving it to everyone
-moves break-even from $2.45 to $6.62.
+Stripe is canonical for subscription lifecycle. Signed webhook events snapshot
+the current state onto `users` so ingestion and generation gates can perform a
+fast one-row entitlement lookup.
 
-## Setup
+- Checkout never grants Pro.
+- `active`, `trialing`, and `past_due` retain Pro access.
+- `incomplete`, `canceled`, `unpaid`, and expired subscriptions do not.
+- Cancellation at period end retains access through the paid period.
+- `billing_events` records processed Stripe event ids for idempotency and
+  support visibility.
+- Card changes, invoices, plan changes, and cancellation live in Stripe's
+  customer portal.
+- The application passes `STRIPE_PORTAL_CONFIGURATION_ID` explicitly so test
+  and live mode cannot silently use different portal settings.
 
-1. **Create the product** at dashboard.stripe.com → Products.
-   - Recurring, **$8.00 USD monthly**.
-   - Copy the **price** id (`price_...`), not the product id.
+Academic quarter or semester selection remains part of the school profile. It
+does not control which billing cadence a student may choose.
 
-2. **Set the environment variables** in Vercel and in `.env.local`:
+## Webhook events
 
-```bash
-vercel env add STRIPE_SECRET_KEY production      # sk_live_... (sk_test_... first)
-vercel env add STRIPE_PRICE_ID production        # price_...
-vercel env add STRIPE_WEBHOOK_SECRET production  # whsec_..., from step 3
+Configure:
+
+```text
+checkout.session.completed
+customer.subscription.created
+customer.subscription.updated
+customer.subscription.deleted
+invoice.paid
+invoice.payment_failed
 ```
 
-Until all three are set, `billingConfigured()` is false, the API returns 503,
-and the upgrade button says billing is not switched on. Nothing breaks.
+Endpoint:
 
-3. **Add the webhook** at dashboard.stripe.com → Developers → Webhooks:
-
-   - URL: `https://syla-nine.vercel.app/api/billing/webhook`
-   - Events: `customer.subscription.created`, `customer.subscription.updated`,
-     `customer.subscription.deleted`, `checkout.session.completed`
-
-   Copy the signing secret into `STRIPE_WEBHOOK_SECRET`.
-
-4. **Enable the billing portal** at Settings → Billing → Customer portal, with
-   cancellation and payment-method updates on. `/api/billing/portal` sends
-   students there rather than rebuilding cancellation, which is the flow most
-   worth not getting subtly wrong.
-
-## How entitlement is decided
-
-**The webhook is the only thing that grants Pro.** The checkout success
-redirect grants nothing: it is a URL the student's browser visits, so anyone
-who can type it could claim to have paid. `success_url` only sets `upgraded=1`
-for the copy.
-
-Entitlement is derived from the subscription's own `status` on every event,
-never inferred from the event type. Stripe delivers events out of order and
-more than once, so "subscription.updated means active" is wrong often enough to
-matter. Reading status off the object is order-independent and idempotent for
-free.
-
-| Stripe status | tier | why |
-|---|---|---|
-| `active`, `trialing` | pro | |
-| `past_due` | **pro** | a card that failed on Tuesday is usually a card that expired, not a student who left. Stripe retries; access ends when it gives up. The UI says payment failed. |
-| `unpaid` | free | Stripe has stopped retrying |
-| `canceled`, `incomplete` | free | |
-
-An event whose customer matches no account returns **500 on purpose**, so
-Stripe keeps retrying. A paying customer matched to nobody is a support case,
-and a 200 would make Stripe stop telling us.
-
-## Verified
-
-`customer.subscription.*` events are exercised against the running server with
-real Stripe signatures, on a synthetic account:
-
-- unsigned, wrong-secret, and tampered bodies are all rejected with 400, and
-  none of them changes a tier
-- an active subscription grants Pro and records the period end
-- replaying the same event is idempotent
-- `past_due` keeps Pro and records the status
-- `unpaid` and `canceled` remove it
-- an unmatched customer returns 500
-
-## Manual overrides
-
-For the founders beta, flipping someone to Pro by hand is still fine:
-
-```sql
-update users set tier = 'pro', tier_updated_at = now() where email = '...';
+```text
+https://usesyla.app/api/billing/webhook
 ```
 
-A manual tier is overwritten the next time a webhook arrives for that account.
-That only happens if they also have a Stripe subscription, so hand-granted
-accounts stay hand-granted.
+The portal configuration must allow payment method updates, invoice history,
+price changes between the three Syla Pro cadences, and cancellation at the end
+of the current paid period. Its privacy and terms links point to the public Syla
+policies.

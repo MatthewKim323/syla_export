@@ -110,7 +110,15 @@ export const RawCourse = z
     id,
     name: z.string().nullish(),
     course_code: z.string().nullish(),
-    term: z.object({ name: z.string().nullish() }).nullish(),
+    enrollment_term_id: id.nullish(),
+    term: z
+      .object({
+        id: id.nullish(),
+        name: z.string().nullish(),
+        start_at: maybeString,
+        end_at: maybeString,
+      })
+      .nullish(),
     teachers: z.array(z.object({ display_name: z.string().nullish() })).nullish(),
     syllabus_body: z.string().nullish(),
     // Canvas omits access_restricted_by_date entirely on normal courses.
@@ -196,6 +204,9 @@ export function normalizeCourse(raw: RawCourse, baseUrl: string): SylaCourse {
     name: raw.name ?? raw.course_code ?? `Course ${raw.id}`,
     professor: raw.teachers?.[0]?.display_name ?? null,
     term: raw.term?.name ?? null,
+    termSourceId: raw.term?.id ?? raw.enrollment_term_id ?? null,
+    termStartsAt: raw.term?.start_at ?? null,
+    termEndsAt: raw.term?.end_at ?? null,
     canvasUrl: `${baseUrl.replace(/\/$/, "")}/courses/${raw.id}`,
   };
 }

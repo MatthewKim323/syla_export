@@ -1,122 +1,131 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type Stripe from "stripe";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { entitlesPro, stripe, toStatus } from "@/lib/stripe";
+import { entitlesPro, planForPriceId, stripe, toStatus } from "@/lib/stripe";
 
-/**
- * Stripe webhook. The only thing that grants or removes Pro.
- *
- * Deliberately not driven by the checkout success redirect. That redirect is a
- * URL the student's browser visits, so anyone who can type it can claim to
- * have paid. The webhook is signed by Stripe and is the only trustworthy
- * signal, which is why success_url only says "upgraded=1" for the copy and
- * grants nothing.
- *
- * Entitlement is derived from the subscription's own status on every event
- * rather than inferred from the event type. Stripe delivers events out of
- * order and more than once, so "subscription.updated means active" is wrong
- * often enough to matter; reading status off the object is order-independent
- * and naturally idempotent.
- */
-
-// The signature is computed over the exact bytes Stripe sent. Any parsing or
-// re-serialising before verification breaks it.
 export const runtime = "nodejs";
 
-async function applySubscription(subscription: Stripe.Subscription) {
-  const admin = createAdminClient();
+async function applySubscription(subscription: Stripe.Subscription): Promise<string> {
+  const item = subscription.items.data[0];
+  if (!item || subscription.items.data.length !== 1) {
+    throw new Error(`subscription ${subscription.id} must contain exactly one price`);
+  }
+
+  const plan = planForPriceId(item.price.id);
+  if (!plan) throw new Error(`subscription ${subscription.id} contains an unknown price`);
+  if (
+    item.price.currency !== "usd" ||
+    item.price.unit_amount !== plan.priceCents ||
+    item.price.recurring?.interval !== "month" ||
+    item.price.recurring.interval_count !== plan.intervalMonths
+  ) {
+    throw new Error(`subscription ${subscription.id} price does not match ${plan.id}`);
+  }
 
   const status = toStatus(subscription.status);
-  const tier = entitlesPro(status) ? "pro" : "free";
-
-  // The user id travels on the subscription's metadata, set at checkout. The
-  // customer id is the fallback for a subscription created any other way, such
-  // as by hand in the Stripe dashboard.
-  const sylaUserId = subscription.metadata?.sylaUserId;
   const customerId =
-    typeof subscription.customer === "string" ? subscription.customer : subscription.customer.id;
-
-  const periodEnd = (subscription as unknown as { current_period_end?: number })
-    .current_period_end;
-
+    typeof subscription.customer === "string"
+      ? subscription.customer
+      : subscription.customer.id;
+  const sylaUserId = subscription.metadata?.sylaUserId;
+  const admin = createAdminClient();
   const patch = {
-    tier,
+    tier: entitlesPro(status) ? "pro" : "free",
     subscription_status: status,
     tier_updated_at: new Date().toISOString(),
     billing_customer_id: customerId,
-    current_period_end: periodEnd ? new Date(periodEnd * 1000).toISOString() : null,
+    billing_subscription_id: subscription.id,
+    billing_price_id: item.price.id,
+    billing_interval_months: plan.intervalMonths,
+    subscription_cancel_at_period_end: subscription.cancel_at_period_end,
+    current_period_end: item.current_period_end
+      ? new Date(item.current_period_end * 1000).toISOString()
+      : null,
   };
 
   const query = admin.from("users").update(patch);
   const { data, error } = sylaUserId
     ? await query.eq("id", sylaUserId).select("id")
     : await query.eq("billing_customer_id", customerId).select("id");
-
   if (error) throw new Error(`could not apply subscription: ${error.message}`);
-  if (!data?.length) {
-    // Loud rather than silent: a paying customer matched to no account is a
-    // support case, and returning 200 here would let Stripe stop retrying.
+  const userId = data?.[0]?.id as string | undefined;
+  if (!userId) {
     throw new Error(
-      `no account matched subscription ${subscription.id} (customer ${customerId}, metadata ${sylaUserId ?? "none"})`
+      `no account matched subscription ${subscription.id} for customer ${customerId}`
     );
   }
+  return userId;
+}
+
+async function applyInvoice(invoice: Stripe.Invoice): Promise<string | null> {
+  const reference = invoice.parent?.subscription_details?.subscription;
+  if (!reference) return null;
+  const subscription =
+    typeof reference === "string" ? await stripe().subscriptions.retrieve(reference) : reference;
+  return applySubscription(subscription);
 }
 
 export async function POST(request: NextRequest) {
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
-  if (!secret) {
-    return NextResponse.json({ error: "webhook_not_configured" }, { status: 503 });
-  }
-
+  if (!secret) return NextResponse.json({ error: "webhook_not_configured" }, { status: 503 });
   const signature = request.headers.get("stripe-signature");
-  if (!signature) {
-    return NextResponse.json({ error: "missing_signature" }, { status: 400 });
-  }
+  if (!signature) return NextResponse.json({ error: "missing_signature" }, { status: 400 });
 
   const raw = await request.text();
-
   let event: Stripe.Event;
   try {
     event = await stripe().webhooks.constructEventAsync(raw, signature, secret);
-  } catch (e) {
-    // An unverified body is not a Stripe event. 400 so Stripe does not retry
-    // something that will never verify.
-    return NextResponse.json({ error: `invalid_signature: ${(e as Error).message}` }, { status: 400 });
+  } catch (error) {
+    return NextResponse.json(
+      { error: `invalid_signature: ${(error as Error).message}` },
+      { status: 400 }
+    );
   }
 
+  const admin = createAdminClient();
+  const { count } = await admin
+    .from("billing_events")
+    .select("id", { count: "exact", head: true })
+    .eq("id", event.id);
+  if ((count ?? 0) > 0) return NextResponse.json({ received: true, replay: true });
+
+  let userId: string | null = null;
   try {
     switch (event.type) {
       case "customer.subscription.created":
       case "customer.subscription.updated":
       case "customer.subscription.deleted":
-        await applySubscription(event.data.object as Stripe.Subscription);
+        userId = await applySubscription(event.data.object as Stripe.Subscription);
         break;
-
       case "checkout.session.completed": {
-        // The subscription object is what carries status, so fetch it rather
-        // than assuming a completed checkout means an active subscription. It
-        // does not when the payment method requires further action.
         const session = event.data.object as Stripe.Checkout.Session;
-        if (session.subscription) {
-          const id =
-            typeof session.subscription === "string"
-              ? session.subscription
-              : session.subscription.id;
-          await applySubscription(await stripe().subscriptions.retrieve(id));
+        const reference = session.subscription;
+        if (reference) {
+          const subscription =
+            typeof reference === "string"
+              ? await stripe().subscriptions.retrieve(reference)
+              : reference;
+          userId = await applySubscription(subscription);
         }
         break;
       }
-
+      case "invoice.paid":
+      case "invoice.payment_failed":
+        userId = await applyInvoice(event.data.object as Stripe.Invoice);
+        break;
       default:
-        // Everything else is acknowledged and ignored. Returning an error for
-        // unhandled types makes Stripe retry events we will never act on.
         break;
     }
-  } catch (e) {
-    // 500 so Stripe retries. Swallowing this would leave a student who paid
-    // sitting on the free tier with no record of why.
-    console.error("[billing] webhook failed", event.type, e);
-    return NextResponse.json({ error: (e as Error).message }, { status: 500 });
+
+    const { error } = await admin.from("billing_events").insert({
+      id: event.id,
+      event_type: event.type,
+      user_id: userId,
+    });
+    if (error && error.code !== "23505") throw error;
+  } catch (error) {
+    console.error("[billing] webhook failed", event.type, error);
+    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
   }
 
   return NextResponse.json({ received: true });

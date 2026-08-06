@@ -241,6 +241,9 @@
         name: raw.name ?? raw.course_code ?? `Course ${courseId}`,
         professor: raw.teachers?.[0]?.display_name ?? null,
         term: raw.term?.name ?? null,
+        termSourceId: String(raw.term?.id ?? raw.enrollment_term_id ?? "") || null,
+        termStartsAt: raw.term?.start_at ?? null,
+        termEndsAt: raw.term?.end_at ?? null,
         canvasUrl: `${ORIGIN}/courses/${courseId}`,
       },
       assignments: (assignments ?? []).map((a) => ({

@@ -16,7 +16,9 @@ export async function GET() {
 
   const { data: row } = await supabase
     .from("users")
-    .select("id, email, tier, subscription_status, current_period_end")
+    .select(
+      "id, email, institution, academic_calendar, academic_calendar_confirmed_at, tier, subscription_status, current_period_end"
+    )
     .eq("auth_user_id", user.id)
     .single();
 
@@ -33,6 +35,9 @@ export async function GET() {
 
   return NextResponse.json({
     email: row.email,
+    institution: row.institution,
+    academicCalendar: row.academic_calendar,
+    academicCalendarConfirmedAt: row.academic_calendar_confirmed_at,
     tier,
     subscriptionStatus: row.subscription_status,
     currentPeriodEnd: row.current_period_end,

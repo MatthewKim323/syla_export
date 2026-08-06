@@ -84,12 +84,13 @@ export interface SemesterPlan {
  */
 export async function loadSemesterPlan(options: {
   userId: string;
+  courseIds?: string[] | null;
   horizonDays?: number;
   now?: Date;
 }): Promise<SemesterPlan> {
-  const { userId, horizonDays = 14, now = new Date() } = options;
+  const { userId, courseIds = null, horizonDays = 14, now = new Date() } = options;
 
-  const items = weighItems(await loadItems(userId));
+  const items = weighItems(await loadItems(userId, courseIds));
   const days = upcomingByDay(items, now, horizonDays);
   const analysis = analyzeWorkload(items, now);
 

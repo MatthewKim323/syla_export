@@ -1,5 +1,6 @@
 import "server-only";
 import {
+  type AcademicCalendar,
   LectureNote,
   NotePrefs,
   limitsFor,
@@ -13,6 +14,7 @@ import {
 } from "@syla/core";
 import { createClient } from "@/lib/supabase/server";
 import { loadStudyProfile } from "@/lib/study";
+import { cleanSourcePrefs } from "@/lib/source-prefs";
 
 /**
  * Server-side reads for the control plane.
@@ -34,6 +36,20 @@ export interface Account {
   accessStatus: "pending" | "approved" | "denied";
   /** How this student wants notes rendered. Applied at render, never at generation. */
   notePrefs: NotePrefs;
+  institution: string | null;
+  institutionUnitId: number | null;
+  canvasBaseUrl: string | null;
+  academicCalendar: AcademicCalendar | null;
+  academicCalendarConfirmedAt: string | null;
+  currentPeriodEnd: string | null;
+  changesSeenAt: string | null;
+  subscription: {
+    status: string;
+    priceId: string;
+    intervalMonths: 1 | 3 | 4;
+    currentPeriodEnd: string | null;
+    cancelAtPeriodEnd: boolean;
+  } | null;
 }
 
 export interface CourseRow {
@@ -48,6 +64,33 @@ export interface CourseRow {
   artifactCount: number;
   chunkCount: number;
   nextDue: { title: string; dueAt: string } | null;
+}
+
+export interface AcademicTermRow {
+  id: string;
+  label: string;
+  calendar: AcademicCalendar | null;
+  startsOn: string | null;
+  endsOn: string | null;
+  status: "upcoming" | "current" | "archived";
+}
+
+export async function getCurrentTerm(): Promise<AcademicTermRow | null> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("academic_terms")
+    .select("id, label, calendar, starts_on, ends_on, status")
+    .eq("status", "current")
+    .maybeSingle();
+  if (!data) return null;
+  return {
+    id: data.id as string,
+    label: data.label as string,
+    calendar: data.calendar as AcademicCalendar | null,
+    startsOn: data.starts_on as string | null,
+    endsOn: data.ends_on as string | null,
+    status: data.status as AcademicTermRow["status"],
+  };
 }
 
 export interface DeviceRow {
@@ -66,7 +109,9 @@ export async function getAccount(): Promise<Account | null> {
 
   const { data } = await supabase
     .from("users")
-    .select("id, email, tier, subscription_status, access_status, note_prefs")
+    .select(
+      "id, email, institution, institution_unit_id, canvas_base_url, academic_calendar, academic_calendar_confirmed_at, tier, subscription_status, current_period_end, changes_seen_at, access_status, note_prefs, billing_subscription_id, billing_price_id, billing_interval_months, subscription_cancel_at_period_end"
+    )
     .eq("auth_user_id", user.id)
     .single();
 
@@ -82,6 +127,154 @@ export async function getAccount(): Promise<Account | null> {
     // Parsed rather than trusted: a column written by an older client should
     // fall back to defaults, not render an unrecognised layer as blank.
     notePrefs: NotePrefs.parse(data.note_prefs ?? {}),
+    institution: data.institution as string | null,
+    institutionUnitId: data.institution_unit_id as number | null,
+    canvasBaseUrl: data.canvas_base_url as string | null,
+    academicCalendar: data.academic_calendar as AcademicCalendar | null,
+    academicCalendarConfirmedAt: data.academic_calendar_confirmed_at as string | null,
+    currentPeriodEnd: data.current_period_end as string | null,
+    changesSeenAt: data.changes_seen_at as string | null,
+    subscription:
+      data.billing_subscription_id && data.billing_price_id && data.billing_interval_months
+        ? {
+            status: data.subscription_status as string,
+            priceId: data.billing_price_id as string,
+            intervalMonths: data.billing_interval_months as 1 | 3 | 4,
+            currentPeriodEnd: data.current_period_end as string | null,
+            cancelAtPeriodEnd: Boolean(data.subscription_cancel_at_period_end),
+          }
+        : null,
+  };
+}
+
+export interface ShellCourse {
+  id: string;
+  code: string | null;
+  name: string;
+  unreadChanges: number;
+  needsRepair: boolean;
+}
+
+export interface ShellTerm {
+  id: string | null;
+  label: string;
+  courses: ShellCourse[];
+}
+
+export interface AppShell {
+  calendarLabel: "Quarter" | "Semester" | "Term";
+  currentTerm: ShellTerm | null;
+  previousTerms: ShellTerm[];
+  unreadChanges: number;
+  chatgptConnected: boolean;
+}
+
+/** Compact navigation read model. No lecture or source rows enter the shell. */
+export async function getAppShell(account: Account): Promise<AppShell> {
+  const supabase = await createClient();
+  const [{ data: terms }, { data: courses }, assistants] = await Promise.all([
+    supabase
+      .from("academic_terms")
+      .select("id, label, status, starts_on, ends_on")
+      .order("starts_on", { ascending: false, nullsFirst: false }),
+    supabase
+      .from("courses")
+      .select("id, code, name, term, academic_term_id, brain_status")
+      .order("code", { ascending: true }),
+    getAssistantConnections(),
+  ]);
+
+  const currentRow = (terms ?? []).find((term) => term.status === "current") ?? null;
+  const fallbackLabel = [...new Set((courses ?? []).map((course) => course.term).filter(Boolean))]
+    .sort((a, b) => termRank(b as string) - termRank(a as string))[0] as string | undefined;
+  const currentIds = new Set(
+    (courses ?? [])
+      .filter((course) =>
+        currentRow
+          ? course.academic_term_id === currentRow.id
+          : fallbackLabel
+            ? course.term === fallbackLabel
+            : true
+      )
+      .map((course) => course.id as string)
+  );
+
+  const { loadChangeDigest } = await import("@/lib/changes");
+  const digest = await loadChangeDigest({
+    userId: account.id,
+    days: Math.min(account.limits.changeHistoryDays, 30),
+    courseIds: currentIds.size ? [...currentIds] : null,
+  }).catch(() => null);
+  const unreadEvents = (digest?.events ?? []).filter(
+    (event) =>
+      event.salience >= 0.35 &&
+      (!account.changesSeenAt || event.detectedAt > account.changesSeenAt)
+  );
+  const unreadByCourse = new Map<string, number>();
+  for (const event of unreadEvents) {
+    unreadByCourse.set(event.courseId, (unreadByCourse.get(event.courseId) ?? 0) + 1);
+  }
+
+  const toCourse = (course: NonNullable<typeof courses>[number]): ShellCourse => ({
+    id: course.id as string,
+    code: course.code as string | null,
+    name: course.name as string,
+    unreadChanges: unreadByCourse.get(course.id as string) ?? 0,
+    needsRepair: course.brain_status === "error",
+  });
+
+  const currentCourses = (courses ?? []).filter((course) => currentIds.has(course.id as string));
+  const currentTerm = currentCourses.length
+    ? {
+        id: (currentRow?.id as string | undefined) ?? null,
+        label: (currentRow?.label as string | undefined) ?? fallbackLabel ?? "Current term",
+        courses: currentCourses.map(toCourse),
+      }
+    : null;
+
+  const previousTerms: ShellTerm[] = (terms ?? [])
+    .filter((term) => term.id !== currentRow?.id)
+    .map((term) => ({
+      id: term.id as string,
+      label: term.label as string,
+      courses: (courses ?? [])
+        .filter((course) => course.academic_term_id === term.id)
+        .map(toCourse),
+    }))
+    .filter((term) => term.courses.length > 0);
+
+  const attached = new Set(
+    [...(currentTerm?.courses ?? []), ...previousTerms.flatMap((term) => term.courses)].map(
+      (course) => course.id
+    )
+  );
+  const legacyPrevious = (courses ?? []).filter(
+    (course) => !attached.has(course.id as string) && !currentIds.has(course.id as string)
+  );
+  const legacyGroups = new Map<string, ShellCourse[]>();
+  for (const course of legacyPrevious) {
+    const label = (course.term as string | null) ?? "Earlier courses";
+    const group = legacyGroups.get(label) ?? [];
+    group.push(toCourse(course));
+    legacyGroups.set(label, group);
+  }
+  for (const [label, groupedCourses] of legacyGroups) {
+    previousTerms.push({ id: null, label, courses: groupedCourses });
+  }
+
+  return {
+    calendarLabel:
+      account.academicCalendar === "quarter"
+        ? "Quarter"
+        : account.academicCalendar === "semester"
+          ? "Semester"
+          : "Term",
+    currentTerm,
+    previousTerms,
+    unreadChanges: unreadEvents.length,
+    chatgptConnected: assistants.some((assistant) =>
+      /chatgpt|openai/i.test(assistant.name)
+    ),
   };
 }
 
@@ -242,7 +435,7 @@ export interface AssistantConnection {
  * Assistants currently holding a live OAuth token.
  *
  * Grouped by client rather than listed per token: a student thinks in terms of
- * "Claude is connected", not "Claude holds one access and one refresh token,
+ * "ChatGPT is connected", not "ChatGPT holds one access and one refresh token,
  * and rotated twice this week".
  */
 export async function getAssistantConnections(): Promise<AssistantConnection[]> {
@@ -608,10 +801,10 @@ export async function getSyncRuns(courseId: string, limit = 6): Promise<SyncRunR
 // Connections
 // ---------------------------------------------------------------------------
 
-export type IntegrationState = "connected" | "partial" | "available" | "planned";
+export type IntegrationState = "connected" | "paused" | "partial" | "available";
 
 export interface Integration {
-  key: "canvas" | "chatgpt" | "claude" | "gmail" | "drive";
+  key: "canvas" | "chatgpt";
   name: string;
   state: IntegrationState;
   /** What it is, in the student's terms. */
@@ -622,6 +815,8 @@ export interface Integration {
 
 export interface ConnectionsView {
   integrations: Integration[];
+  /** Account-wide switch. Off pauses future ingestion and keeps existing state. */
+  canvasEnabled: boolean;
   /** Appearance of the pill, editable here. */
   panel: { accent?: string; position?: string; collapsed?: string };
   /**
@@ -632,6 +827,7 @@ export interface ConnectionsView {
    * A settings page that collapses those two lies about one of them.
    */
   pillEnabled: boolean | null;
+  problems: { courseId: string | null; label: string; detail: string }[];
 }
 
 /**
@@ -645,15 +841,34 @@ export interface ConnectionsView {
 export async function getConnectionsView(): Promise<ConnectionsView> {
   const supabase = await createClient();
 
-  const [account, devices, assistants, { data: row }, { count: courseCount }] = await Promise.all([
-    getAccount(),
-    getDevices(),
-    getAssistantConnections(),
-    supabase.from("users").select("panel_prefs").eq("auth_user_id", (await supabase.auth.getUser()).data.user?.id ?? "").maybeSingle(),
-    supabase.from("courses").select("id", { count: "exact", head: true }),
-  ]);
+  const authUserId = (await supabase.auth.getUser()).data.user?.id ?? "";
+  const [devices, assistants, { data: panelRow }, { data: sourceRow }, { count: courseCount }, { data: failedCourses }, { data: failedRuns }] =
+    await Promise.all([
+      getDevices(),
+      getAssistantConnections(),
+      supabase
+        .from("users")
+        .select("panel_prefs")
+        .eq("auth_user_id", authUserId)
+        .maybeSingle(),
+      supabase
+        .from("users")
+        .select("source_prefs")
+        .eq("auth_user_id", authUserId)
+        .maybeSingle(),
+      supabase.from("courses").select("id", { count: "exact", head: true }),
+      supabase.from("courses").select("id, code, name").eq("brain_status", "error"),
+      supabase
+        .from("sync_runs")
+        .select("course_id, error, started_at, courses(code, name)")
+        .eq("status", "failed")
+        .order("started_at", { ascending: false })
+        .limit(5),
+    ]);
 
-  const prefs = (row?.panel_prefs ?? {}) as Record<string, string>;
+  const prefs = (panelRow?.panel_prefs ?? {}) as Record<string, string>;
+  const sourcePrefs = cleanSourcePrefs(sourceRow?.source_prefs);
+  const canvasEnabled = sourcePrefs.canvas.enabled;
   const pillEnabled = prefs.pillEnabled === "on" ? true : prefs.pillEnabled === "off" ? false : null;
 
   // Assistants identify themselves at OAuth registration, so a connection can
@@ -661,7 +876,6 @@ export async function getConnectionsView(): Promise<ConnectionsView> {
   const named = (needle: string) =>
     assistants.find((a) => a.name.toLowerCase().includes(needle)) ?? null;
   const chatgpt = named("chatgpt") ?? named("openai");
-  const claude = named("claude") ?? named("anthropic");
 
   const lastSync = devices
     .map((d) => d.lastSeenAt)
@@ -673,8 +887,8 @@ export async function getConnectionsView(): Promise<ConnectionsView> {
     {
       key: "canvas",
       name: "Canvas",
-      state: devices.length ? "connected" : "available",
-      blurb: "Read through the session in your own browser, so Syla never sees your password.",
+      state: devices.length ? (canvasEnabled ? "connected" : "paused") : "available",
+      blurb: "Courses, deadlines, grades, files, and professor announcements.",
       detail: devices.length
         ? `${courseCount ?? 0} ${courseCount === 1 ? "course" : "courses"} · ${devices.length} ${devices.length === 1 ? "browser" : "browsers"} · last active ${timeAgo(lastSync)}`
         : null,
@@ -684,36 +898,38 @@ export async function getConnectionsView(): Promise<ConnectionsView> {
       name: "ChatGPT",
       // Partial is the honest state when the connector works but the pill does
       // not, because those are two different things a student may want.
-      state: chatgpt ? (pillEnabled ? "connected" : "partial") : "available",
+      state:
+        chatgpt && pillEnabled
+          ? "connected"
+          : chatgpt || pillEnabled === true
+            ? "partial"
+            : "available",
       blurb: "Ask about your classes in ChatGPT, and see them in a pill on the page.",
       detail: chatgpt
         ? `Connected ${timeAgo(chatgpt.connectedAt)}${chatgpt.lastUsedAt ? ` · last asked ${timeAgo(chatgpt.lastUsedAt)}` : ""}`
         : null,
     },
-    {
-      key: "claude",
-      name: "Claude",
-      state: claude ? "connected" : "available",
-      blurb: "Ask about your classes in Claude, with the same access ChatGPT has.",
-      detail: claude
-        ? `Connected ${timeAgo(claude.connectedAt)}${claude.lastUsedAt ? ` · last asked ${timeAgo(claude.lastUsedAt)}` : ""}`
-        : null,
-    },
-    {
-      key: "gmail",
-      name: "Gmail",
-      state: "planned",
-      blurb: "Professor emails and course announcements that never reach Canvas.",
-      detail: null,
-    },
-    {
-      key: "drive",
-      name: "Drive",
-      state: "planned",
-      blurb: "Shared notes, study guides, and anything a class keeps outside its LMS.",
-      detail: null,
-    },
   ];
 
-  return { integrations, panel: prefs, pillEnabled };
+  const problems = new Map<string, { courseId: string | null; label: string; detail: string }>();
+  for (const course of failedCourses ?? []) {
+    problems.set(`course:${course.id}`, {
+      courseId: course.id as string,
+      label: (course.code as string | null) ?? (course.name as string),
+      detail: "Course indexing failed. Reconnect Canvas and run a fresh sync.",
+    });
+  }
+  for (const run of failedRuns ?? []) {
+    const joined = run.courses as unknown;
+    const course = Array.isArray(joined)
+      ? (joined[0] as { code?: string; name?: string } | undefined)
+      : (joined as { code?: string; name?: string } | null);
+    problems.set(`run:${run.course_id ?? run.started_at}`, {
+      courseId: (run.course_id as string | null) ?? null,
+      label: course?.code ?? course?.name ?? "Canvas sync",
+      detail: (run.error as string | null) ?? "The latest sync failed before it completed.",
+    });
+  }
+
+  return { integrations, canvasEnabled, panel: prefs, pillEnabled, problems: [...problems.values()] };
 }

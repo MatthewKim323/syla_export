@@ -24,7 +24,7 @@ export interface PlanLimits {
   maxFileMb: number;
   /** How many assistants (Claude, ChatGPT, ...) can hold a live connection. */
   llmIntegrations: number;
-  /** Cross-course semester questions. The clearest free/paid line. */
+  /** Cross-course term questions. The clearest free/paid line. */
   crossCourseIntelligence: boolean;
   /** Persistent learning memory across conversations and models. */
   learningMemory: boolean;
@@ -64,7 +64,7 @@ export interface PlanLimits {
 
 export const PLANS: Record<Tier, PlanLimits> = {
   free: {
-    activeCourses: 2,
+    activeCourses: 1,
     minSyncIntervalMinutes: 720, // twice a day
     maxArtifactsPerCourse: 60,
     maxFileMb: 20,
@@ -73,8 +73,8 @@ export const PLANS: Record<Tier, PlanLimits> = {
     learningMemory: false,
     changeHistoryDays: 14,
     contextualRetrieval: false,
-    notesPerMonth: 20,
-    noteHistory: 25,
+    notesPerMonth: 4,
+    noteHistory: 3,
     fusedNotes: false,
   },
   pro: {
@@ -107,23 +107,41 @@ export const PLANS: Record<Tier, PlanLimits> = {
   },
 };
 
-/**
- * Pro, in US cents per month.
- *
- * Chosen from measured unit economics rather than from a feeling. Ingest costs
- * about $0.34 per two-course corpus and is paid the moment someone signs up,
- * whether or not they ever convert. At a 2% conversion rate:
- *
- *   $5   covers the ingest of the 98 who never pay, barely, on top of ~$45/mo
- *        fixed infrastructure. Needs roughly 880 signups a semester to break
- *        even, which is most of a large lecture course.
- *   $8   leaves real margin per converted student and room for the reranker
- *        and embeddings to grow with usage.
- *
- * The price the student sees lives here so the checkout session, the upgrade
- * copy, and any pricing page cannot drift apart.
- */
-export const PRO_PRICE_CENTS = 800;
+export type BillingPlan = "monthly" | "three_month" | "four_month";
+
+export interface SubscriptionPlan {
+  id: BillingPlan;
+  label: string;
+  intervalMonths: 1 | 3 | 4;
+  priceCents: number;
+}
+
+/** Exact Stripe catalog prices. Product copy must read these rather than round. */
+export const SUBSCRIPTION_PLANS: Record<BillingPlan, SubscriptionPlan> = {
+  monthly: { id: "monthly", label: "Monthly", intervalMonths: 1, priceCents: 799 },
+  three_month: {
+    id: "three_month",
+    label: "3 months",
+    intervalMonths: 3,
+    priceCents: 1999,
+  },
+  four_month: {
+    id: "four_month",
+    label: "4 months",
+    intervalMonths: 4,
+    priceCents: 2499,
+  },
+};
+
+export const PRO_PRICE_CENTS = SUBSCRIPTION_PLANS.monthly.priceCents;
+
+export function subscriptionPlan(id: BillingPlan): SubscriptionPlan {
+  return SUBSCRIPTION_PLANS[id];
+}
+
+export function subscriptionPlanForInterval(months: number | null): SubscriptionPlan | null {
+  return Object.values(SUBSCRIPTION_PLANS).find((plan) => plan.intervalMonths === months) ?? null;
+}
 
 /**
  * Plus, in US cents per month. Not yet set.

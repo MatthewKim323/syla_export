@@ -66,7 +66,15 @@ function Row({ event }: { event: ChangeEvent }) {
   );
 }
 
-export function ChangeFeed({ digest }: { digest: ChangeDigest }) {
+export function ChangeFeed({
+  digest,
+  limit = 8,
+  moreHref = "/changes",
+}: {
+  digest: ChangeDigest;
+  limit?: number;
+  moreHref?: string | null;
+}) {
   if (!digest.events.length) {
     return (
       <div className="card px-5 py-4">
@@ -85,7 +93,7 @@ export function ChangeFeed({ digest }: { digest: ChangeDigest }) {
         <p className="mb-3 text-[14px] text-ink-soft">{digest.headline}</p>
       )}
       <div className="card divide-y divide-[var(--color-line-soft)] p-1">
-        {digest.events.slice(0, 8).map((e, i) => (
+        {digest.events.slice(0, limit).map((e, i) => (
           <Row key={`${e.entityId ?? e.entityTitle}-${e.kind}-${i}`} event={e} />
         ))}
       </div>
@@ -95,9 +103,9 @@ export function ChangeFeed({ digest }: { digest: ChangeDigest }) {
           reworded instructions.
         </p>
       )}
-      {digest.events.length > 8 && (
-        <Link href="/courses" className="mt-2 inline-block px-1 text-[12.5px] text-accent-ink hover:text-accent">
-          {digest.events.length - 8} more
+      {moreHref && digest.events.length > limit && (
+        <Link href={moreHref} className="mt-2 inline-block px-1 text-[12.5px] text-accent-ink hover:text-accent">
+          {digest.events.length - limit} more
         </Link>
       )}
     </>

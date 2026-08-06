@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { billingConfigured, stripe } from "@/lib/stripe";
+import { billingConfigured, portalConfigurationId, stripe } from "@/lib/stripe";
 
 /**
  * Send the student to Stripe's billing portal.
@@ -11,7 +11,7 @@ import { billingConfigured, stripe } from "@/lib/stripe";
  * subtly wrong is how a subscription outlives the person who cancelled it.
  */
 export async function POST(request: NextRequest) {
-  if (!billingConfigured()) {
+  if (!billingConfigured() || !process.env.STRIPE_PORTAL_CONFIGURATION_ID) {
     return NextResponse.json({ error: "billing_not_configured" }, { status: 503 });
   }
 
@@ -36,11 +36,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "no_subscription" }, { status: 404 });
   }
 
-  const origin = request.headers.get("origin") ?? new URL(request.url).origin;
-  const session = await stripe().billingPortal.sessions.create({
-    customer: customerId,
-    return_url: `${origin}/connections`,
-  });
-
-  return NextResponse.json({ url: session.url });
+  try {
+    const session = await stripe().billingPortal.sessions.create({
+      customer: customerId,
+      configuration: portalConfigurationId(),
+      return_url: `${new URL(request.url).origin}/settings/plan`,
+    });
+    return NextResponse.json({ url: session.url });
+  } catch (error) {
+    console.error("[billing] portal failed", error);
+    return NextResponse.json({ error: "portal_failed" }, { status: 502 });
+  }
 }

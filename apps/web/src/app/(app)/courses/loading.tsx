@@ -18,7 +18,7 @@ export default function Loading() {
         </h1>
         <p className="mt-2 text-[15px] text-ink-soft">
           Every course keeps its own persistent context. Retrieval is scoped to one course unless
-          you deliberately ask across the semester.
+          you deliberately ask across the current term.
         </p>
 
         <div className="mt-7">

@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Activity, BookOpen, ClipboardList, FileText, LayoutGrid, Plug, Search, Settings } from "lucide-react";
-import type { RailTerm } from "@/lib/queries";
+import { Bell, BookOpen, ClipboardList, FileText, LayoutGrid, MessageSquare, Plug, Search, Settings } from "lucide-react";
+import type { AppShell } from "@/lib/queries";
 import type { PaletteHit } from "@/app/api/palette/route";
 
 /**
@@ -30,19 +30,11 @@ type Item = {
   group: string;
 };
 
-const DESTINATIONS: Item[] = [
-  { id: "d-semester", title: "Semester", href: "/home", icon: LayoutGrid, group: "Go to" },
-  { id: "d-courses", title: "Courses", href: "/courses", icon: BookOpen, group: "Go to" },
-  { id: "d-health", title: "Health", href: "/health", icon: Activity, group: "Go to" },
-  { id: "d-connections", title: "Connections", href: "/connections", icon: Plug, group: "Go to" },
-  { id: "d-settings", title: "Settings", href: "/settings", icon: Settings, group: "Go to" },
-];
-
 function match(haystack: string, needle: string): boolean {
   return haystack.toLowerCase().includes(needle.toLowerCase());
 }
 
-export function Palette({ terms }: { terms: RailTerm[] }) {
+export function Palette({ shell }: { shell: AppShell }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -54,30 +46,40 @@ export function Palette({ terms }: { terms: RailTerm[] }) {
   // this per keystroke would be the only expensive thing in the component.
   const local = useMemo<Item[]>(() => {
     const out: Item[] = [];
-    for (const term of terms) {
+    for (const term of [shell.currentTerm, ...shell.previousTerms].filter(Boolean)) {
+      if (!term) continue;
       for (const course of term.courses) {
         out.push({
           id: `c-${course.id}`,
           title: course.code ?? course.name,
-          subtitle: course.code ? course.name : term.name,
+          subtitle: course.code ? course.name : term.label,
           href: `/courses/${course.id}`,
           icon: BookOpen,
           group: "Classes",
         });
-        for (const note of course.notes) {
-          out.push({
-            id: `n-${note.id}`,
-            title: note.lectureNumber ? `Lecture ${note.lectureNumber} — ${note.title}` : note.title,
-            subtitle: course.code ?? course.name,
-            href: `/courses/${course.id}/lectures/${note.id}`,
-            icon: FileText,
-            group: "Lectures",
-          });
-        }
       }
     }
     return out;
-  }, [terms]);
+  }, [shell]);
+
+  const destinations = useMemo<Item[]>(
+    () => [
+      { id: "d-term", title: shell.calendarLabel, href: "/home", icon: LayoutGrid, group: "Go to" },
+      { id: "d-changes", title: "Changes", href: "/changes", icon: Bell, group: "Go to" },
+      { id: "d-courses", title: "Courses", href: "/courses", icon: BookOpen, group: "Go to" },
+      { id: "d-connections", title: "Connections", href: "/connections", icon: Plug, group: "Go to" },
+      { id: "d-settings", title: "Settings", href: "/settings", icon: Settings, group: "Go to" },
+      {
+        id: "d-chatgpt",
+        title: shell.chatgptConnected ? "Open in ChatGPT" : "Connect ChatGPT",
+        href: shell.chatgptConnected ? "/home" : "/connections#assistant-connection-url",
+        external: shell.chatgptConnected ? "https://chatgpt.com/" : null,
+        icon: MessageSquare,
+        group: "Go to",
+      },
+    ],
+    [shell.calendarLabel, shell.chatgptConnected]
+  );
 
   // Reset on open happens where the state changes rather than in an effect
   // watching it, so there is no render with a stale query in the box.
@@ -128,9 +130,9 @@ export function Palette({ terms }: { terms: RailTerm[] }) {
 
   const results = useMemo<Item[]>(() => {
     const q = query.trim();
-    const destinations = q
-      ? DESTINATIONS.filter((d) => match(d.title, q))
-      : DESTINATIONS;
+    const matchedDestinations = q
+      ? destinations.filter((destination) => match(destination.title, q))
+      : destinations;
     const matched = q
       ? local.filter((i) => match(i.title, q) || match(i.subtitle ?? "", q)).slice(0, 12)
       : local.slice(0, 6);
@@ -150,8 +152,8 @@ export function Palette({ terms }: { terms: RailTerm[] }) {
       group: h.kind === "work" ? "Work" : "Materials",
     }));
 
-    return [...matched, ...fromServer, ...destinations];
-  }, [query, local, remote]);
+    return [...matched, ...fromServer, ...matchedDestinations];
+  }, [query, local, remote, destinations]);
 
   // Clamped on read rather than corrected in an effect. Storing a cursor that
   // can point past the end and fixing it a render later means one frame where
@@ -163,7 +165,8 @@ export function Palette({ terms }: { terms: RailTerm[] }) {
   const go = useCallback(
     (item: Item) => {
       setOpen(false);
-      router.push(item.href);
+      if (item.external) window.open(item.external, "_blank", "noopener,noreferrer");
+      else router.push(item.href);
     },
     [router]
   );
@@ -211,7 +214,7 @@ export function Palette({ terms }: { terms: RailTerm[] }) {
                 if (chosen) go(chosen);
               }
             }}
-            placeholder="Search classes, lectures, files, assignments"
+            placeholder="Search courses, files, and assignments"
             className="h-12 w-full bg-transparent text-[14.5px] text-ink outline-none placeholder:text-ink-faint"
             aria-label="Search"
           />

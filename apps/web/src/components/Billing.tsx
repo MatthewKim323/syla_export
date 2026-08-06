@@ -1,102 +1,160 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
-import { Loader2, Sparkles } from "lucide-react";
-import { formatPrice, PRO_PRICE_CENTS, type Tier } from "@syla/core";
+import { Check, Loader2 } from "lucide-react";
+import {
+  SUBSCRIPTION_PLANS,
+  formatPrice,
+  subscriptionPlanForInterval,
+  type BillingPlan,
+} from "@syla/core";
 
-/**
- * Upgrade, or manage an existing subscription.
- *
- * Both actions are a POST that returns a Stripe URL and a redirect. The price
- * comes from PRO_PRICE_CENTS rather than being written here, so the number on
- * this card and the number Stripe charges cannot drift apart.
- */
-export function Billing({ tier, status }: { tier: Tier; status: string }) {
-  const [busy, setBusy] = useState(false);
+interface SubscriptionView {
+  status: string;
+  priceId: string;
+  intervalMonths: 1 | 3 | 4;
+  currentPeriodEnd: string | null;
+  cancelAtPeriodEnd: boolean;
+}
+
+const PLAN_ORDER: BillingPlan[] = ["monthly", "three_month", "four_month"];
+
+function cadence(months: number): string {
+  return months === 1 ? "month" : `${months} months`;
+}
+
+export function Billing({ subscription }: { subscription: SubscriptionView | null }) {
+  const [selected, setSelected] = useState<BillingPlan>("three_month");
+  const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  async function go(path: string) {
-    setBusy(true);
+  async function open(path: string, body?: object) {
+    setBusy(path);
     setError(null);
     try {
-      const res = await fetch(path, { method: "POST" });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok || !body.url) {
-        setError(
-          body.error === "billing_not_configured"
-            ? "Billing is not switched on yet."
-            : (body.error ?? `HTTP ${res.status}`)
-        );
-        setBusy(false);
+      const response = await fetch(path, {
+        method: "POST",
+        headers: body ? { "Content-Type": "application/json" } : undefined,
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.url) {
+        const messages: Record<string, string> = {
+          billing_not_configured: "Billing is not switched on yet.",
+          already_subscribed: "You already have a subscription to manage.",
+          no_subscription: "There is no Stripe subscription to manage yet.",
+          invalid_plan: "Choose one of the available plans.",
+        };
+        setError(messages[result.error] ?? "Could not open Stripe.");
+        setBusy(null);
         return;
       }
-      window.location.href = body.url;
-    } catch (e) {
-      setError((e as Error).message);
-      setBusy(false);
+      window.location.href = result.url;
+    } catch {
+      setError("Could not reach Stripe.");
+      setBusy(null);
     }
   }
 
-  if (tier === "pro") {
+  if (subscription && subscription.status !== "canceled") {
+    const plan = subscriptionPlanForInterval(subscription.intervalMonths);
+    const date = subscription.currentPeriodEnd
+      ? new Date(subscription.currentPeriodEnd).toLocaleDateString(undefined, {
+          month: "long",
+          day: "numeric",
+          year: "numeric",
+        })
+      : null;
+    const statusLabel =
+      subscription.status === "past_due"
+        ? "Payment needs attention"
+        : subscription.status === "incomplete"
+          ? "Payment incomplete"
+          : "Syla Pro";
+
     return (
-      <div className="card flex items-center justify-between gap-4 p-5">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-medium text-on-accent">
-              Pro
-            </span>
-            {status === "past_due" && (
-              <span className="rounded-full bg-warn-soft px-2 py-0.5 text-[11px] font-medium text-warn">
-                Payment failed
-              </span>
+      <div className="border-y border-line py-4">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-[14px] font-semibold text-ink">{statusLabel}</p>
+            {plan && (
+              <p className="mt-0.5 text-[13px] text-ink-soft">
+                {formatPrice(plan.priceCents)} every {cadence(plan.intervalMonths)}
+              </p>
+            )}
+            {date && (
+              <p className="mt-1 text-[12.5px] text-ink-faint">
+                {subscription.cancelAtPeriodEnd ? `Access ends ${date}` : `Renews ${date}`}
+              </p>
             )}
           </div>
-          <p className="mt-1.5 text-[13.5px] leading-relaxed text-ink-soft">
-            {status === "past_due"
-              ? "We could not charge your card. Your classes still work while Stripe retries, but update your card to keep them."
-              : "Every class gets state-of-the-art retrieval, with model-written context on each passage."}
-          </p>
+          <button
+            type="button"
+            onClick={() => open("/api/billing/portal")}
+            disabled={busy !== null}
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-line bg-card px-3.5 text-[13px] font-medium text-ink transition hover:bg-surface-2 disabled:opacity-60"
+          >
+            {busy && <Loader2 size={13} className="animate-spin" />}
+            Manage billing
+          </button>
         </div>
-        <button
-          onClick={() => go("/api/billing/portal")}
-          disabled={busy}
-          className="shrink-0 rounded-full border border-line bg-field px-3.5 py-1.5 text-[13px] font-medium text-ink transition hover:bg-sidebar disabled:opacity-60"
-        >
-          {busy ? <Loader2 size={13} className="animate-spin" /> : "Manage billing"}
-        </button>
-        {error && <span className="text-[12.5px] text-bad">{error}</span>}
+        {error && <p className="mt-2 text-[12px] text-bad">{error}</p>}
       </div>
     );
   }
 
+  const choice = SUBSCRIPTION_PLANS[selected];
   return (
-    <div className="card p-5">
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2 text-ink">
-            <Sparkles size={15} className="text-accent" />
-            <span className="text-[15px] font-semibold tracking-[-0.01em]">Syla Pro</span>
-            <span className="label-mono">{formatPrice(PRO_PRICE_CENTS)}/month</span>
-          </div>
-          <ul className="mt-2.5 space-y-1 text-[13.5px] leading-relaxed text-ink-soft">
-            <li>Up to 12 classes, synced hourly instead of twice a day</li>
-            <li>
-              Model-written context on every passage, which is what finds the slide that answers a
-              question without repeating its words
-            </li>
-            <li>Five connected assistants, and a full year of change history</li>
-          </ul>
-        </div>
+    <div>
+      <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Billing plan">
+        {PLAN_ORDER.map((id) => {
+          const plan = SUBSCRIPTION_PLANS[id];
+          const active = selected === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              onClick={() => setSelected(id)}
+              className={`relative min-h-[92px] rounded-md border p-3 text-left transition ${
+                active
+                  ? "border-accent bg-accent-soft"
+                  : "border-line bg-card hover:bg-surface-2"
+              }`}
+            >
+              <span className="block text-[12.5px] font-medium text-ink-soft">{plan.label}</span>
+              <span className="mt-2 block text-[22px] font-semibold text-ink">
+                {formatPrice(plan.priceCents)}
+              </span>
+              {active && (
+                <Check size={14} className="absolute right-3 top-3 text-accent-ink" />
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
         <button
-          onClick={() => go("/api/billing/checkout")}
-          disabled={busy}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-[13px] font-medium text-on-accent transition hover:bg-accent-ink disabled:opacity-60"
+          type="button"
+          onClick={() => open("/api/billing/checkout", { plan: selected })}
+          disabled={busy !== null}
+          className="inline-flex h-10 items-center justify-center gap-1.5 rounded-md bg-accent px-4 text-[13px] font-medium text-on-accent transition hover:bg-accent-ink disabled:opacity-60"
         >
           {busy && <Loader2 size={13} className="animate-spin" />}
-          {busy ? "Opening..." : "Upgrade"}
+          Subscribe for {formatPrice(choice.priceCents)}
         </button>
+        <span className="text-[12px] text-ink-faint">
+          Renews every {cadence(choice.intervalMonths)}. Cancel anytime.
+        </span>
       </div>
-      {error && <p className="mt-2 text-[13px] text-bad">{error}</p>}
+      {error && <p className="mt-2 text-[12px] text-bad">{error}</p>}
+      <p className="mt-3 text-[11.5px] leading-relaxed text-ink-faint">
+        By subscribing, you agree to the <Link href="/terms" className="underline hover:text-ink">Terms</Link> and{" "}
+        <Link href="/refunds" className="underline hover:text-ink">Refund Policy</Link>.
+      </p>
     </div>
   );
 }

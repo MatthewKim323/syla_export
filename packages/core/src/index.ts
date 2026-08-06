@@ -15,3 +15,4 @@ export * from "./status";
 export * from "./study";
 export * from "./sources";
 export * from "./dataset";
+export * from "./academic";

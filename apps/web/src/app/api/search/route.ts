@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { authenticateDevice, DEVICE_CORS } from "@/lib/device-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { retrieve } from "@/lib/retrieval";
+import { currentCourseIds } from "@/lib/academic";
 import { LIMITS, rateLimit } from "@/lib/rate-limit";
 
 /**
@@ -82,6 +83,9 @@ export async function POST(request: NextRequest) {
         { status: 404, headers: DEVICE_CORS }
       );
     }
+  }
+  if (!courseIds && !body.courseCode) {
+    courseIds = await currentCourseIds(createAdminClient(), userId);
   }
 
   const result = await retrieve({

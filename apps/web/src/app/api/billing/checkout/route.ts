@@ -1,19 +1,24 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { billingConfigured, stripe } from "@/lib/stripe";
+import { billingConfigured, priceIdFor, stripe } from "@/lib/stripe";
 
-/**
- * Start a Stripe Checkout session for Pro.
- *
- * The customer is created once and stored on the user row. Creating a new one
- * per checkout is the standard way to end up with a student holding three
- * subscriptions and no way to see it, because each customer has its own
- * billing history and the portal only shows one.
- */
+const CheckoutRequest = z.object({
+  plan: z.enum(["monthly", "three_month", "four_month"]),
+});
+
+const CHECKOUT_ALLOWED_STATUSES = new Set(["none", "canceled"]);
+
+/** Start one of the three server-priced Syla Pro subscriptions. */
 export async function POST(request: NextRequest) {
   if (!billingConfigured()) {
     return NextResponse.json({ error: "billing_not_configured" }, { status: 503 });
+  }
+
+  const parsed = CheckoutRequest.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json({ error: "invalid_plan" }, { status: 400 });
   }
 
   const supabase = await createClient();
@@ -25,44 +30,55 @@ export async function POST(request: NextRequest) {
   const admin = createAdminClient();
   const { data: row } = await admin
     .from("users")
-    .select("id, email, tier, billing_customer_id")
+    .select("id, email, subscription_status, billing_customer_id, billing_subscription_id")
     .eq("auth_user_id", user.id)
     .single();
   if (!row) return NextResponse.json({ error: "user_not_provisioned" }, { status: 500 });
-
-  // Already paying. Sending them to checkout again would charge twice.
-  if (row.tier === "pro") {
-    return NextResponse.json({ error: "already_pro" }, { status: 409 });
+  if (
+    row.billing_subscription_id &&
+    !CHECKOUT_ALLOWED_STATUSES.has(row.subscription_status as string)
+  ) {
+    return NextResponse.json({ error: "already_subscribed" }, { status: 409 });
   }
 
   const s = stripe();
-
   let customerId = row.billing_customer_id as string | null;
   if (!customerId) {
     const customer = await s.customers.create({
       email: row.email as string,
-      // The webhook arrives with no session and cannot query by auth id, so the
-      // application user id has to travel with the customer.
       metadata: { sylaUserId: row.id as string },
     });
     customerId = customer.id;
-    await admin.from("users").update({ billing_customer_id: customerId }).eq("id", row.id);
+    const { error } = await admin
+      .from("users")
+      .update({ billing_customer_id: customerId })
+      .eq("id", row.id);
+    if (error) return NextResponse.json({ error: "customer_link_failed" }, { status: 500 });
   }
 
-  const origin = request.headers.get("origin") ?? new URL(request.url).origin;
+  const plan = parsed.data.plan;
+  const origin = new URL(request.url).origin;
+  const metadata = { sylaUserId: row.id as string, plan };
 
-  const session = await s.checkout.sessions.create({
-    mode: "subscription",
-    customer: customerId,
-    line_items: [{ price: process.env.STRIPE_PRICE_ID!, quantity: 1 }],
-    // Repeated on the subscription too. Webhook events for a subscription do
-    // not carry the checkout session's metadata, so putting it only on the
-    // session leaves the webhook unable to identify the user.
-    subscription_data: { metadata: { sylaUserId: row.id as string } },
-    success_url: `${origin}/connections?upgraded=1`,
-    cancel_url: `${origin}/connections`,
-    allow_promotion_codes: true,
-  });
-
-  return NextResponse.json({ url: session.url });
+  try {
+    const session = await s.checkout.sessions.create(
+      {
+        mode: "subscription",
+        customer: customerId,
+        line_items: [{ price: priceIdFor(plan), quantity: 1 }],
+        metadata,
+        subscription_data: { metadata },
+        success_url: `${origin}/settings/plan?checkout=complete`,
+        cancel_url: `${origin}/settings/plan?checkout=canceled`,
+        allow_promotion_codes: true,
+      },
+      {
+        idempotencyKey: `checkout:${row.id}:${plan}:${Math.floor(Date.now() / 600_000)}`,
+      }
+    );
+    return NextResponse.json({ url: session.url });
+  } catch (error) {
+    console.error("[billing] checkout failed", error);
+    return NextResponse.json({ error: "checkout_failed" }, { status: 502 });
+  }
 }

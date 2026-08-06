@@ -3,7 +3,6 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { NotePrefs } from "@syla/core";
-import { Card } from "@/components/ui";
 
 /**
  * How this student wants lecture notes written out.
@@ -21,15 +20,13 @@ import { Card } from "@/components/ui";
 const OPTIONS = [
   {
     key: "formal" as const,
-    title: "Show the precise statement",
-    detail:
-      "Adds the rigorous version underneath each plain explanation. Useful when the exam wants the exact wording.",
+    title: "Precise statements",
+    detail: "Include rigorous wording beneath plain explanations.",
   },
   {
     key: "cram" as const,
     title: "Cram mode",
-    detail:
-      "Hides everything not marked must-know. Nothing is deleted; it comes straight back when you turn this off.",
+    detail: "Show only material marked must-know.",
   },
 ];
 
@@ -68,41 +65,30 @@ export function ReadingPrefs({ initial }: { initial: NotePrefs }) {
 
   return (
     <>
-      <Card padded={false}>
-        <div className="divide-y divide-[var(--color-line-soft)]">
-          {OPTIONS.map((o) => (
-            <label
-              key={o.key}
-              className="flex cursor-pointer items-start gap-4 px-5 py-4"
-              htmlFor={`pref-${o.key}`}
-            >
-              <div className="min-w-0 flex-1">
-                <span className="block text-[14px] font-medium text-ink">{o.title}</span>
-                <span className="mt-0.5 block text-[13px] leading-relaxed text-ink-soft">
-                  {o.detail}
-                </span>
-              </div>
-              {/* A real checkbox, styled. A div with a click handler is not
-                  reachable by keyboard and not announced as a control. */}
-              <input
-                id={`pref-${o.key}`}
-                type="checkbox"
-                checked={prefs[o.key]}
-                onChange={() => toggle(o.key)}
-                disabled={pending}
-                className="mt-1 h-4 w-4 shrink-0 accent-[var(--color-accent)]"
-              />
-            </label>
-          ))}
-        </div>
-      </Card>
+      <div className="divide-y divide-[var(--color-line-soft)] border-y border-line-soft">
+        {OPTIONS.map((o) => (
+          <label
+            key={o.key}
+            className="flex cursor-pointer items-start gap-4 py-3"
+            htmlFor={`pref-${o.key}`}
+          >
+            <div className="min-w-0 flex-1">
+              <span className="block text-[13.5px] font-medium text-ink">{o.title}</span>
+              <span className="mt-0.5 block text-[12.5px] text-ink-soft">{o.detail}</span>
+            </div>
+            <input
+              id={`pref-${o.key}`}
+              type="checkbox"
+              checked={prefs[o.key]}
+              onChange={() => toggle(o.key)}
+              disabled={pending}
+              className="mt-1 h-4 w-4 shrink-0 accent-[var(--color-accent)]"
+            />
+          </label>
+        ))}
+      </div>
 
       {error && <p className="mt-2 text-[12.5px] text-bad">{error}</p>}
-
-      <p className="mt-3 text-[12.5px] leading-relaxed text-ink-faint">
-        Both layers are already written into every note, so these take effect immediately and never
-        cost a regeneration.
-      </p>
     </>
   );
 }
