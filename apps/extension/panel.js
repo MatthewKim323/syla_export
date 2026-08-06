@@ -145,7 +145,7 @@
       .card {
         width: 296px; padding: 12px;
         background: var(--bg); border: 1px solid var(--line);
-        border-radius: 16px; box-shadow: var(--shadow);
+        border-radius: 10px; box-shadow: var(--shadow);
         transform-origin: bottom right;
         opacity: 0; transform: translateY(8px) scale(0.97);
         transition: opacity var(--base) var(--spring), transform var(--base) var(--spring);
@@ -237,10 +237,6 @@
                         margin-top: 1px; overflow: hidden; text-overflow: ellipsis;
                         white-space: nowrap; }
 
-      /* Sync is context, not a fact worth its own row. */
-      .foot { display: flex; align-items: center; justify-content: space-between;
-              gap: 8px; padding: 0 2px; color: var(--faint); font-size: 11.5px; }
-
       /* --- settings ------------------------------------------------------- */
       .seg { display: flex; gap: 5px; padding: 6px 10px 2px; }
       .seg button {
@@ -331,11 +327,6 @@
             <div class="menu" id="changes-menu"><div><div class="menu-inner" id="changes-list"></div></div></div>
           </div>
 
-          <div class="sep stagger"></div>
-          <div class="foot stagger">
-            <span id="scope-note">Answers use every class</span>
-            <span id="sync-value"></span>
-          </div>
         </div>
 
         <!-- settings -->
@@ -362,8 +353,7 @@
           </div>
           <div class="farewell" id="farewell" hidden>
             <div class="fw-text">
-              Hidden. Bring it back from the <b>Syla icon</b> in your Chrome toolbar,
-              then tick <b>Show Syla in ChatGPT</b>.
+              Hidden. Re-enable it from the Syla extension.
             </div>
             <button class="fw-undo" id="undo">Undo</button>
           </div>
@@ -389,7 +379,6 @@
     courseList: $("course-list"),
     workRow: $("work-row"), workValue: $("work-value"),
     workMenu: $("work-menu"), workList: $("work-list"),
-    scopeNote: $("scope-note"), syncValue: $("sync-value"),
     changesBlock: $("changes-block"), changesRow: $("changes-row"),
     changesValue: $("changes-value"), changesDot: $("changes-dot"),
     changesMenu: $("changes-menu"), changesList: $("changes-list"),
@@ -454,16 +443,6 @@
     return cut.length > 2 && cut.length < code.length ? cut : code;
   };
 
-  const relative = (iso) => {
-    if (!iso) return null;
-    const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
-    if (mins < 2) return "just now";
-    if (mins < 60) return `${mins}m ago`;
-    const hours = Math.round(mins / 60);
-    if (hours < 24) return `${hours}h ago`;
-    return `${Math.round(hours / 24)}d ago`;
-  };
-
   const dueIn = (iso) => {
     if (!iso) return "";
     const days = Math.round((new Date(iso).getTime() - Date.now()) / 86400000);
@@ -512,15 +491,6 @@
     } else {
       el.pillLabel.textContent = course ? shortCode(course.code) : "Every class";
     }
-
-    el.scopeNote.textContent = work
-      ? `Answers centre on ${work.title}`
-      : course
-        ? `Answers use ${shortCode(course.code)}`
-        : "Answers use every class";
-
-    const synced = relative(state.lastSyncedAt);
-    el.syncValue.textContent = synced ? `Synced ${synced}` : "";
 
     // Amber past a day rather than a permanently reassuring green: "this may be
     // out of date" is the more useful thing to signal.

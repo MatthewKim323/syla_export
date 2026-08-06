@@ -49,7 +49,7 @@ check("escapes change text from Canvas", /escape\(c\.headline\)/.test(source));
 check("the off control is a switch, not a one-way link", source.includes('role="switch"') && !source.includes("Turn Syla off here"));
 check("it shows state before anything disappears", /showSwitch\.classList\.remove\("on"\)[\s\S]{0,200}farewell\.hidden = false/.test(source));
 check("off reads as off, in red", /\.switch:not\(\.on\)\s*\{[^}]*#ef4444/.test(source));
-check("it says where to find it again", source.includes("Syla icon") && source.includes("Show Syla in ChatGPT"));
+check("it says where to find it again", source.includes("Re-enable it from the Syla extension"));
 check("and stays long enough to undo", /HOLD_MS\s*=\s*\d{4}/.test(source));
 check("undo restores it", /undo\.addEventListener[\s\S]{0,400}enabled: true/.test(source));
 check("the choice persists before the countdown, not after", /setPanelEnabled", enabled: false[\s\S]{0,200}setTimeout/.test(source));
