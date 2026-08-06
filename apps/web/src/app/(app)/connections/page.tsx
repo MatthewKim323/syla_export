@@ -1,226 +1,244 @@
 import Link from "next/link";
+import Image from "next/image";
 import { headers } from "next/headers";
-import { Laptop, Plug } from "lucide-react";
+import { AlertTriangle, Laptop, Plug } from "lucide-react";
 import {
   getAccount,
+  getAssistantConnections,
   getConnectionsView,
   getDevices,
-  getAssistantConnections,
-  getStudyProfile,
   timeAgo,
+  type AssistantConnection,
   type Integration,
 } from "@/lib/queries";
 import type { Tone } from "@syla/core";
-import { Chip, SettingRow, SettingSection } from "@/components/ui";
-import { StudyMemory } from "@/components/StudyMemory";
+import { Chip, Page, PageHeader, SettingRow, SettingSection } from "@/components/ui";
+import { AssistantConnect, AssistantDisconnect } from "@/components/AssistantConnect";
+import { ConnectionSwitch } from "@/components/ConnectionSwitch";
 import { DisconnectDevice } from "@/components/DisconnectDevice";
-import { DeleteAccount } from "@/components/DeleteAccount";
-import { Billing } from "@/components/Billing";
-import { AssistantConnect } from "@/components/AssistantConnect";
 import { PillSettings } from "@/components/PillSettings";
 
 export const dynamic = "force-dynamic";
 
-/**
- * Everything that can reach a student's classes, in one place.
- *
- * Organised by integration rather than by subsystem: someone asking "can
- * ChatGPT see my classes" should find a row called ChatGPT, not have to infer
- * it from a browser list and a list of OAuth grants.
- *
- * Nothing here is a card. The first version boxed every integration in a
- * bordered, rounded container, which is what docs/SURFACE.md §3.1 exists to
- * stop: the box carries no information and five stacked read as a filing
- * cabinet. Heading, hairline, rows.
- */
-
 const STATE: Record<Integration["state"], { label: string; tone: Tone }> = {
   connected: { label: "Connected", tone: "good" },
-  // Its own state rather than a rounding of the other two: the connector works
-  // and the pill does not, and a student may have wanted either.
+  paused: { label: "Paused", tone: "warn" },
   partial: { label: "Partly set up", tone: "warn" },
   available: { label: "Not connected", tone: "neutral" },
-  planned: { label: "Not built yet", tone: "neutral" },
 };
 
-function Name({ integration }: { integration: Integration }) {
-  const s = STATE[integration.state];
+const ICON: Record<Integration["key"], string> = {
+  canvas: "/integrations/canvas.png",
+  chatgpt: "/integrations/chatgpt.png",
+};
+
+function IntegrationLabel({ integration }: { integration: Integration }) {
+  const state = STATE[integration.state];
+
   return (
-    <span className="flex items-center gap-2">
-      {integration.name}
-      <Chip tone={s.tone}>{s.label}</Chip>
+    <span className="flex items-start gap-3">
+      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md border border-line-soft bg-card">
+        <Image
+          src={ICON[integration.key]}
+          alt=""
+          width={20}
+          height={20}
+          className="h-5 w-5 object-contain"
+        />
+      </span>
+      <span className="min-w-0 pt-0.5">
+        <span className="flex flex-wrap items-center gap-2">
+          <span>{integration.name}</span>
+          <Chip tone={state.tone}>{state.label}</Chip>
+        </span>
+        <span className="mt-0.5 block text-[13px] font-normal leading-relaxed text-ink-soft">
+          {integration.blurb}
+        </span>
+      </span>
     </span>
   );
 }
 
+function ConnectAssistant() {
+  return (
+    <Link
+      href="#assistant-connection-url"
+      className="inline-flex h-[30px] items-center gap-1.5 rounded-full border border-line bg-card px-3 text-[12.5px] font-medium text-ink transition hover:bg-surface-2"
+    >
+      <Plug size={12} /> Connect
+    </Link>
+  );
+}
+
+function assistantConnection(
+  connections: AssistantConnection[],
+  ...needles: string[]
+): AssistantConnection | null {
+  return (
+    connections.find((connection) =>
+      needles.some((needle) => connection.name.toLowerCase().includes(needle))
+    ) ?? null
+  );
+}
+
 export default async function ConnectionsPage() {
-  const [account, view, devices, assistants, studyProfile, headerList] = await Promise.all([
+  const [account, view, devices, assistants, headerList] = await Promise.all([
     getAccount(),
     getConnectionsView(),
     getDevices(),
     getAssistantConnections(),
-    getStudyProfile(),
     headers(),
   ]);
 
-  // Built from the request so a preview deployment hands out its own URL rather
-  // than pointing every student's assistant at production.
-  const host = headerList.get("x-forwarded-host") ?? headerList.get("host") ?? "syla-nine.vercel.app";
+  const host =
+    headerList.get("x-forwarded-host") ?? headerList.get("host") ?? "usesyla.app";
   const proto = host.startsWith("localhost") ? "http" : "https";
   const mcpUrl = `${proto}://${host}/api/mcp`;
 
-  const find = (key: Integration["key"]) => view.integrations.find((i) => i.key === key)!;
+  const find = (key: Integration["key"]) =>
+    view.integrations.find((integration) => integration.key === key)!;
   const canvas = find("canvas");
   const chatgpt = find("chatgpt");
+  const chatgptConnection = assistantConnection(assistants, "chatgpt", "openai");
 
   const pillStatus =
     view.pillEnabled === true
       ? "Running on chatgpt.com."
       : view.pillEnabled === false
-        ? "Off. Chrome only lets an extension ask for permission to run on a site from inside the extension, so open the Syla icon in your toolbar and turn it on there."
-        : // Never reported is not the same as off, and saying "off" would be a
-          // confident claim about something nobody has told us.
-          "Has not reported in. Open the Syla icon in your toolbar once and it will say whether it is on.";
+        ? "Off. Open the Syla extension to turn it on. Chrome requires that permission from inside the extension."
+        : "Open the Syla extension once so it can report whether the pill is on.";
 
   return (
-    <div className="mx-auto max-w-3xl px-8 py-12">
-      <h1 className="text-[32px] font-semibold leading-tight tracking-[-0.02em] text-ink">
-        Connections
-      </h1>
-      <p className="mt-1.5 text-[14.5px] leading-relaxed text-ink-soft">
-        Syla only sends the specific course context an assistant asks for, on the request it asks
-        for it.
-      </p>
+    <Page measure="read">
+      <PageHeader
+        eyebrow="Connections"
+        title="Connections"
+        description="Choose what continuously updates your academic state, then choose where you want to use it."
+      />
 
-      <div className="mt-10">
-        <SettingSection title="Where your classes come from">
-          <SettingRow
-            label={<Name integration={canvas} />}
-            description={canvas.blurb}
-            control={
-              devices.length === 0 ? (
-                <Link
-                  href="/connect"
-                  className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3.5 py-1.5 text-[13px] font-medium text-on-accent transition hover:bg-accent-ink"
-                >
-                  <Plug size={13} /> Set up
-                </Link>
-              ) : (
-                <span className="text-[13px] text-ink-soft">{canvas.detail}</span>
-              )
-            }
-          >
-            {devices.length > 0 && (
-              <div className="divide-y divide-[var(--color-line-soft)]">
-                {devices.map((d) => (
-                  <div key={d.id} className="flex items-center justify-between gap-3 py-2.5">
+      <SettingSection
+        title="Academic state"
+        description="Turning a source off pauses future updates. Everything Syla already learned stays available."
+      >
+        <SettingRow
+          label={<IntegrationLabel integration={canvas} />}
+          control={
+            devices.length === 0 ? (
+              <Link
+                href="/connect"
+                className="inline-flex h-[30px] items-center gap-1.5 rounded-full bg-accent px-3 text-[12.5px] font-medium text-on-accent transition hover:bg-accent-ink"
+              >
+                <Plug size={12} /> Connect
+              </Link>
+            ) : (
+              <ConnectionSwitch
+                source="canvas"
+                initialEnabled={view.canvasEnabled}
+                name="Canvas"
+              />
+            )
+          }
+        >
+          {devices.length > 0 && (
+            <details className="group ml-11 border-t border-line-soft pt-3">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-[12.5px] text-ink-faint transition hover:text-ink">
+                <span>{canvas.detail}</span>
+                <span className="shrink-0 text-accent-ink group-open:hidden">Manage</span>
+                <span className="hidden shrink-0 text-accent-ink group-open:inline">Close</span>
+              </summary>
+              <div className="mt-2 divide-y divide-[var(--color-line-soft)]">
+                {devices.map((device) => (
+                  <div key={device.id} className="flex items-center justify-between gap-3 py-2.5">
                     <span className="flex min-w-0 items-center gap-2.5">
                       <Laptop size={14} className="shrink-0 text-ink-faint" />
                       <span className="truncate text-[13.5px] text-ink">
-                        {d.label ?? "Browser"}
+                        {device.label ?? "Browser"}
                       </span>
                       <span className="shrink-0 text-[12.5px] text-ink-faint">
-                        {timeAgo(d.lastSeenAt)}
+                        {timeAgo(device.lastSeenAt)}
                       </span>
                     </span>
-                    <DisconnectDevice deviceId={d.id} label={d.label ?? "Browser"} />
+                    <DisconnectDevice deviceId={device.id} label={device.label ?? "Browser"} />
                   </div>
                 ))}
               </div>
-            )}
-          </SettingRow>
-        </SettingSection>
+            </details>
+          )}
+        </SettingRow>
 
+      </SettingSection>
+
+      {view.problems.length > 0 && (
         <SettingSection
-          title="Assistants"
-          description={
-            account
-              ? `Your plan allows ${account.limits.llmIntegrations} connected ${account.limits.llmIntegrations === 1 ? "assistant" : "assistants"}.`
-              : undefined
-          }
+          title="Needs attention"
+          description="These problems can leave ChatGPT with incomplete or stale course context."
         >
-          <SettingRow
-            label={<Name integration={chatgpt} />}
-            description={chatgpt.blurb}
-            control={
-              chatgpt.detail ? (
-                <span className="text-[13px] text-ink-soft">{chatgpt.detail}</span>
-              ) : undefined
-            }
-          >
-            <p className="text-[13px] leading-relaxed text-ink-soft">
-              <span className="font-medium text-ink">The pill on ChatGPT.</span> {pillStatus}
-            </p>
-            <PillSettings initial={view.panel} disabled={!view.pillEnabled} />
-          </SettingRow>
-
-          <SettingRow
-            label={<Name integration={find("claude")} />}
-            description={find("claude").blurb}
-            control={
-              find("claude").detail ? (
-                <span className="text-[13px] text-ink-soft">{find("claude").detail}</span>
-              ) : undefined
-            }
-          />
-
-          <SettingRow
-            label="Connection URL"
-            description="Paste this into ChatGPT or Claude to connect. It carries no secret, so it is safe to share a screenshot of."
-          >
-            <AssistantConnect mcpUrl={mcpUrl} connections={assistants} />
-          </SettingRow>
-        </SettingSection>
-
-        <SettingSection
-          title="Coming"
-          description="Not built yet, and listed so you can see where this is going."
-        >
-          {(["gmail", "drive"] as const).map((key) => (
+          {view.problems.map((problem, index) => (
             <SettingRow
-              key={key}
-              label={<Name integration={find(key)} />}
-              description={find(key).blurb}
+              key={`${problem.courseId ?? "sync"}-${index}`}
+              label={
+                <span className="flex items-center gap-2">
+                  <AlertTriangle size={14} className="text-warn" /> {problem.label}
+                </span>
+              }
+              description={problem.detail}
+              control={
+                problem.courseId ? (
+                  <Link
+                    href={`/courses/${problem.courseId}`}
+                    className="text-[12.5px] font-medium text-accent-ink hover:text-accent"
+                  >
+                    Open course
+                  </Link>
+                ) : null
+              }
             />
           ))}
         </SettingSection>
+      )}
 
-        <SettingSection title="Plan">
-          {account && (
-            <SettingRow label="Current plan">
-              <Billing tier={account.tier} status={account.subscriptionStatus} />
-            </SettingRow>
-          )}
-        </SettingSection>
-
-        {/* Sits with the other controls rather than on the dashboard, because
-            what a student most needs from it is the ability to read and erase
-            it, and that is what this page is for. */}
-        {account?.limits.learningMemory && (
-          <SettingSection
-            title="What Syla has noticed"
-            description="Patterns Syla has picked up from what you ask about. Yours to read and to erase."
-          >
-            <SettingRow label="Study memory">
-              <StudyMemory profile={studyProfile} />
-            </SettingRow>
-          </SettingSection>
-        )}
-
-        <SettingSection
-          title="Danger zone"
-          description="Syla never has your Canvas password. Disconnecting a browser or an assistant is instant, and deleting a course removes everything derived from it."
+      <SettingSection
+        title="Assistants"
+        description={
+          account
+            ? `Use the same academic state in up to ${account.limits.llmIntegrations} ${account.limits.llmIntegrations === 1 ? "assistant" : "assistants"} on your plan.`
+            : undefined
+        }
+      >
+        <SettingRow
+          label={<IntegrationLabel integration={chatgpt} />}
+          control={
+            chatgptConnection ? (
+              <AssistantDisconnect connection={chatgptConnection} />
+            ) : (
+              <ConnectAssistant />
+            )
+          }
         >
-          {account && (
-            <SettingRow
-              label="Delete your account"
-              description="Removes every course, note, and connection, and cannot be undone."
-            >
-              <DeleteAccount email={account.email} />
-            </SettingRow>
-          )}
-        </SettingSection>
-      </div>
-    </div>
+          <div className="ml-11">
+            {chatgpt.detail && <p className="text-[12.5px] text-ink-faint">{chatgpt.detail}</p>}
+            <details className="group mt-2 border-t border-line-soft pt-3">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-[12.5px] text-ink-faint transition hover:text-ink">
+                <span>ChatGPT extension settings</span>
+                <span className="shrink-0 text-accent-ink group-open:hidden">Show</span>
+                <span className="hidden shrink-0 text-accent-ink group-open:inline">Hide</span>
+              </summary>
+              <p className="mt-3 text-[13px] leading-relaxed text-ink-soft">{pillStatus}</p>
+              <PillSettings initial={view.panel} disabled={!view.pillEnabled} />
+            </details>
+          </div>
+        </SettingRow>
+
+        <SettingRow
+          label="Connection URL"
+          description="Paste this into ChatGPT as a custom connector. It contains no secret."
+        >
+          <div id="assistant-connection-url">
+            <AssistantConnect mcpUrl={mcpUrl} />
+          </div>
+        </SettingRow>
+      </SettingSection>
+
+    </Page>
   );
 }

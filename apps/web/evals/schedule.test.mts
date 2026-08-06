@@ -61,6 +61,7 @@ check("a first run with no schedule yet syncs", decide({ now: at(12), nextSyncAt
 
 // --- refusals name themselves -----------------------------------------------
 check("auto-sync off", decide({ now: at(12), ...ok, enabled: false }).reason === "auto-sync off");
+check("source paused", decide({ now: at(12), ...ok, sourceEnabled: false }).reason === "paused in Connections");
 check("signed out", decide({ now: at(12), ...ok, hasToken: false }).reason === "signed out");
 check("no classes chosen", decide({ now: at(12), ...ok, hasCourses: false }).reason === "no classes selected");
 check("permission revoked", decide({ now: at(12), ...ok, hasPermission: false }).reason === "permission revoked");

@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { limitsFor, type Tier } from "@syla/core";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authenticateDevice, DEVICE_CORS } from "@/lib/device-auth";
+import { cleanSourcePrefs } from "@/lib/source-prefs";
 
 /**
  * Account and entitlement for a signed-in extension.
@@ -21,12 +22,16 @@ export async function GET(request: NextRequest) {
 
   const admin = createAdminClient();
 
-  const [{ data: user }, { count: courseCount }] = await Promise.all([
+  const [{ data: user }, { data: sourceRow }, { count: courseCount }] = await Promise.all([
     admin
       .from("users")
       .select("email, tier, subscription_status")
       .eq("id", identity.userId)
       .single(),
+    // Separate so an app server deployed just before the migration still
+    // returns account and entitlement data instead of treating the user as
+    // missing. The source defaults to on until the column lands.
+    admin.from("users").select("source_prefs").eq("id", identity.userId).maybeSingle(),
     admin
       .from("courses")
       .select("id", { count: "exact", head: true })
@@ -46,6 +51,7 @@ export async function GET(request: NextRequest) {
       subscriptionStatus: user.subscription_status,
       limits: limitsFor(tier),
       usage: { courses: courseCount ?? 0 },
+      sources: cleanSourcePrefs(sourceRow?.source_prefs),
     },
     { headers: DEVICE_CORS }
   );
@@ -93,6 +99,7 @@ export async function PATCH(request: NextRequest) {
   const clean = {
     reason: String(state.reason ?? "").slice(0, 60),
     autoSync: state.autoSync === true,
+    sourceEnabled: state.sourceEnabled !== false,
     hasPermission: state.hasPermission === true,
     hasCourses: state.hasCourses === true,
     nextSyncAt: typeof state.nextSyncAt === "number" ? state.nextSyncAt : null,

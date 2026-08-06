@@ -25,6 +25,7 @@ const el = {
 };
 
 const SYLA_CHATGPT_ORIGIN = "https://chatgpt.com/*";
+let canvasSourceEnabled = true;
 
 const setStatus = (text) => {
   el.status.textContent = text;
@@ -61,6 +62,7 @@ async function render() {
 
   try {
     const account = await fetchAccount(device.token);
+    canvasSourceEnabled = account.sources?.canvas?.enabled !== false;
     el.account.innerHTML = "";
 
     const email = document.createElement("span");
@@ -84,7 +86,10 @@ async function render() {
     // plan capacity. An earlier version read "2 of 12 courses syncing", which
     // looks exactly like a progress bar about to touch all twelve.
     const selected = await getSelectedCourses();
-    if (selected?.length) {
+    if (!canvasSourceEnabled) {
+      el.run.disabled = true;
+      setStatus("Canvas updates are paused in Syla Connections. Existing coursework is still available.");
+    } else if (selected?.length) {
       setStatus(
         `Will sync ${selected.length} selected ${selected.length === 1 ? "class" : "classes"}. ` +
           "Open a Canvas tab, then sync."
@@ -592,7 +597,7 @@ el.run.addEventListener("click", async () => {
   } catch (e) {
     setStatus(`Failed: ${e.message}`);
   } finally {
-    el.run.disabled = false;
+    el.run.disabled = !canvasSourceEnabled;
   }
 });
 
@@ -775,6 +780,13 @@ function renderSyncResult(label, ok, body, payload) {
  */
 async function renderAutoSync() {
   const { canvasOrigin, autoSync } = await chrome.storage.local.get(["canvasOrigin", "autoSync"]);
+
+  if (!canvasSourceEnabled) {
+    el.autosync.checked = false;
+    el.autosync.disabled = true;
+    el.autosyncNote.textContent = "Canvas updates are paused from Syla Connections.";
+    return;
+  }
 
   if (!canvasOrigin) {
     el.autosync.checked = false;

@@ -61,7 +61,16 @@ function sylaNextSyncAt({ now, planFloorMinutes, random = Math.random }) {
  * nothing happened. A background job that silently declines to run is
  * indistinguishable from one that is broken.
  */
-function sylaSyncDecision({ now, nextSyncAt, enabled, hasToken, hasCourses, hasPermission }) {
+function sylaSyncDecision({
+  now,
+  nextSyncAt,
+  enabled,
+  sourceEnabled = true,
+  hasToken,
+  hasCourses,
+  hasPermission,
+}) {
+  if (!sourceEnabled) return { sync: false, reason: "paused in Connections" };
   if (!enabled) return { sync: false, reason: "auto-sync off" };
   if (!hasToken) return { sync: false, reason: "signed out" };
   if (!hasCourses) return { sync: false, reason: "no classes selected" };

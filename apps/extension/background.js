@@ -187,6 +187,27 @@ async function grantedOrigin() {
   return has ? canvasOrigin : null;
 }
 
+/** Account-wide source state, checked on every alarm so all browsers agree. */
+async function canvasSourceEnabled(token) {
+  if (!token) return true;
+  try {
+    const res = await fetch(`${globalThis.SYLA_API}/api/devices/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (res.status === 401) {
+      await chrome.storage.local.remove("device");
+      return false;
+    }
+    if (!res.ok) return true;
+    const account = await res.json();
+    return account.sources?.canvas?.enabled !== false;
+  } catch {
+    // Ingest checks the same state. A failed status read should not create a
+    // second failure mode when the network is merely intermittent.
+    return true;
+  }
+}
+
 async function backgroundSync({ force = false } = {}) {
   const { device, selectedCourses, autoSync, nextSyncAt, minSyncMinutes, canvasOrigin } =
     await chrome.storage.local.get([
@@ -199,6 +220,11 @@ async function backgroundSync({ force = false } = {}) {
     ]);
 
   const origin = await grantedOrigin();
+  const sourceEnabled = await canvasSourceEnabled(device?.token);
+  // The source check may discover that this device was revoked and clear it
+  // from storage. Re-read before deciding or running so this alarm does not
+  // make one final request with a stale in-memory token.
+  const { device: liveDevice } = await chrome.storage.local.get("device");
 
   const decision = globalThis.sylaSyncDecision({
     now: new Date(),
@@ -208,7 +234,8 @@ async function backgroundSync({ force = false } = {}) {
     // reasons it cannot run rather than reasons to wait.
     nextSyncAt: force ? null : nextSyncAt,
     enabled: Boolean(autoSync),
-    hasToken: Boolean(device?.token),
+    sourceEnabled,
+    hasToken: Boolean(liveDevice?.token),
     hasCourses: Boolean(selectedCourses?.length),
     hasPermission: Boolean(origin),
   });
@@ -221,6 +248,7 @@ async function backgroundSync({ force = false } = {}) {
   await reportSyncState({
     reason: decision.reason,
     autoSync: Boolean(autoSync),
+    sourceEnabled,
     nextSyncAt: nextSyncAt ?? null,
     hasPermission: Boolean(origin),
     hasCourses: Boolean(selectedCourses?.length),
@@ -240,7 +268,7 @@ async function backgroundSync({ force = false } = {}) {
   badge("...", "#061a3b");
   try {
     const summary = await globalThis.sylaRunSync({
-      token: device.token,
+      token: liveDevice.token,
       selected: selectedCourses,
       origin,
       on: () => {},
