@@ -23,9 +23,10 @@ behind the product surface.
 - [x] Terms, privacy, and refund policies are public
 - [x] Production health endpoint and scheduled GitHub smoke test exist
 - [x] CI runs lint, typecheck, deterministic evals, and production build
+- [x] Google Workspace MX, SPF, and monitoring-mode DMARC are live
 - [ ] Live Stripe customer portal configuration exists and its ID is in Vercel
-- [ ] Final production build passes all automated checks
-- [ ] Final production deployment is smoke-tested
+- [x] Final production build passes all automated checks
+- [x] Final production deployment passes the 45-check preflight and public smoke test
 - [ ] Release commit is pushed to the remote repository
 
 ## Human launch gates
@@ -37,6 +38,7 @@ These require accounts or marketplace review and cannot be completed by CI.
 - [ ] Confirm cancellation and plan switching in the live customer portal
 - [ ] Submit the extension using `docs/CHROME_STORE.md`
 - [ ] Submit and verify the ChatGPT app or connector listing
+- [ ] Generate the Gmail DKIM key in Google Admin and publish it in Vercel DNS
 - [ ] Have the Terms, Privacy Policy, and Refund Policy reviewed for the actual
       business entity and launch jurisdictions
 - [ ] Invite five students from at least two Canvas schools

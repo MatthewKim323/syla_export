@@ -15,7 +15,7 @@ Four policies decide whether this passes. Each is answered below.
 | policy | requirement | our position |
 |---|---|---|
 | **Single purpose** | one narrow, easily understood purpose | connect a student's own Canvas coursework to the AI assistant they already use |
-| **Permissions** | request no more than the purpose needs, justify each | four permissions, two https hosts, no `<all_urls>`, no `tabs` |
+| **Permissions** | request no more than the purpose needs, justify each | four permissions, one required Syla origin, and one optional Canvas origin at runtime |
 | **User data privacy** | privacy policy, disclosure, secure transmission | policy published, HTTPS only, encrypted at rest |
 | **Limited use** | use data only as disclosed, no ads, no sale, no human reading | stated in policy and enforced in code |
 
@@ -68,6 +68,8 @@ script is packaged, and the injected collector is a file in the extension.
 
 **Category**: Productivity
 **Language**: English
+**Support email**: founder@usesyla.app
+**Homepage**: https://usesyla.app
 
 ---
 
@@ -121,10 +123,9 @@ script is packaged, and the injected collector is a file in the extension.
 > and reads the student's account status from it. No Canvas host permission is
 > granted at install; Canvas is reached through activeTab.
 >
-> One origin only. If Syla moves to a custom domain, add it here and to the
-> manifest at that point: requesting permission for a domain that is not yet
-> in use is an over-broad permission, and requesting one you do not control is
-> worse.
+> One required origin only: the canonical custom domain. Deployment aliases do
+> not belong in the manifest because they would expand access without adding a
+> student-facing capability.
 
 **Optional host permission: `https://*/*`**
 
