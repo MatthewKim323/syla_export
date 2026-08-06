@@ -18,10 +18,11 @@ const el = {
   signin: document.getElementById("signin"),
   signout: document.getElementById("signout"),
   run: document.getElementById("run"),
+  courseCount: document.getElementById("course-count"),
   autosync: document.getElementById("autosync"),
-  autosyncNote: document.getElementById("autosync-note"),
+  autosyncRow: document.getElementById("autosync-row"),
+  autosyncState: document.getElementById("autosync-state"),
   panel: document.getElementById("panel"),
-  panelNote: document.getElementById("panel-note"),
 };
 
 const SYLA_CHATGPT_ORIGIN = "https://chatgpt.com/*";
@@ -29,6 +30,7 @@ let canvasSourceEnabled = true;
 
 const setStatus = (text) => {
   el.status.textContent = text;
+  el.status.hidden = !text;
 };
 
 async function getDevice() {
@@ -86,16 +88,15 @@ async function render() {
     // plan capacity. An earlier version read "2 of 12 courses syncing", which
     // looks exactly like a progress bar about to touch all twelve.
     const selected = await getSelectedCourses();
+    const count = selected?.length ?? 0;
+    el.courseCount.textContent = count ? `${count} selected` : "Choose";
     if (!canvasSourceEnabled) {
       el.run.disabled = true;
-      setStatus("Canvas updates are paused in Syla Connections. Existing coursework is still available.");
-    } else if (selected?.length) {
-      setStatus(
-        `Will sync ${selected.length} selected ${selected.length === 1 ? "class" : "classes"}. ` +
-          "Open a Canvas tab, then sync."
-      );
+      setStatus("Canvas sync is paused in Connections.");
+    } else if (count) {
+      setStatus("");
     } else {
-      setStatus("Open a Canvas tab, then choose which classes to sync.");
+      setStatus("Choose at least one class.");
     }
   } catch (e) {
     if (e.status === 401) {
@@ -152,10 +153,6 @@ async function restoreRunLog() {
   // Anything older than an hour is stale enough to mislead.
   if (Date.now() - lastRun.at > 3_600_000) return;
   el.out.innerHTML = lastRun.html;
-  const note = document.createElement("div");
-  note.className = "status";
-  note.textContent = `Last run: ${lastRun.status}`;
-  el.out.prepend(note);
 }
 
 // --- sign in ---------------------------------------------------------------
@@ -382,6 +379,7 @@ const pick = {
   open: document.getElementById("pick"),
   save: document.getElementById("save-courses"),
   cancel: document.getElementById("cancel-pick"),
+  count: document.getElementById("picker-count"),
 };
 
 async function getSelectedCourses() {
@@ -474,11 +472,10 @@ async function openPicker() {
   // state the student discovers later when nothing syncs.
   const updateCount = () => {
     const n = pick.list.querySelectorAll("input:checked").length;
-    setStatus(
-      n === 0
-        ? "Nothing selected. Check at least one class."
-        : `${n} of ${result.courses.length} selected. Only checked classes are synced.`
-    );
+    pick.count.textContent = `(${n}/${result.courses.length})`;
+    pick.save.disabled = n === 0;
+    pick.save.textContent = n === 1 ? "Sync 1 class" : `Sync ${n} classes`;
+    setStatus("");
   };
   pick.list.addEventListener("change", updateCount);
   updateCount();
@@ -590,10 +587,12 @@ el.run.addEventListener("click", async () => {
     await chrome.storage.local.set({ lastSyncAt: new Date().toISOString() });
     await saveRunLog(summary);
 
-    setStatus(
-      `Synced ${summary.synced} of ${summary.total} course(s) as ${summary.user?.name ?? "you"}.`
-    );
     await render();
+    setStatus(
+      summary.synced === summary.total
+        ? `Synced ${summary.synced} ${summary.synced === 1 ? "class" : "classes"}.`
+        : `Synced ${summary.synced} of ${summary.total} classes.`
+    );
   } catch (e) {
     setStatus(`Failed: ${e.message}`);
   } finally {
@@ -784,14 +783,16 @@ async function renderAutoSync() {
   if (!canvasSourceEnabled) {
     el.autosync.checked = false;
     el.autosync.disabled = true;
-    el.autosyncNote.textContent = "Canvas updates are paused from Syla Connections.";
+    el.autosyncState.textContent = "Paused";
+    el.autosyncRow.title = "Canvas sync is paused in Connections";
     return;
   }
 
   if (!canvasOrigin) {
     el.autosync.checked = false;
     el.autosync.disabled = true;
-    el.autosyncNote.textContent = "Sync once first, so Syla knows which Canvas is yours.";
+    el.autosyncState.textContent = "Sync first";
+    el.autosyncRow.title = "Sync once before enabling automatic sync";
     return;
   }
 
@@ -800,9 +801,8 @@ async function renderAutoSync() {
   const granted = await chrome.permissions.contains({ origins: [`${canvasOrigin}/*`] });
   el.autosync.disabled = false;
   el.autosync.checked = Boolean(autoSync && granted);
-  el.autosyncNote.textContent = el.autosync.checked
-    ? `Syla checks ${new URL(canvasOrigin).hostname} for new material in the background.`
-    : `Needs permission to read ${new URL(canvasOrigin).hostname} without a Canvas tab open.`;
+  el.autosyncState.textContent = "";
+  el.autosyncRow.title = new URL(canvasOrigin).hostname;
 }
 
 /**
@@ -820,11 +820,6 @@ async function renderPanelToggle() {
   const on = granted && panelEnabled !== false;
 
   el.panel.checked = on;
-  el.panelNote.textContent = on
-    ? "A small Syla pill sits bottom-right while you chat."
-    : granted
-      ? "Hidden from inside ChatGPT. Tick to bring it back, no permission needed."
-      : "Adds a small Syla pill to chatgpt.com with your class and deadlines.";
 }
 
 el.panel.addEventListener("change", async () => {

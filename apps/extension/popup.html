@@ -28,9 +28,6 @@
         --danger-ink: #991b1b;
         --danger-soft: #fef2f2;
         --field: #ffffff;
-        --shadow-card: 0 1px 2px rgba(26, 25, 23, 0.04), 0 16px 38px -28px rgba(26, 25, 23, 0.2);
-        --aurora-a: rgba(101, 141, 205, 0.3);
-        --aurora-b: rgba(120, 168, 214, 0.24);
       }
 
       @media (prefers-color-scheme: dark) {
@@ -53,9 +50,6 @@
           --danger-ink: #f0a6a6;
           --danger-soft: #2a1818;
           --field: #1c1b1a;
-          --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 16px 38px -28px rgba(0, 0, 0, 0.6);
-          --aurora-a: rgba(96, 132, 190, 0.16);
-          --aurora-b: rgba(104, 148, 190, 0.13);
         }
       }
 
@@ -64,36 +58,33 @@
       }
 
       body {
-        width: 380px;
+        width: 340px;
         margin: 0;
-        padding: 16px;
+        padding: 14px;
         font-family: "Hanken Grotesk", ui-sans-serif, system-ui, -apple-system, sans-serif;
         color: var(--ink);
-        background:
-          radial-gradient(60% 50% at 10% 0%, var(--aurora-a) 0%, transparent 62%),
-          radial-gradient(55% 45% at 92% 4%, var(--aurora-b) 0%, transparent 60%),
-          var(--canvas);
+        background: var(--canvas);
         -webkit-font-smoothing: antialiased;
       }
 
       .brand {
         display: flex;
         align-items: center;
-        gap: 8px;
-        margin-bottom: 14px;
+        gap: 9px;
+        margin-bottom: 16px;
       }
       /* The real app icon. It carries its own navy ground, so it is correct
          in either theme without a second cut, and it is the same mark the
          toolbar and the in-page panel show. A letter in a tinted square was
          standing in for a logo that now exists. */
       .mark {
-        width: 24px;
-        height: 24px;
-        border-radius: 7px;
+        width: 26px;
+        height: 26px;
+        border-radius: 6px;
         display: block;
       }
       .brand span {
-        font-size: 14px;
+        font-size: 14.5px;
         font-weight: 600;
         letter-spacing: -0.01em;
       }
@@ -109,9 +100,10 @@
 
       button {
         width: 100%;
+        min-height: 40px;
         padding: 9px 14px;
         border: 0;
-        border-radius: 999px;
+        border-radius: 8px;
         background: var(--accent);
         color: var(--on-accent);
         font-family: inherit;
@@ -129,12 +121,8 @@
       }
 
       .card {
-        background: var(--card);
-        border: 1px solid var(--line);
-        border-radius: 14px;
-        box-shadow: var(--shadow-card);
-        padding: 12px 14px;
-        margin-top: 10px;
+        padding: 11px 2px;
+        border-bottom: 1px solid var(--line);
       }
 
       .course-code {
@@ -170,15 +158,18 @@
       .status {
         font-size: 12.5px;
         color: var(--ink-soft);
-        margin-top: 12px;
-        line-height: 1.5;
+        margin-top: 10px;
+        line-height: 1.4;
+        padding: 8px 10px;
+        border-radius: 7px;
+        background: var(--accent-soft);
       }
       .err {
         font-size: 12.5px;
         color: var(--danger-ink);
         background: var(--danger-soft);
         border: 1px solid #fecaca;
-        border-radius: 10px;
+        border-radius: 7px;
         padding: 10px 12px;
         margin-top: 10px;
         line-height: 1.5;
@@ -188,13 +179,11 @@
         align-items: center;
         justify-content: space-between;
         gap: 8px;
-        padding: 10px 12px;
-        border: 1px solid var(--line);
-        border-radius: 12px;
-        background: var(--field);
+        padding: 0 1px 11px;
+        border-bottom: 1px solid var(--line);
       }
       .account .email {
-        font-size: 13px;
+        font-size: 12.5px;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
@@ -203,8 +192,8 @@
         flex-shrink: 0;
         font-size: 11px;
         font-weight: 500;
-        padding: 2.5px 8px;
-        border-radius: 999px;
+        padding: 2px 7px;
+        border-radius: 6px;
         background: var(--accent-soft);
         color: var(--accent-ink);
       }
@@ -239,19 +228,21 @@
         background: var(--line);
         margin: 14px 0 10px;
       }
-      button.link {
+      .link {
         width: auto;
+        min-height: 0;
         padding: 0;
         background: none;
         color: var(--ink-faint);
         font-size: 12px;
         font-weight: 400;
+        text-decoration: none;
       }
-      button.link:hover:not(:disabled) {
+      .link:hover {
         background: none;
         color: var(--danger-ink);
       }
-      button.link.neutral:hover:not(:disabled) {
+      .link.neutral:hover {
         color: var(--accent);
       }
 
@@ -302,46 +293,111 @@
         color: #64748b;
         margin-left: 6px;
       }
-      .autosync {
+      .settings {
+        margin-top: 12px;
+        border-top: 1px solid var(--line);
+      }
+      .toggle-row {
         display: flex;
-        align-items: flex-start;
-        gap: 8px;
-        margin-top: 10px;
-        font-size: 12px;
-        line-height: 1.45;
-        color: #475569;
+        min-height: 42px;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        border-bottom: 1px solid var(--line);
+        font-size: 12.5px;
+        color: var(--ink);
         cursor: pointer;
       }
-      /* The global input rule is written for the pairing-code field, so a
-         checkbox has to opt out of its width, padding, and border. */
-      .autosync input {
-        width: auto;
-        margin: 1px 0 0;
-        padding: 0;
-        border: 0;
-        accent-color: var(--accent);
-        flex-shrink: 0;
+      .toggle-row:has(input:disabled) {
+        cursor: default;
+        color: var(--ink-faint);
       }
-      .autosync em {
-        display: block;
-        font-style: normal;
+      .toggle-state {
+        margin-left: auto;
         font-size: 11px;
-        color: #94a3b8;
+        color: var(--ink-faint);
       }
-      .legal {
-        margin-top: 12px;
+      .switch {
+        position: relative;
+        width: 32px;
+        height: 18px;
+        flex: 0 0 auto;
+      }
+      .switch input {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        opacity: 0;
+      }
+      .track {
+        position: absolute;
+        inset: 0;
+        border-radius: 999px;
+        background: var(--line);
+        transition: background 140ms ease;
+      }
+      .track::after {
+        content: "";
+        position: absolute;
+        top: 2px;
+        left: 2px;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: var(--card);
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+        transition: transform 140ms ease;
+      }
+      .switch input:checked + .track {
+        background: var(--accent);
+      }
+      .switch input:checked + .track::after {
+        transform: translateX(14px);
+      }
+      .switch input:focus-visible + .track {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      .switch input:disabled + .track {
+        opacity: 0.45;
+      }
+      .selector {
+        width: 100%;
+        min-height: 38px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-top: 4px;
+        padding: 0 1px;
+        border-radius: 0;
+        background: transparent;
+        color: var(--ink);
+        font-size: 12.5px;
+        font-weight: 400;
+      }
+      .selector:hover:not(:disabled) {
+        background: transparent;
+        color: var(--accent-ink);
+      }
+      .selector-value {
+        color: var(--ink-faint);
+      }
+      .footer-actions {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-top: 13px;
         padding-top: 10px;
-        border-top: 1px solid #e8eef7;
+        border-top: 1px solid var(--line);
+      }
+      .disclosure {
+        margin-top: 9px;
         font-size: 10.5px;
-        line-height: 1.5;
-        color: #94a3b8;
+        color: var(--ink-faint);
       }
-      .legal a {
-        color: #1b4a8f;
+      .disclosure a {
+        color: var(--accent-ink);
         text-decoration: none;
-      }
-      .legal a:hover {
-        text-decoration: underline;
       }
       pre {
         max-height: 180px;
@@ -360,17 +416,14 @@
     <div class="brand">
       <img class="mark" src="icons/icon48.png" alt="" width="24" height="24" />
       <span>Syla for Canvas</span>
-      <button id="popout" class="link neutral" style="margin-left: auto" title="Open in a window that stays open">
-        Open in window
+      <button id="popout" class="link neutral" style="margin-left: auto; font-size: 18px" title="Open in window" aria-label="Open in window">
+        &#8599;
       </button>
     </div>
 
     <!-- Signed out. Nothing in the extension works until there is a Syla account. -->
     <div id="signin-view" hidden>
-      <p class="status" style="margin-top: 0">
-        Sign in to Syla to connect your classes. Your Canvas password is never involved.
-      </p>
-      <button id="signin" style="margin-top: 10px">Sign in to Syla</button>
+      <button id="signin">Sign in to Syla</button>
 
       <!-- Fallback. Chrome's auth-flow window can be blocked by policy or by a
            non-https dev origin; the code path always works. -->
@@ -386,36 +439,34 @@
     <!-- Signed in. -->
     <div id="main-view" hidden>
       <div class="account" id="account"></div>
-      <button id="run" style="margin-top: 10px">Sync my classes</button>
-      <div style="margin-top: 8px; text-align: center">
-        <button id="pick" class="link neutral">Choose which classes to sync</button>
-      </div>
+      <button id="run" style="margin-top: 10px">Sync now</button>
+      <button id="pick" class="selector">
+        <span>Classes</span>
+        <span id="course-count" class="selector-value">Choose</span>
+      </button>
 
       <!-- Opt-in, and off by default. Unattended sync needs a host permission
            for the student's Canvas, which Chrome will only grant from a click. -->
-      <label class="autosync" id="autosync-row">
-        <input type="checkbox" id="autosync" />
-        <span>
-          Keep my classes up to date automatically
-          <em id="autosync-note"></em>
-        </span>
-      </label>
+      <div class="settings">
+        <label class="toggle-row" id="autosync-row">
+          <span>Automatic sync</span>
+          <span id="autosync-state" class="toggle-state"></span>
+          <span class="switch"><input type="checkbox" id="autosync" /><span class="track"></span></span>
+        </label>
 
-      <!-- Also opt-in, and also a runtime permission: the panel runs on a page
-           Syla does not own, so nobody should be asked for it at install. -->
-      <label class="autosync" id="panel-row">
-        <input type="checkbox" id="panel" />
-        <span>
-          Show Syla in ChatGPT
-          <em id="panel-note"></em>
-        </span>
-      </label>
+        <!-- Also opt-in, and also a runtime permission: the panel runs on a page
+             Syla does not own, so nobody should be asked for it at install. -->
+        <label class="toggle-row" id="panel-row">
+          <span>Show in ChatGPT</span>
+          <span class="switch"><input type="checkbox" id="panel" /><span class="track"></span></span>
+        </label>
+      </div>
     </div>
 
     <!-- Course picker. Canvas keeps concluded courses active forever, so the
          student has to say which ones are this term. -->
     <div id="picker-view" hidden>
-      <div class="label">Which classes should Syla connect?</div>
+      <div class="label">Classes <span id="picker-count"></span></div>
       <div id="course-list"></div>
       <button id="save-courses" style="margin-top: 10px">Sync selected</button>
       <div style="margin-top: 8px; text-align: center">
@@ -423,22 +474,20 @@
       </div>
     </div>
 
-    <div class="status" id="status"></div>
+    <div class="status" id="status" hidden></div>
     <div id="out"></div>
 
     <div id="footer" hidden>
-      <div class="rule"></div>
-      <button id="signout" class="link">Sign out of Syla</button>
+      <div class="footer-actions">
+        <a class="link" href="https://usesyla.app/privacy" target="_blank" rel="noreferrer">Privacy</a>
+        <button id="signout" class="link">Sign out</button>
+      </div>
     </div>
 
     <!-- Always visible, signed in or out. Store policy requires that data
          handling is disclosed in the product itself and not only in a policy
          hosted somewhere the student never goes. -->
-    <div class="legal">
-      Syla reads only the Canvas courses you select, and only from the Canvas tab
-      you open it on. It never sees your Canvas password.
-      <a href="https://usesyla.app/privacy" target="_blank" rel="noreferrer">Privacy</a>
-    </div>
+    <div class="disclosure">Selected Canvas courses only. No passwords.</div>
 
     <script src="config.js"></script>
     <script src="sync.js"></script>
