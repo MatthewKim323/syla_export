@@ -48,8 +48,7 @@ export function PairingCode() {
       </summary>
       <div className="card mt-3 p-5">
         <p className="text-[13.5px] leading-relaxed text-ink-soft">
-          Some Chrome setups block an extension from opening a tab. Generate a code here and type it
-          into the extension instead.
+          Generate a one-time code and enter it in the extension.
         </p>
 
         {state.kind === "ready" ? (
@@ -57,7 +56,7 @@ export function PairingCode() {
             <div className="mt-4 font-mono text-[38px] font-medium leading-none tracking-[0.14em] tabular-nums text-ink">
               {state.code}
             </div>
-            <p className="mt-3 text-[13px] text-ink-soft">Expires in 10 minutes, and works once.</p>
+            <p className="mt-3 text-[13px] text-ink-soft">10 minutes · one use</p>
           </>
         ) : state.kind === "loading" ? (
           <div className="mt-4 flex h-[38px] items-center">

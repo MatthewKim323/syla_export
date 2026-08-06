@@ -5,7 +5,6 @@ import {
   Check,
   ChevronDown,
   MessageSquare,
-  MousePointerClick,
   Plug,
   Puzzle,
 } from "lucide-react";
@@ -103,15 +102,11 @@ export default async function ConnectPage() {
         </h1>
         <p className="mt-2 text-[15px] leading-relaxed text-ink-soft">
           {steps.complete
-            ? "Everything is wired. Ask your assistant about a class and it answers from your real material, with the slide number."
-            : "Syla reads Canvas through the session you already have, in your own browser. That is why it needs an extension, why it works at any school, and why it never asks for your Canvas password."}
+            ? "Canvas and ChatGPT are connected."
+            : "Set up your school, Canvas, and ChatGPT."}
         </p>
 
         <Step n={1} title="Set your school calendar" icon={BookOpen} state={steps.profile}>
-          <p className="mb-3 text-[14px] leading-relaxed text-ink-soft">
-            This controls whether Syla calls your academic period a quarter or semester and which
-            language Syla uses. Confirm it once, then you can change schools later in Settings.
-          </p>
           <AcademicProfileForm
             institution={account?.institution ?? ""}
             institutionUnitId={account?.institutionUnitId ?? null}
@@ -119,7 +114,7 @@ export default async function ConnectPage() {
           />
         </Step>
 
-        <Step n={2} title="Add the extension to Chrome" icon={Puzzle} state={steps.extension}>
+        <Step n={2} title="Add and sign in to the extension" icon={Puzzle} state={steps.extension}>
           {EXTENSION_URL ? (
             <a
               href={EXTENSION_URL}
@@ -148,40 +143,23 @@ export default async function ConnectPage() {
               </details>
             </div>
           )}
-        </Step>
-
-        <Step
-          n={3}
-          title="Sign in from the extension"
-          icon={MousePointerClick}
-          state={steps.extension}
-        >
-          <p className="text-[14px] leading-relaxed text-ink-soft">
-            Click the Syla icon in your toolbar, then{" "}
-            <strong className="text-ink">Sign in to Syla</strong>. A Syla tab opens asking you to
-            approve this browser. Approve it and the extension picks it up on its own, so you can
-            close the tab.
+          <p className="mt-3 text-[14px] text-ink-soft">
+            Open Syla from the Chrome toolbar and sign in.
           </p>
           <PairingCode />
         </Step>
 
-        <Step n={4} title="Pick your classes" icon={BookOpen} state={steps.classes}>
+        <Step n={3} title="Pick your classes" icon={BookOpen} state={steps.classes}>
           <p className="text-[14px] leading-relaxed text-ink-soft">
-            Open a Canvas tab and make sure you are signed in there. Click the Syla icon, then{" "}
-            <strong className="text-ink">Choose which classes to sync</strong>. Canvas keeps every
-            course you have ever taken, so this is where you say which ones are this term.
-          </p>
-          <p className="mt-2.5 text-[14px] leading-relaxed text-ink-soft">
-            Syncing takes a few minutes the first time. You can close the popup while it runs.
+            Open Canvas, choose this term&apos;s classes, then sync.
           </p>
         </Step>
 
-        <Step n={5} title="Confirm your current term" icon={BookOpen} state={steps.term}>
+        <Step n={4} title="Confirm your current term" icon={BookOpen} state={steps.term}>
           {currentTerm ? (
             <>
               <p className="mb-3 text-[14px] leading-relaxed text-ink-soft">
-                Syla detected <strong className="text-ink">{currentTerm.label}</strong>. Confirm
-                its last day so your pass covers finals and ends when this term is actually over.
+                Detected <strong className="text-ink">{currentTerm.label}</strong>. Confirm its last day.
               </p>
               <TermConfirmationForm
                 termId={currentTerm.id}
@@ -195,21 +173,19 @@ export default async function ConnectPage() {
           )}
         </Step>
 
-        <Step n={6} title="Connect ChatGPT" icon={Plug} state={steps.assistant}>
+        <Step n={5} title="Connect ChatGPT" icon={Plug} state={steps.assistant}>
           <p className="text-[14px] leading-relaxed text-ink-soft">
-            Copy your connection URL from{" "}
+            Add the URL from{" "}
             <Link href="/connections" className="text-accent-ink hover:text-accent">
               Connections
             </Link>{" "}
-            and add it in ChatGPT as a custom connector. You approve it on a Syla screen
-            that names the app and lists what it can read.
+            as a custom connector in ChatGPT.
           </p>
         </Step>
 
-        <Step n={7} title="Ask your first question" icon={MessageSquare} state={steps.firstAnswer}>
+        <Step n={6} title="Ask your first question" icon={MessageSquare} state={steps.firstAnswer}>
           <p className="text-[14px] leading-relaxed text-ink-soft">
-            Ask your assistant what is due this week, or to explain something from a recent lecture.
-            It should answer from your own material and name the file and page.
+            Ask what is due this week or explain something from a recent lecture.
           </p>
         </Step>
 
@@ -230,16 +206,6 @@ export default async function ConnectPage() {
           </div>
         )}
 
-        <div className="mt-4 flex items-start gap-3 rounded-2xl border border-line bg-sidebar px-5 py-4">
-          <Check size={16} className="mt-0.5 shrink-0 text-accent" />
-          <p className="text-[13px] leading-relaxed text-ink-soft">
-            You can disconnect this browser at any time, from the extension or from{" "}
-            <Link href="/connections" className="text-accent-ink hover:text-accent">
-              Connections
-            </Link>
-            . Sync only runs while Chrome is open and your Canvas session is still valid.
-          </p>
-        </div>
       </main>
     </div>
   );
