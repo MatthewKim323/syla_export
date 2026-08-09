@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { canonicalOrigin } from "@/lib/origin";
 
 /**
  * Protected Resource Metadata (RFC 9728).
@@ -7,9 +8,14 @@ import { NextResponse, type NextRequest } from "next/server";
  * guards it. The 401 from /api/mcp names this document in its WWW-Authenticate
  * header, which is how a client that has never seen Syla before finds out where
  * to send the student.
+ *
+ * `resource` is an identifier, not a route. It has to name the same MCP server
+ * no matter which hostname served this document, or a client that discovered
+ * Syla through a deployment URL binds its tokens to a resource that is not the
+ * product. See `lib/origin.ts`.
  */
 export async function GET(request: NextRequest) {
-  const origin = new URL(request.url).origin;
+  const origin = canonicalOrigin(request);
 
   return NextResponse.json(
     {

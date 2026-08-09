@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { canonicalOrigin } from "@/lib/origin";
 
 /**
  * Authorization Server Metadata (RFC 8414).
@@ -7,12 +8,13 @@ import { NextResponse, type NextRequest } from "next/server";
  * hand-entered by a student: they paste one URL and the client discovers the
  * register, authorize, and token endpoints from here.
  *
- * The origin is derived from the request rather than hardcoded, so preview
- * deployments and a future custom domain advertise themselves correctly instead
- * of pointing every client at production.
+ * The issuer is the canonical origin, never the host that happened to serve
+ * this response. See `lib/origin.ts`: every Vercel deployment has its own
+ * permanent hostname, and deriving identity from the request made each one
+ * advertise itself as a separate authorization server.
  */
 export async function GET(request: NextRequest) {
-  const origin = new URL(request.url).origin;
+  const origin = canonicalOrigin(request);
 
   return NextResponse.json(
     {

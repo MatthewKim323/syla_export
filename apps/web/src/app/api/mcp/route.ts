@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { resolveAccessToken } from "@/lib/oauth";
+import { canonicalOrigin } from "@/lib/origin";
 import { CORS, fail, handleRpc } from "@/lib/mcp/rpc";
 
 /**
@@ -19,9 +20,15 @@ import { CORS, fail, handleRpc } from "@/lib/mcp/rpc";
 
 export const maxDuration = 60;
 
-/** Bearer challenge naming where to go next, per RFC 9728. */
+/**
+ * Bearer challenge naming where to go next, per RFC 9728.
+ *
+ * The metadata URL is built from the canonical origin, not the request's, so a
+ * client that reached a deployment hostname is sent to the real product's
+ * discovery document rather than that deployment's copy of it.
+ */
 function unauthorized(request: NextRequest, description: string) {
-  const origin = new URL(request.url).origin;
+  const origin = canonicalOrigin(request);
   return NextResponse.json(
     { jsonrpc: "2.0", id: null, error: { code: -32001, message: description } },
     {

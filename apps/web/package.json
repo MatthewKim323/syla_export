@@ -10,8 +10,8 @@
     "eval": "tsx --conditions=react-server --env-file=.env.local evals/run.mts",
     "eval:router": "tsx evals/router.test.mts",
     "eval:metrics": "tsx evals/metrics.test.mts",
-    "eval:all": "pnpm eval:types && pnpm eval:academic && pnpm eval:metrics && pnpm eval:math && pnpm eval:schedule && pnpm eval:panel && pnpm eval:changes && pnpm eval:workload && pnpm eval:study && pnpm eval:sources && pnpm eval:dataset && pnpm eval:collector && pnpm eval:router && pnpm eval:toolchoice && pnpm eval",
-    "eval:ci": "pnpm eval:types && pnpm eval:academic && pnpm eval:metrics && pnpm eval:math && pnpm eval:schedule && pnpm eval:panel && pnpm eval:changes && pnpm eval:workload && pnpm eval:study && pnpm eval:sources && pnpm eval:dataset && pnpm eval:collector && pnpm eval:router",
+    "eval:all": "pnpm eval:types && pnpm eval:academic && pnpm eval:metrics && pnpm eval:math && pnpm eval:schedule && pnpm eval:panel && pnpm eval:changes && pnpm eval:workload && pnpm eval:study && pnpm eval:sources && pnpm eval:dataset && pnpm eval:collector && pnpm eval:router && pnpm eval:origin && pnpm eval:toolchoice && pnpm eval",
+    "eval:ci": "pnpm eval:types && pnpm eval:academic && pnpm eval:metrics && pnpm eval:math && pnpm eval:schedule && pnpm eval:panel && pnpm eval:changes && pnpm eval:workload && pnpm eval:study && pnpm eval:sources && pnpm eval:dataset && pnpm eval:collector && pnpm eval:router && pnpm eval:origin",
     "eval:academic": "tsx evals/academic.test.mts",
     "eval:billing-webhook": "tsx --env-file=.env.local evals/billing-webhook.integration.mts",
     "eval:types": "tsc -p evals/tsconfig.json",
@@ -41,7 +41,8 @@
     "preflight:admission": "tsx --conditions=react-server --env-file=.env.local preflight/admission.mts",
     "preflight:revocation": "tsx --conditions=react-server --env-file=.env.local preflight/revocation.mts",
     "preflight:ops": "tsx --conditions=react-server --env-file=.env.local preflight/ops.mts",
-    "ipeds:sync": "tsx --env-file=.env.local tools/sync-ipeds.mts"
+    "ipeds:sync": "tsx --env-file=.env.local tools/sync-ipeds.mts",
+    "eval:origin": "tsx --conditions=react-server --env-file=.env.local evals/origin.test.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.115.0",

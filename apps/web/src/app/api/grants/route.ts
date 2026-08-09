@@ -4,6 +4,7 @@ import { limitsFor, type Tier } from "@syla/core";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { hashToken } from "@/lib/tokens";
+import { canonicalOrigin } from "@/lib/origin";
 
 /**
  * Mint or revoke an assistant connection.
@@ -71,7 +72,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "could_not_create_grant" }, { status: 500 });
   }
 
-  const origin = request.nextUrl.origin;
+  // Canonical, not the host the dashboard happened to be open on. This URL is
+  // copied into an assistant and lives there for a term, so handing back a
+  // deployment hostname would outlive the deployment and quietly stop working.
+  const origin = canonicalOrigin(request);
   return NextResponse.json({
     platform,
     // Shown once. There is no way to recover it later, by design.

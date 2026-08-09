@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { billingConfigured, priceIdFor, stripe } from "@/lib/stripe";
+import { canonicalOrigin } from "@/lib/origin";
 
 const CheckoutRequest = z.object({
   plan: z.enum(["monthly", "three_month", "four_month"]),
@@ -57,7 +58,9 @@ export async function POST(request: NextRequest) {
   }
 
   const plan = parsed.data.plan;
-  const origin = new URL(request.url).origin;
+  // Stripe sends the student back here after paying. Canonical, so a checkout
+  // begun on a deployment hostname still returns them to the product.
+  const origin = canonicalOrigin(request);
   const metadata = { sylaUserId: row.id as string, plan };
 
   try {

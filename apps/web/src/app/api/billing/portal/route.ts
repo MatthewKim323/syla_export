@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { billingConfigured, portalConfigurationId, stripe } from "@/lib/stripe";
+import { canonicalOrigin } from "@/lib/origin";
 
 /**
  * Send the student to Stripe's billing portal.
@@ -40,7 +41,7 @@ export async function POST(request: NextRequest) {
     const session = await stripe().billingPortal.sessions.create({
       customer: customerId,
       configuration: portalConfigurationId(),
-      return_url: `${new URL(request.url).origin}/settings/plan`,
+      return_url: `${canonicalOrigin(request)}/settings/plan`,
     });
     return NextResponse.json({ url: session.url });
   } catch (error) {
