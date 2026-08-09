@@ -13,6 +13,19 @@ import { createAdminClient } from "@/lib/supabase/admin";
  * Session-authenticated rather than device-authenticated, and ownership is
  * checked in the delete itself. Filtering on user_id in the same statement is
  * what stops one student revoking another's browser by guessing a uuid.
+ *
+ * That filter has to be given the right id, and for a while it was not.
+ * `supabase.auth.getUser()` returns the *auth* user, whose id is
+ * `users.auth_user_id`, while `devices.user_id` references `users.id`. Those
+ * are two different uuids that never collide, so the delete matched zero rows
+ * on every call and Disconnect returned 404 for everybody. It failed closed, so
+ * nobody could revoke anybody else's browser either, which is why it looked
+ * like a working control and read as a broken one only to the person using it:
+ * a student who lost a laptop had no way to cut it off, and a device token does
+ * not expire on its own.
+ *
+ * Resolving the account row first is what every other session-authenticated
+ * route here already does. Doing it the same way is the point.
  */
 export async function DELETE(_request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
@@ -24,13 +37,23 @@ export async function DELETE(_request: NextRequest, context: { params: Promise<{
   if (!user) return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
 
   const admin = createAdminClient();
+
+  const { data: account } = await admin
+    .from("users")
+    .select("id")
+    .eq("auth_user_id", user.id)
+    .maybeSingle();
+  if (!account) {
+    return NextResponse.json({ error: "user_not_provisioned" }, { status: 500 });
+  }
+
   // Select back so a device belonging to someone else is a 404 rather than a
   // silent success that tells the caller nothing and revokes nothing.
   const { data, error } = await admin
     .from("devices")
     .delete()
     .eq("id", id)
-    .eq("user_id", user.id)
+    .eq("user_id", account.id)
     .select("id");
 
   if (error) {

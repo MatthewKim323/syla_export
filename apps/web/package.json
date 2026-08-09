@@ -39,6 +39,7 @@
     "eval:collector": "tsx evals/collector.test.mts",
     "note": "tsx --conditions=react-server --env-file=.env.local tools/generate-note.mts",
     "preflight:admission": "tsx --conditions=react-server --env-file=.env.local preflight/admission.mts",
+    "preflight:revocation": "tsx --conditions=react-server --env-file=.env.local preflight/revocation.mts",
     "preflight:ops": "tsx --conditions=react-server --env-file=.env.local preflight/ops.mts",
     "ipeds:sync": "tsx --env-file=.env.local tools/sync-ipeds.mts"
   },
