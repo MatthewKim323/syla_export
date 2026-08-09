@@ -131,12 +131,10 @@ await sharp(await smallAppIcon(32)).toFile(resolve(PUBLIC, "favicon.png"));
 await sharp(await square(mark, 64, 0.1)).toFile(resolve(PUBLIC, "icon-64.png"));
 
 /**
- * A lifted cut of the mark, for dark grounds.
+ * The lift that makes the mark survive a dark ground.
  *
  * Measured on the source: the cube averages 40/255 luminance and peaks at 90.
- * The dark canvas is 25. Placed as drawn it is a black shape on a black field,
- * which is why the supplied dark lockup reads as a floating wordmark with
- * nothing beside it.
+ * The dark canvas is 25. Placed as drawn it is a black shape on a black field.
  *
  * `linear(a, b)` applies `a·x + b` per channel, chosen to carry 40 to roughly
  * 150 and 90 to roughly 230: bright enough to read at 26px in the rail, and
@@ -145,14 +143,64 @@ await sharp(await square(mark, 64, 0.1)).toFile(resolve(PUBLIC, "icon-64.png"));
  * This is a derivation, not art direction. If the real dark-ground mark ever
  * arrives, drop it in as logo_dark_transparent.png and read it here instead.
  */
-const markOnDark = await sharp(mark).linear(1.6, 86).toBuffer();
+const DARK_LIFT = [1.6, 86];
+
+const markOnDark = await sharp(mark).linear(...DARK_LIFT).toBuffer();
 await sharp(await square(markOnDark, 64, 0.1)).toFile(resolve(PUBLIC, "icon-64-dark.png"));
 
+/**
+ * Where the mark ends and the word begins, found rather than hardcoded.
+ *
+ * Scans for the first fully empty column after the ink starts. The lockup is
+ * a cube, a gap, then "Syla", so that column is the gap, and measuring it means
+ * the split survives the art being redrawn at a different proportion.
+ */
+async function markWidthOf(lockup) {
+  const { data, info } = await sharp(lockup).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const hasInk = (x) => {
+    for (let y = 0; y < info.height; y++) {
+      if (data[(y * info.width + x) * info.channels + 3] > 40) return true;
+    }
+    return false;
+  };
+  let x = 0;
+  while (x < info.width && !hasInk(x)) x++;
+  while (x < info.width && hasInk(x)) x++;
+  return x;
+}
+
+/**
+ * The same lift, applied to the lockup's mark and to nothing else.
+ *
+ * The supplied dark lockup has light lettering and a near-black cube, so
+ * shipping it as drawn produced a floating wordmark with nothing beside it:
+ * measured on the output, the mark sat 2 luminance points off its ground where
+ * the light cut sits 213 off its own. The bare mark above was fixed for exactly
+ * this reason and the lockup was not, which is why this constant is now shared
+ * rather than written twice.
+ *
+ * Region-limited on purpose. Lifting the whole lockup also drives the lettering
+ * from 231 to a clipped 255, and pure white is brighter than `--ink` (#F0EEE9),
+ * so the wordmark would stop matching the text beside it.
+ */
+async function liftLockupMark(lockup) {
+  const markWidth = await markWidthOf(lockup);
+  const { height } = await sharp(lockup).metadata();
+  const liftedMark = await sharp(lockup)
+    .extract({ left: 0, top: 0, width: markWidth, height })
+    .linear(...DARK_LIFT)
+    .toBuffer();
+  return sharp(lockup)
+    .composite([{ input: liftedMark, left: 0, top: 0 }])
+    .toBuffer();
+}
+
 // Wordmark, one cut per theme, at 2x for the login and waitlist pages. The
-// swap happens in <picture> so there is no flash and no JavaScript.
+// swap happens in CSS (`.cut-light` / `.cut-dark`) so there is no flash and no
+// JavaScript; see components/ui/Brand.tsx.
 for (const [src, name] of [
   [lockupForLight, "wordmark-light"],
-  [lockupForDark, "wordmark-dark"],
+  [await liftLockupMark(lockupForDark), "wordmark-dark"],
 ]) {
   for (const [suffix, height] of [["", 96], ["@2x", 192]]) {
     await sharp(src)
