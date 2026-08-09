@@ -35,7 +35,17 @@ export function fail(id: JsonRpcId, code: number, message: string) {
 
 export interface McpIdentity {
   userId: string;
-  /** Whatever the rate limiter should meter: a grant id, or a client id. */
+  /**
+   * What the rate limiter meters: one connection belonging to one student.
+   *
+   * Must always identify a person, never only the software they connected
+   * through. A client id alone is not a person: dynamic client registration
+   * lets an assistant reuse one registration across every student it connects,
+   * and metering on that hands them all a single shared bucket.
+   *
+   * OAuth passes `userId:clientId`; the legacy route passes a grant id, which
+   * belongs to exactly one student already.
+   */
   rateKey: string;
   /**
    * The OAuth client, for the activity log.

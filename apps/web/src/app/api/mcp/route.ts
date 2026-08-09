@@ -90,9 +90,23 @@ export async function POST(request: NextRequest) {
     return unauthorized(request, "This Syla account is not currently admitted.");
   }
 
+  /*
+   * Metered per student, not per client.
+   *
+   * This passed `identity.clientId`, which is the registered OAuth client
+   * rather than the person. Dynamic client registration does not promise a
+   * client per user, and nothing stops ChatGPT or Claude reusing one
+   * registration across everybody who connects: the moment they do, every Syla
+   * student shares a single sixty-a-minute bucket and one person revising for a
+   * midterm rate-limits the rest.
+   *
+   * The client id stays in the key so a student connecting two assistants gets
+   * a bucket each, which is the same shape the legacy secret-URL route already
+   * had by metering per grant. The two transports now agree.
+   */
   return handleRpc(body, {
     userId: identity.userId,
-    rateKey: identity.clientId,
+    rateKey: `${identity.userId}:${identity.clientId}`,
     clientId: identity.clientId,
   });
 }
