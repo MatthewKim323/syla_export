@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { limitsFor, type Tier } from "@syla/core";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { recordUsage } from "@/lib/usage";
-import { authenticateDevice, DEVICE_CORS } from "@/lib/device-auth";
+import { authenticateDevice, DEVICE_CORS, enforceDeviceLimit } from "@/lib/device-auth";
 import { CONTEXT_BATCH_SIZE, CONTEXTUAL_KINDS, contextualizeBatch } from "@/lib/contextualize";
 
 /**
@@ -32,6 +32,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "invalid_device" }, { status: 401, headers: DEVICE_CORS });
   }
   const { userId } = identity;
+
+  // Metered before the tier is even read, because that read is a database round
+  // trip and a limiter should be the cheapest thing in the request.
+  const limited = enforceDeviceLimit(identity, "contextualize");
+  if (limited) return limited;
+
   const admin = createAdminClient();
 
   const { data: user } = await admin.from("users").select("tier").eq("id", userId).single();

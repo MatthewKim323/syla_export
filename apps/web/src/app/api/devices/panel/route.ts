@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { authenticateDevice, DEVICE_CORS } from "@/lib/device-auth";
+import { authenticateDevice, DEVICE_CORS, enforceDeviceLimit } from "@/lib/device-auth";
 import { loadChangeDigest } from "@/lib/changes";
 
 /**
@@ -65,6 +65,12 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "invalid_device" }, { status: 401, headers: DEVICE_CORS });
   }
   const { userId } = identity;
+
+  // Five queries a call, and the panel re-renders whenever the page underneath
+  // it navigates. Bounded so a tab loop cannot turn browsing into load.
+  const limited = enforceDeviceLimit(identity, "deviceState");
+  if (limited) return limited;
+
   const admin = createAdminClient();
   const now = new Date().toISOString();
 
@@ -178,6 +184,9 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ error: "invalid_device" }, { status: 401, headers: DEVICE_CORS });
   }
   const { userId } = identity;
+
+  const limited = enforceDeviceLimit(identity, "deviceState");
+  if (limited) return limited;
 
   const body = await request.json().catch(() => ({}));
   const admin = createAdminClient();

@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { classifyFromContent } from "@syla/core";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { authenticateDevice, DEVICE_CORS } from "@/lib/device-auth";
+import { authenticateDevice, DEVICE_CORS, enforceDeviceLimit } from "@/lib/device-auth";
 
 /**
  * Re-derive artifact kinds from indexed text.
@@ -26,6 +26,9 @@ export async function POST(request: NextRequest) {
   if (!identity) {
     return NextResponse.json({ error: "invalid_device" }, { status: 401, headers: DEVICE_CORS });
   }
+
+  const limited = enforceDeviceLimit(identity, "reclassify");
+  if (limited) return limited;
   const { userId } = identity;
   const admin = createAdminClient();
 

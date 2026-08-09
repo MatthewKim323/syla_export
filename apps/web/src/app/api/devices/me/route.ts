@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { limitsFor, type Tier } from "@syla/core";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { authenticateDevice, DEVICE_CORS } from "@/lib/device-auth";
+import { authenticateDevice, DEVICE_CORS, enforceDeviceLimit } from "@/lib/device-auth";
 import { cleanSourcePrefs } from "@/lib/source-prefs";
 
 /**
@@ -87,6 +87,11 @@ export async function PATCH(request: NextRequest) {
   if (!identity) {
     return NextResponse.json({ error: "invalid_device" }, { status: 401, headers: DEVICE_CORS });
   }
+
+  // Written by an extension a student can modify, on an alarm we do not
+  // control, so the write rate is not ours to assume.
+  const limited = enforceDeviceLimit(identity, "deviceState");
+  if (limited) return limited;
 
   const body = await request.json().catch(() => ({}));
   const state = body.syncState;

@@ -1,7 +1,8 @@
 import "server-only";
-import type { NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { hashToken } from "@/lib/tokens";
+import { LIMITS, rateLimit } from "@/lib/rate-limit";
 
 /**
  * Authenticate a request carrying an extension device token.
@@ -55,6 +56,37 @@ export async function authenticateDevice(
     .then(() => undefined);
 
   return { deviceId: data.id, userId: data.user_id };
+}
+
+/**
+ * Meter an authenticated device, or hand back the 429 to return.
+ *
+ * Exists because the 429 block is nine lines that were copied into three routes
+ * and forgotten in five, and the one it was forgotten in was the most expensive
+ * call in the product. Writing it once means adding a route is a single line
+ * rather than a paragraph somebody skips.
+ *
+ * Returns `null` when the request may proceed, so a caller reads:
+ *
+ *   const limited = enforceDeviceLimit(identity, "artifactWrite");
+ *   if (limited) return limited;
+ *
+ * Keyed by device rather than account throughout. The credential that can run a
+ * loop is the one sitting on somebody's machine, and metering per account would
+ * let a second browser double the ceiling.
+ */
+export function enforceDeviceLimit(
+  identity: DeviceIdentity,
+  which: keyof typeof LIMITS
+): NextResponse | null {
+  const { limit, windowMs } = LIMITS[which];
+  const gate = rateLimit(`${which}:${identity.deviceId}`, limit, windowMs);
+  if (gate.allowed) return null;
+
+  return NextResponse.json(
+    { error: "rate_limited", retryAfterSeconds: gate.retryAfterSeconds },
+    { status: 429, headers: { ...DEVICE_CORS, "Retry-After": String(gate.retryAfterSeconds) } }
+  );
 }
 
 /**

@@ -70,6 +70,53 @@ export const LIMITS = {
   search: { limit: 30, windowMs: 60_000 },
   /** Per device. Bounded work per call, so this caps the whole loop. */
   embed: { limit: 120, windowMs: 60_000 },
+  /**
+   * Per device, and the tightest of the indexing limits on purpose.
+   *
+   * This is the most expensive call in the product. Every request walks up to
+   * two artifacts and spends one completion per batch of eight chunks, each
+   * carrying a 9,000-character document prefix, so a single call costs
+   * multiples of what an embedding pass does. It was also the one indexing
+   * route with no limit at all, which made it the cheapest thing in the product
+   * to abuse and the most expensive one to be wrong about.
+   *
+   * Lower than `embed` because the work per call is larger, not smaller: a
+   * first pass over a real corpus is a few hundred artifacts, so 30 a minute
+   * still drains a semester in well under an hour.
+   */
+  contextualize: { limit: 30, windowMs: 60_000 },
+  /**
+   * Per device. Signing an upload, receiving bytes, parsing, and chunking.
+   *
+   * Set against what a real sync actually does rather than against what feels
+   * safe. The extension walks `needFiles` sequentially, one download and one
+   * upload at a time, so a first sync of three hundred lecture PDFs is nowhere
+   * near two a second even on a fast connection. Anything that is, is not a
+   * sync.
+   *
+   * These routes spend storage, function time, and a PDF parse rather than
+   * model tokens, which is why they sit above the inference limits and still
+   * well below unbounded.
+   */
+  artifactWrite: { limit: 120, windowMs: 60_000 },
+  /**
+   * Per device. A maintenance sweep, not part of a sync.
+   *
+   * Each call re-reads up to five hundred artifacts and their leading chunks to
+   * re-derive `kind`. It is idempotent and converges, so calling it repeatedly
+   * buys nothing and costs a large read every time.
+   */
+  reclassify: { limit: 6, windowMs: 60_000 },
+  /**
+   * Per device. The panel's own chatter.
+   *
+   * `GET /api/devices/panel` runs five queries and the panel re-renders
+   * whenever the page under it navigates; `PATCH /api/devices/me` writes the
+   * schedule state on every alarm whose reason changed. Neither costs a model
+   * call, and both are written by an extension a student can modify, so the
+   * ceiling is about the database rather than the bill.
+   */
+  deviceState: { limit: 120, windowMs: 60_000 },
   /** Per device. A full sync is a few dozen course posts. */
   ingest: { limit: 60, windowMs: 60_000 },
   /** Per IP. Nothing legitimate needs to join a waitlist repeatedly. */

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { maxFileBytes, type Tier } from "@syla/core";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { authenticateDevice, DEVICE_CORS } from "@/lib/device-auth";
+import { authenticateDevice, DEVICE_CORS, enforceDeviceLimit } from "@/lib/device-auth";
 import { processArtifact } from "@/lib/artifact-process";
 
 /**
@@ -24,6 +24,9 @@ export async function POST(request: NextRequest) {
   if (!identity) {
     return NextResponse.json({ error: "invalid_device" }, { status: 401, headers: DEVICE_CORS });
   }
+
+  const limited = enforceDeviceLimit(identity, "artifactWrite");
+  if (limited) return limited;
   const { userId } = identity;
 
   const body = await request.json().catch(() => ({}));
