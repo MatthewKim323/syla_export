@@ -258,3 +258,104 @@ Roughly, in order of size:
 
 Nothing here is risky. All of it is visible, which means all of it needs to be
 looked at rather than trusted.
+
+---
+
+## 9. THE MARKETING SURFACE
+
+Added 2026-08-08. Everything above this line is about the product. The landing
+page had no written rules at all, and the audit that produced this section found
+exactly the drift you would predict from that: two different ideas about where a
+section starts, four pricing columns for one product, and three drawings too
+faint to read.
+
+### 9.1 Containers are allowed here, under one rule
+
+§3.1 kills the container inside the product. The landing page is the exception,
+and the exception has a boundary: **an artifact may carry product chrome when it
+is depicting a product surface.** The ChatGPT window in the hero has a title bar
+because a browser window has a title bar. The semester chart has a border
+because in the product it is a panel. Those are drawings of screens, and
+stripping the screen off them makes them drawings of nothing.
+
+Everything that is not depicting a screen stays flat: sections, figure columns,
+the pricing table, the change timeline. If a container is going on something,
+the question to answer first is which product surface it is a picture of.
+
+### 9.2 One rhythm, paid once
+
+`BAND_BOTTOM` in `components/landing/Frame.tsx` is the page's only vertical
+spacing value, and a section pays it **below itself only**.
+
+This is the mistake worth recording, because it is easy to make twice. Every
+section originally set its own `py-24 sm:py-32` and `Feature` added `py-20
+sm:py-28` on top, so each boundary cost 256px: two sections both paying for the
+same gap. The first attempt at a fix gave every section a symmetric `py-20`,
+which was tidier and still double-counted, and bought back only 149px of 7,328.
+Padding one side took the page to 6,715 desktop and 9,973 mobile with nothing
+removed but air.
+
+The full-bleed bands are the exception and have to be, because their own edges
+are the boundary: the tinted proof strip and the dark honesty band pad both
+sides. A section that follows one of them takes no rule, because a hairline a
+few pixels under a hard edge reads as a mistake.
+
+### 9.3 A section starts with a rule and its number
+
+In that order, and the number **leads**. It used to render after the body copy,
+which meant the ordering system the page is built on — a number is a claim that
+somebody chose an order — was invisible until the section had already been read.
+
+Two numbering scales, deliberately: `Fig 0.x` for the three steps in how it
+works, `N.0` for the feature sections. Both are `label-fig`, so they read as one
+system rather than two conventions.
+
+### 9.4 Every artifact is built from product primitives
+
+Already true and now written down, because it is the constraint that makes this
+page honest: the semester chart computes share-of-grade the way
+`packages/core/src/workload.ts` does, the citation chip resolves to a page
+because that is what it does in the product, the change sentences are the shape
+`changes.ts` emits. **Where the copy and the artifact disagree, the artifact
+wins.** That is a limit on what the page is allowed to claim, and it is the point
+of building them this way.
+
+The three isometric figures are the one place the page draws rather than shows,
+and they earn it by drawing *mechanism* rather than decoration: the gap between
+FigConnect's two plates is "nothing passes but a read". They were nearly removed
+in this pass for looking decorative. They were not decorative, they were drawn at
+0.22 to 0.75 opacity and could not be seen. Contrast was the defect. A drawing
+that argues has to be visible enough to be read as an argument.
+
+### 9.5 Pricing states the product once
+
+Free and Pro, with Pro carrying its three billing cadences as a price row.
+
+There were four columns: Free, Monthly, 3 months, 4 months. All three paid
+columns resolve to the same `PLANS.pro`, so the same capability was written three
+times, and because the same sentence three times reads as padding each column had
+been reworded slightly. Cosmetic wording dressed as a feature ladder.
+
+Two rules came out of it. **Prices are shown in a comparable unit**: $7.99,
+$19.99 and $24.99 are three different units and in that order the best-value plan
+looks like the most expensive one, so each cadence also states its per-month
+equivalent and what it saves. And **plan labels are named for what a student
+plans in** — Quarter and Semester, not 3 months and 4 months. `label` is display
+only; Stripe is keyed by plan `id` server-side.
+
+Still open, and not a design question: the ladder is $7.99 → $6.67 → $6.25 a
+month. The longest plan saves 42 cents a month over the middle one, which is not
+a reason to choose it. Changing that means changing live Stripe prices.
+
+### 9.6 Nothing on this page names a real school
+
+The page ran on one founder's real timetable: their university named in the
+proof line, their actual course codes in every artifact, and their school email
+domain in both sign-up placeholders. The artifacts now use a generic set (ECON 101, STAT 201,
+CS 210) and the proof line says "Private beta" without naming where.
+
+The same rule reaches past this page. Course codes and filenames in
+`evals/qrels.json` are foreign keys into a real corpus, so they are generic in
+the repository and mapped to the real ones through `EVAL_ALIASES` in a gitignored
+`.env.local`; the corpus-backed preflights read `PREFLIGHT_EMAIL` rather than
+carrying an address. A fixture label is never worth a real person's schedule.
