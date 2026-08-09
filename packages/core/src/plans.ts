@@ -116,24 +116,57 @@ export interface SubscriptionPlan {
   priceCents: number;
 }
 
-/** Exact Stripe catalog prices. Product copy must read these rather than round. */
+/**
+ * Exact Stripe catalog prices. Product copy must read these rather than round.
+ *
+ * `label` is display only. Stripe is keyed by `id` server-side, so renaming a
+ * label changes what a student reads and nothing else. They are named for the
+ * unit a student actually plans in: nobody buys "4 months", they buy the rest
+ * of the semester.
+ */
 export const SUBSCRIPTION_PLANS: Record<BillingPlan, SubscriptionPlan> = {
   monthly: { id: "monthly", label: "Monthly", intervalMonths: 1, priceCents: 799 },
   three_month: {
     id: "three_month",
-    label: "3 months",
+    label: "Quarter",
     intervalMonths: 3,
     priceCents: 1999,
   },
   four_month: {
     id: "four_month",
-    label: "4 months",
+    label: "Semester",
     intervalMonths: 4,
     priceCents: 2499,
   },
 };
 
 export const PRO_PRICE_CENTS = SUBSCRIPTION_PLANS.monthly.priceCents;
+
+/**
+ * What a plan works out to per month.
+ *
+ * A student comparing $7.99, $19.99 and $24.99 is comparing three numbers that
+ * are not in the same unit, and the longest plan looks like the most expensive
+ * one. Stated per month the ladder is legible in one glance, which is the only
+ * reason anyone would pick the longer commitment.
+ *
+ * Rounded up, so the figure shown is never less than what is charged.
+ */
+export function monthlyEquivalentCents(plan: SubscriptionPlan): number {
+  return Math.ceil(plan.priceCents / plan.intervalMonths);
+}
+
+/**
+ * How much less per month than paying monthly, as a whole percent.
+ *
+ * Zero for the monthly plan itself, and floored rather than rounded so the
+ * claim is always one a receipt can back up.
+ */
+export function savingVsMonthlyPercent(plan: SubscriptionPlan): number {
+  const monthly = SUBSCRIPTION_PLANS.monthly.priceCents;
+  const saving = (monthly - monthlyEquivalentCents(plan)) / monthly;
+  return Math.max(0, Math.floor(saving * 100));
+}
 
 export function subscriptionPlan(id: BillingPlan): SubscriptionPlan {
   return SUBSCRIPTION_PLANS[id];
@@ -173,7 +206,7 @@ export function courseSyncAllowed(tier: Tier, activeCourseCount: number): boolea
 /**
  * Mime types whose contents are worth extracting, chunking, and embedding.
  *
- * Measured on a real PSTAT 100 course: three dataset files accounted for 98% of
+ * Measured on a real statistics course: three dataset files accounted for 98% of
  * all bytes and none of the academic content. Embedding a 659MB CSV of survey
  * rows costs real money and teaches a Classroom Brain nothing, because the
  * meaning lives in the lecture that discusses the data, not in the rows.

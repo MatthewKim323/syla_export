@@ -223,7 +223,15 @@ function central(members: StudySignal[]): StudySignal {
   return best;
 }
 
-function plural(n: number, one: string, many = `${one}s`): string {
+/**
+ * A count and its noun, agreeing.
+ *
+ * Exported because plan limits are interpolated into product copy and one of
+ * them is 1: the free tier's course ceiling rendered as "1 classes, synced
+ * twice a day" on the pricing table. Writing the plural by hand is fine right
+ * up until a limit changes to one, which is exactly when nobody is looking.
+ */
+export function plural(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 
