@@ -36,6 +36,89 @@ export function Shell({
 }
 
 /**
+ * The page's vertical rhythm, in one place.
+ *
+ * Every section used to set its own `py-24 sm:py-32`, and `Feature` added
+ * `py-20 sm:py-28` on top of that. Two adjacent sections therefore left 256px
+ * of nothing between one paragraph and the next heading, measured on the live
+ * page, which is how a page carrying about 4,500px of content came to be 7,328
+ * long on desktop and 11,065 on a phone.
+ *
+ * Space is not the thing that makes a page feel considered; a reader who has to
+ * scroll through a screen of blank canvas between two arguments loses the
+ * thread rather than resting. The rule at the top of each section does the
+ * separating now, so the gap does not have to do it alone.
+ *
+ * **Only the bottom.** A section pads below itself and not above. Symmetric
+ * padding is the trap the first pass fell into: give every section `py-20` and
+ * each boundary costs 160px, because two sections both pay for the same gap.
+ * One side means the gap is stated once, by whichever section is above.
+ */
+export const BAND_BOTTOM = "pb-14 sm:pb-20";
+
+/** What a section leaves between its own rule and its first line. */
+const BAND_LEAD = "pt-10";
+
+/**
+ * A section, with the page's spacing and its opening rule.
+ *
+ * The hairline is the section boundary and it is what does the separating, so
+ * the space around it does not have to. Some sections drew one and some did
+ * not, so the page had two different ideas about where a section starts;
+ * `Feature` in particular began with nothing at all. One treatment, applied
+ * here, means a section always begins the same way.
+ */
+export function Band({
+  id,
+  rule = true,
+  className = "",
+  children,
+}: {
+  id?: string;
+  /**
+   * A section that follows a full-bleed band (the tinted proof strip, the dark
+   * honesty band) takes no rule: those already end in a hard edge, and a
+   * hairline a few pixels below one reads as a mistake. They take top padding
+   * instead, since without a rule there is nothing else holding them off it.
+   */
+  rule?: boolean;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section
+      id={id}
+      className={`scroll-mt-24 ${BAND_BOTTOM} ${rule ? "" : "pt-14 sm:pt-20"} ${className}`}
+    >
+      <Shell>
+        <div
+          className={rule ? `border-t border-[var(--color-line-faint)] ${BAND_LEAD}` : ""}
+        >
+          {children}
+        </div>
+      </Shell>
+    </section>
+  );
+}
+
+/**
+ * The section's number and name.
+ *
+ * It leads. This used to render *after* the body copy, which meant the ordering
+ * system the page is built on — see the note above about numbers being a claim
+ * that somebody chose an order — was invisible until the section had already
+ * been read, and so made no claim at all.
+ */
+export function SectionMark({ n, name }: { n: string; name: string }) {
+  return (
+    <div className="mb-7 flex items-baseline gap-3">
+      <span className="label-fig">{n}</span>
+      <span className="text-[14px] text-ink">{name}</span>
+    </div>
+  );
+}
+
+/**
  * A numbered feature section.
  *
  * `artifact` sits below the two columns at full measure rather than beside the
@@ -70,17 +153,20 @@ export function Feature({
   bleed?: boolean;
 }) {
   return (
-    <section id={id} className="relative scroll-mt-24 overflow-hidden py-20 sm:py-28">
+    <section
+      id={id}
+      className={`relative scroll-mt-24 overflow-hidden ${BAND_BOTTOM}`}
+    >
       <Shell>
-        <div className="grid gap-6 md:grid-cols-2 md:gap-16">
-          <h2 className="display display-section text-ink">{title}</h2>
-          <div className="md:pt-2">
+        <div className="border-t border-[var(--color-line-faint)] pt-10">
+          <SectionMark n={n} name={name} />
+          {/* `items-start` and no top padding on the copy: the mark above now
+              establishes the section's top edge, so the headline and the first
+              paragraph share a baseline instead of the copy hanging low. */}
+          <div className="grid items-start gap-6 md:grid-cols-2 md:gap-16">
+            <h2 className="display display-section text-ink">{title}</h2>
             <div className="max-w-[34rem] space-y-4 text-[15.5px] leading-relaxed text-ink-soft">
               {children}
-            </div>
-            <div className="mt-7 flex items-baseline gap-3">
-              <span className="label-fig">{n}</span>
-              <span className="text-[14px] text-ink">{name}</span>
             </div>
           </div>
         </div>
@@ -89,13 +175,13 @@ export function Feature({
       {bleed ? (
         // Left edge stays on the page gutter; the right runs off. The inner
         // width is deliberately larger than what is visible.
-        <div className="mt-14 pl-[max(1.5rem,calc((100vw-76rem)/2+2rem))] sm:mt-16">
+        <div className="mt-12 pl-[max(1.5rem,calc((100vw-76rem)/2+2rem))] sm:mt-14">
           <div className="w-[calc(100vw-max(1.5rem,calc((100vw-76rem)/2+2rem))+7rem)]">
             {artifact}
           </div>
         </div>
       ) : (
-        <Shell className="mt-14 sm:mt-16">{artifact}</Shell>
+        <Shell className="mt-12 sm:mt-14">{artifact}</Shell>
       )}
     </section>
   );

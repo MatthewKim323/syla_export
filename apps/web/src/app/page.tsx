@@ -6,7 +6,7 @@ import { BrainConvergence } from "@/components/landing/BrainConvergence";
 import { ChangeTimeline } from "@/components/landing/ChangeTimeline";
 import { Figure, FigAsk, FigConnect, FigGround } from "@/components/landing/Figures";
 import { Footer } from "@/components/landing/Footer";
-import { Beat, Cta, Feature, Shell } from "@/components/landing/Frame";
+import { Band, Beat, Cta, Feature, Shell } from "@/components/landing/Frame";
 import { HonestyBand } from "@/components/landing/HonestyBand";
 import { Motion } from "@/components/landing/Motion";
 import { Nav } from "@/components/landing/Nav";
@@ -97,7 +97,9 @@ export default async function LandingPage() {
             the fixed nav's height in its own top padding, so content clears the
             nav rather than starting under it. `overflow-hidden` stays for the
             artifact that bleeds past the right edge. */}
-        <section className="relative overflow-hidden pb-24 pt-[calc(64px+4rem)] sm:pt-[calc(64px+5.5rem)]">
+        {/* Top padding clears the nav, which is two rows on a phone (links moved
+            into a second row rather than vanishing) and one from `md` up. */}
+        <section className="relative overflow-hidden pb-16 pt-[calc(96px+3rem)] md:pb-20 md:pt-[calc(64px+5.5rem)]">
           <Shell>
             {/* Copy left, artifact right, artifact running off the edge.
              *
@@ -158,7 +160,7 @@ export default async function LandingPage() {
               <span className="font-medium text-ink">Running on real courses today.</span>{" "}
               Three classes, 345 indexed materials, answering in ChatGPT.
             </p>
-            <p className="label-fig shrink-0">Private beta · UC Santa Barbara</p>
+            <p className="label-fig shrink-0">Private beta</p>
           </Shell>
         </section>
 
@@ -166,27 +168,27 @@ export default async function LandingPage() {
             A manifesto beat, set at section scale in the softer ink. Muted type
             at a large size reads as an aside from the author rather than as
             another feature heading. */}
-        <section className="py-24 sm:py-32">
-          <Shell>
-            <Reveal>
-              <h2 className="display display-section max-w-[24ch] text-ink-soft">
-                Syla is not another chatbot. It is the layer underneath the one you already
-                talk to.
-              </h2>
-              <p className="mt-8 max-w-[46rem] text-[16px] leading-relaxed text-ink-soft">
-                You do not need a second assistant, and you would not use one. You need the
-                one you open every day to stop guessing about your term: to know what
-                your professor actually posted, what moved, and what is on the exam.
-              </p>
-            </Reveal>
-          </Shell>
-        </section>
+        {/* No rule: this follows the proof band, which already has borders of
+            its own, and two horizontal lines a few pixels apart read as a
+            mistake rather than as structure. */}
+        <Band rule={false}>
+          <Reveal>
+            <h2 className="display display-section max-w-[24ch] text-ink-soft">
+              Syla is not another chatbot. It is the layer underneath the one you already
+              talk to.
+            </h2>
+            <p className="mt-8 max-w-[46rem] text-[16px] leading-relaxed text-ink-soft">
+              You do not need a second assistant, and you would not use one. You need the
+              one you open every day to stop guessing about your term: to know what
+              your professor actually posted, what moved, and what is on the exam.
+            </p>
+          </Reveal>
+        </Band>
 
         {/* ── how it works ──────────────────────────────────────────────────── */}
-        <section id="how" className="scroll-mt-24 pb-24 sm:pb-32">
-          <Shell>
-            <Reveal>
-              <div className="figcols grid border-t border-[var(--color-line-faint)] pt-10 md:grid-cols-3">
+        <Band id="how">
+          <Reveal>
+            <div className="figcols grid md:grid-cols-3">
                 <Figure n="Fig 0.1" title="Connect Canvas once" drawing={<FigConnect />}>
                   A browser extension reads your courses using the Canvas session you already
                   have. You pick which classes. Nothing is submitted, posted, or changed.
@@ -199,10 +201,9 @@ export default async function LandingPage() {
                   No new chatbot. ChatGPT calls Syla automatically when your question needs
                   course context, then answers in the conversation you already opened.
                 </Figure>
-              </div>
-            </Reveal>
-          </Shell>
-        </section>
+            </div>
+          </Reveal>
+        </Band>
 
         {/* ── 1.0 the Brain ─────────────────────────────────────────────────── */}
         <Feature
@@ -228,19 +229,17 @@ export default async function LandingPage() {
         </Feature>
 
         {/* ── what changed ──────────────────────────────────────────────────── */}
-        <section className="pb-24 sm:pb-32">
-          <Shell>
-            <Reveal>
-              <div className="mb-12 flex flex-wrap items-end justify-between gap-4 border-t border-[var(--color-line-faint)] pt-10">
-                <h2 className="display max-w-[30ch] text-[28px] leading-[1.15] text-ink">
-                  A midterm moving a week earlier is the kind of thing you find out too late.
-                </h2>
-                <p className="label-fig pb-1.5">Compared against the last sync</p>
-              </div>
-              <ChangeTimeline />
-            </Reveal>
-          </Shell>
-        </section>
+        <Band>
+          <Reveal>
+            <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
+              <h2 className="display max-w-[30ch] text-[28px] leading-[1.15] text-ink">
+                A midterm moving a week earlier is the kind of thing you find out too late.
+              </h2>
+              <p className="label-fig pb-1.5">Compared against the last sync</p>
+            </div>
+            <ChangeTimeline />
+          </Reveal>
+        </Band>
 
         {/* ── 2.0 the semester ──────────────────────────────────────────────── */}
         <Feature
@@ -271,70 +270,64 @@ export default async function LandingPage() {
         <HonestyBand />
 
         {/* ── integrity ─────────────────────────────────────────────────────── */}
-        <section id="integrity" className="scroll-mt-24 py-24 sm:py-32">
-          <Shell>
-            <Reveal>
-              <div className="grid gap-10 md:grid-cols-2 md:gap-16">
-                <h2 className="display display-section text-ink">
-                  This is not a way to cheat.
-                </h2>
-                <div className="max-w-[34rem] space-y-4 text-[15.5px] leading-relaxed text-ink-soft md:pt-2">
-                  <p>
-                    Syla helps you find what your professor said, understand it, keep track of
-                    what is due, and prepare. It does not sit exams, submit work, or act as
-                    you anywhere.
-                  </p>
-                  <p>
-                    Nothing here is hidden from your school, because nothing here touches your
-                    school. Syla reads your own course material and answers from it, and your
-                    instructor is never shown anything.
-                  </p>
-                  <p>
-                    It is the same material you were given, organised so the assistant you
-                    already use stops making things up about it.
-                  </p>
-                </div>
+        {/* No rule: this follows the dark band, whose own edge is the strongest
+            boundary on the page. */}
+        <Band id="integrity" rule={false}>
+          <Reveal>
+            <div className="grid items-start gap-10 md:grid-cols-2 md:gap-16">
+              <h2 className="display display-section text-ink">
+                This is not a way to cheat.
+              </h2>
+              <div className="max-w-[34rem] space-y-4 text-[15.5px] leading-relaxed text-ink-soft">
+                <p>
+                  Syla helps you find what your professor said, understand it, keep track of
+                  what is due, and prepare. It does not sit exams, submit work, or act as
+                  you anywhere.
+                </p>
+                <p>
+                  Nothing here is hidden from your school, because nothing here touches your
+                  school. Syla reads your own course material and answers from it, and your
+                  instructor is never shown anything.
+                </p>
+                <p>
+                  It is the same material you were given, organised so the assistant you
+                  already use stops making things up about it.
+                </p>
               </div>
-            </Reveal>
-          </Shell>
-        </section>
+            </div>
+          </Reveal>
+        </Band>
 
         {/* ── pricing ───────────────────────────────────────────────────────── */}
-        <section id="pricing" className="scroll-mt-24 pb-24 sm:pb-32">
-          <Shell>
-            <Reveal>
-              <div className="border-t border-[var(--color-line-faint)] pt-10">
-                <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
-                  <h2 className="display text-[30px] leading-tight text-ink">What it costs</h2>
-                  <p className="label-fig">One free class. Upgrade anytime.</p>
-                </div>
-                <Pricing />
-              </div>
-            </Reveal>
-          </Shell>
-        </section>
+        <Band id="pricing">
+          <Reveal>
+            <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
+              <h2 className="display text-[30px] leading-tight text-ink">What it costs</h2>
+              <p className="label-fig">One free class. Upgrade anytime.</p>
+            </div>
+            <Pricing />
+          </Reveal>
+        </Band>
 
         {/* ── close ─────────────────────────────────────────────────────────── */}
-        <section className="pb-32 pt-8">
-          <Shell>
-            <Reveal>
-              <Beat title={<>Set it up once, at the start of a term.</>}>
-                <p>
-                  Then stop explaining your classes to a model that has never seen them.
-                </p>
-              </Beat>
-              <div className="mt-10 flex flex-wrap items-center justify-center gap-x-5 gap-y-3">
-                <Cta href="/waitlist">Request access</Cta>
-                <Link
-                  href="/privacy"
-                  className="text-[13.5px] text-ink-faint transition hover:text-ink"
-                >
-                  Read the privacy policy
-                </Link>
-              </div>
-            </Reveal>
-          </Shell>
-        </section>
+        <Band rule={false} className="pb-24 sm:pb-28">
+          <Reveal>
+            <Beat title={<>Set it up once, at the start of a term.</>}>
+              <p>
+                Then stop explaining your classes to a model that has never seen them.
+              </p>
+            </Beat>
+            <div className="mt-10 flex flex-wrap items-center justify-center gap-x-5 gap-y-3">
+              <Cta href="/waitlist">Request access</Cta>
+              <Link
+                href="/privacy"
+                className="text-[13.5px] text-ink-faint transition hover:text-ink"
+              >
+                Read the privacy policy
+              </Link>
+            </div>
+          </Reveal>
+        </Band>
       </main>
 
       <Footer />

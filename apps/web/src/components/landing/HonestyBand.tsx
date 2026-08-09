@@ -43,9 +43,17 @@ const FIGURES: { value: string; label: string; note: string }[] = [
   },
 ];
 
+/**
+ * Symmetric padding here, unlike the flat sections above and below.
+ *
+ * This band carries its own ground, so its edges *are* the section boundary and
+ * it has to hold its content off both of them itself. Everything else on the
+ * page pads only below, because there the boundary is a hairline and the
+ * section above has already paid for the gap. See `BAND_BOTTOM` in Frame.tsx.
+ */
 export function HonestyBand() {
   return (
-    <section className="deep py-24 sm:py-32">
+    <section className="deep py-16 sm:py-24">
       <Shell>
         <Reveal>
           <p
