@@ -21,6 +21,7 @@
     "preflight": "tsx --conditions=react-server --env-file=.env.local preflight/run.mts",
     "eval:schedule": "tsx evals/schedule.test.mts",
     "reparse": "tsx --conditions=react-server --env-file=.env.local tools/reparse.mts",
+    "seed:demo": "tsx --conditions=react-server --env-file=.env.local tools/seed-demo.mts",
     "eval:panel": "tsx evals/panel.test.mts",
     "costs": "tsx --conditions=react-server --env-file=.env.local tools/costs.mts",
     "embed-all": "tsx --conditions=react-server --env-file=.env.local tools/embed-all.mts",
