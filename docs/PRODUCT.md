@@ -51,7 +51,7 @@ The student keeps their interface. Syla supplies the missing academic context.
 **Layer 1, the student's preferred LLM.** Where most daily interaction happens.
 ChatGPT, Claude, other compatible assistants, potentially coding agents and study
 tools. The student asks naturally: what do I have due this week, explain today's
-ECON 10A lecture, quiz me for my midterm, check whether my draft follows the
+ECON 101 lecture, quiz me for my midterm, check whether my draft follows the
 rubric, what changed in Canvas, what should I study tonight, find where my
 professor explained elasticity, build a plan around all my deadlines.
 
@@ -148,8 +148,8 @@ student's existing AI significantly more useful for school.
 
 ## 8. CLASSROOM BRAINS
 
-Every course gets its own persistent Classroom Brain: ECON 10A Brain, PSTAT 120A
-Brain, CS 24 Brain, CHEM 1A Brain.
+Every course gets its own persistent Classroom Brain: ECON 101 Brain, STAT 201
+Brain, CS 210 Brain, CHEM 1A Brain.
 
 Not a folder of documents. A continuously updated, structured understanding of
 the course that an authorized assistant can query.
@@ -253,7 +253,7 @@ what should I prioritize, where am I at risk.
 Syla must support deterministic course scoping: a specific course, all courses,
 the current semester, a specific assignment, a specific exam.
 
-Interaction patterns: "use my ECON 10A Brain", "ask Syla about PSTAT 120A",
+Interaction patterns: "use my ECON 101 Brain", "ask Syla about STAT 201",
 picking from a course list, a course-specific entry point, an LLM shortcut, or a
 dedicated course conversation preconfigured with the right Brain.
 
@@ -308,7 +308,7 @@ dedicated workspace, start from a Syla shortcut, or enable a tool.
 
 The ideal outcome is not invisible invocation everywhere. It is that using Syla
 becomes a quick, natural part of the existing routine: open ChatGPT, select
-ECON 10A, ask anything.
+ECON 101, ask anything.
 
 Design around real platform constraints rather than assuming control over another
 company's interface.
@@ -530,8 +530,8 @@ study tool.
 
 Create an account. Connect Canvas. Syla imports courses, assignments,
 announcements, deadlines, and files, and builds a Brain per course. Connect Syla
-to ChatGPT or Claude. Select ECON 10A. Ask a normal academic question. The LLM
-calls Syla, Syla retrieves only ECON 10A sources, the LLM answers with citations,
+to ChatGPT or Claude. Select ECON 101. Ask a normal academic question. The LLM
+calls Syla, Syla retrieves only ECON 101 sources, the LLM answers with citations,
 the conversation continues normally, and Syla keeps syncing.
 
 Success is the student thinking: **"My normal AI is suddenly useful for my actual

@@ -43,26 +43,26 @@ navigate to find their own semester, the IA is wrong.
 ┌──────────────────────────┬──────────────────────────────────────────────┐
 │ RAIL (252px, collapsible)│ READER                                       │
 │                          │                                              │
-│  Syla            ‹       │   ECON 10A · Lecture 9 · Feb 14              │
+│  Syla            ‹       │   ECON 101 · Lecture 9 · Feb 14              │
 │  ┌────────────────────┐  │   ─────────────────────────────────          │
 │  │ Search classes...  │  │   Substitution and Income Effects            │
 │  └────────────────────┘  │                                              │
 │                          │   One-line summary in ink-soft.              │
 │  SPRING 2026             │                                       ┌────┐ │
-│  ▾ ● ECON 10A         5  │   ## What this lecture establishes    │ ON │ │
+│  ▾ ● ECON 101         5  │   ## What this lecture establishes    │ ON │ │
 │      Lecture 9  Feb 14   │   Body text. Formulas render inline.  │ TH │ │
 │      Lecture 8  Feb 12   │   Every section carries its slide.    │ IS │ │
 │      Lecture 7  Feb 7    │                                       │ PA │ │
 │      + 12 more           │   > Definition callout                │ GE │ │
-│  ▸ ● PSTAT 100        3  │                                       └────┘ │
-│  ▸ ● CS 24            0  │                                              │
+│  ▸ ● STAT 210        3  │                                       └────┘ │
+│  ▸ ● CS 210            0  │                                              │
 │                          │   [Quiz me]  [Flashcards]  [Cheat sheet]     │
 │  ▸ Previous terms        │                                              │
 │                          │                                              │
 │  ─────────────────────   │                                              │
 │  Semester  Connections   │                                              │
 │  ┌────────────────────┐  │                                              │
-│  │ MK  matt@ucsb.edu  │  │                                              │
+│  │ MK  you@university.edu  │  │                                              │
 │  └────────────────────┘  │                                              │
 └──────────────────────────┴──────────────────────────────────────────────┘
 ```
@@ -100,12 +100,12 @@ four plus everything they took last year.
 ### 3.2 Course disclosure
 
 ```
-▾ ● ECON 10A                                                   5
+▾ ● ECON 101                                                   5
     Lecture 9 — Substitution and Income Effects        Feb 14
     Lecture 8 — Consumer Choice                        Feb 12
     ⋯ Writing notes                                            ← generating
     + 12 more
-▸ ● PSTAT 100                                                  3
+▸ ● STAT 210                                                  3
 ```
 
 - **Disclosure state persists** in `localStorage` per course id. Reopening the

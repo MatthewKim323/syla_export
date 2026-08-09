@@ -48,7 +48,7 @@ The transcript is not the product. The notes are.
 
 ### 2.1 Measured, not estimated
 
-Against the real corpus (87 slide decks, 1,971 pages, ECON 10A and PSTAT 100):
+Against the real corpus (87 slide decks, 1,971 pages, ECON 101 and STAT 210):
 
 | | |
 |---|---|

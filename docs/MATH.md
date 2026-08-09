@@ -1,6 +1,6 @@
 # MATHEMATICAL CONTENT
 
-Measured on real PSTAT 100 slides. This is what a regression formula looks like
+Measured on real STAT 210 slides. This is what a regression formula looks like
 after ordinary PDF text extraction:
 
 ```
@@ -125,7 +125,7 @@ evaluate, tuning detection thresholds by vibe.
 The right order:
 
 1. Build retrieval and the eval harness.
-2. Write 15 real formula questions against PSTAT 100 and ECON 10A.
+2. Write 15 real formula questions against STAT 210 and ECON 101.
 3. Measure how badly they fail today. This is the number that justifies the work.
 4. Build the recovery pass.
 5. Measure again.

@@ -9,12 +9,13 @@ import { TriangleAlert } from "lucide-react";
  * all three at once.
  *
  * **Bars are weight, not points.** This is the whole idea in
- * `packages/core/src/workload.ts` and it is what makes the chart honest.
- * Measured on a real account, PSTAT 100 totals 540 points across twelve items
- * while ECON 10A totals 40 across two, so a 20-point ECON midterm is half that
- * course's grade and a 20-point PSTAT lab is under four percent. A chart drawn
- * from raw points calls those two bars the same height and is worse than no
- * chart, because it is confidently wrong about the only question being asked.
+ * `packages/core/src/workload.ts` and it is what makes the chart honest. A
+ * statistics course graded out of 540 points across twelve items and an
+ * economics course graded out of 40 across two are not on the same scale: a
+ * 20-point economics midterm is half that course's grade and a 20-point
+ * statistics lab is under four percent. A chart drawn from raw points calls
+ * those two bars the same height and is worse than no chart, because it is
+ * confidently wrong about the only question being asked.
  *
  * The quiet window is on the chart deliberately, and `WorkloadPanel` in the
  * product does the same thing. Naming the bad week without naming when to
@@ -22,43 +23,43 @@ import { TriangleAlert } from "lucide-react";
  */
 
 interface Item {
-  course: "ECON 10A" | "PSTAT 120A" | "CS 24";
+  course: "ECON 101" | "STAT 201" | "CS 210";
   title: string;
   /** Share of that course's total grade. The only comparable unit. */
   weight: number;
 }
 
 const COURSE_HUE: Record<Item["course"], string> = {
-  "ECON 10A": "var(--color-azure-deep)",
-  "PSTAT 120A": "var(--color-cyan-deep)",
-  "CS 24": "var(--color-sky-deep)",
+  "ECON 101": "var(--color-azure-deep)",
+  "STAT 201": "var(--color-cyan-deep)",
+  "CS 210": "var(--color-sky-deep)",
 };
 
 /** Fourteen days. Index is days from today. */
 const DAYS: { label: string; date: string; items: Item[] }[] = [
   { label: "M", date: "4", items: [] },
-  { label: "T", date: "5", items: [{ course: "PSTAT 120A", title: "Lab 6", weight: 4 }] },
+  { label: "T", date: "5", items: [{ course: "STAT 201", title: "Lab 6", weight: 4 }] },
   { label: "W", date: "6", items: [] },
-  { label: "T", date: "7", items: [{ course: "CS 24", title: "Section quiz", weight: 3 }] },
-  { label: "F", date: "8", items: [{ course: "PSTAT 120A", title: "Homework 5", weight: 6 }] },
+  { label: "T", date: "7", items: [{ course: "CS 210", title: "Section quiz", weight: 3 }] },
+  { label: "F", date: "8", items: [{ course: "STAT 201", title: "Homework 5", weight: 6 }] },
   { label: "S", date: "9", items: [] },
   { label: "S", date: "10", items: [] },
-  { label: "M", date: "11", items: [{ course: "CS 24", title: "Project milestone", weight: 15 }] },
+  { label: "M", date: "11", items: [{ course: "CS 210", title: "Project milestone", weight: 15 }] },
   {
     label: "T",
     date: "12",
     items: [
-      { course: "ECON 10A", title: "Midterm 2", weight: 30 },
-      { course: "PSTAT 120A", title: "Homework 6", weight: 6 },
+      { course: "ECON 101", title: "Midterm 2", weight: 30 },
+      { course: "STAT 201", title: "Homework 6", weight: 6 },
     ],
   },
   {
     label: "W",
     date: "13",
-    items: [{ course: "CS 24", title: "Lab writeup", weight: 8 }],
+    items: [{ course: "CS 210", title: "Lab writeup", weight: 8 }],
   },
   { label: "T", date: "14", items: [] },
-  { label: "F", date: "15", items: [{ course: "PSTAT 120A", title: "Lab 7", weight: 4 }] },
+  { label: "F", date: "15", items: [{ course: "STAT 201", title: "Lab 7", weight: 4 }] },
   { label: "S", date: "16", items: [] },
   { label: "S", date: "17", items: [] },
 ];

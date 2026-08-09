@@ -246,7 +246,7 @@ function LoginForm() {
                   autoFocus
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@ucsb.edu"
+                  placeholder="you@university.edu"
                   autoComplete="email"
                   className="h-[46px] w-full rounded-[14px] border border-line bg-field px-4 text-center text-[14px] outline-none transition placeholder:text-ink-faint focus:border-accent focus:ring-4 focus:ring-accent-soft"
                 />

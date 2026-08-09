@@ -424,7 +424,7 @@
    * The course code a student would actually say out loud.
    *
    * Canvas's `course_code` is whatever the registrar put in it, and at a real
-   * school that is "PSTAT 126 (section 200) - B - M26". Rendered whole it made
+   * school that is "STAT 226 (section 200) - B - M26". Rendered whole it made
    * the collapsed pill roughly five hundred pixels wide and pushed "Turn off"
    * onto its own line inside the card.
    *

@@ -8,11 +8,12 @@
  * Three ideas do most of the work here, and each exists because the obvious
  * version is wrong:
  *
- *   1. Points are not comparable across courses. Measured on a real account,
- *      PSTAT 100 totals 540 points across twelve items while ECON 10A totals 40
- *      across two. A 20-point ECON midterm is half that course's grade; a
- *      20-point PSTAT lab is under four percent. Ranking by raw points calls
- *      them equal. Weight is share of the course it belongs to.
+ *   1. Points are not comparable across courses. Measured on real courses, a
+ *      statistics class totalled 540 points across twelve items while an
+ *      economics class totalled 40 across two. A 20-point economics midterm is
+ *      half that course's grade; a 20-point statistics lab is under four
+ *      percent. Ranking by raw points calls them equal. Weight is share of the
+ *      course it belongs to.
  *
  *   2. Severity is relative to the student, not absolute. Someone taking six
  *      courses always has four deadlines a week, and telling them that every

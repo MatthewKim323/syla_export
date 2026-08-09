@@ -21,7 +21,7 @@ create table users (
   auth_user_id    uuid unique,                -- supabase auth.users.id
   email           text not null,
   institution     text,
-  canvas_base_url text,                       -- e.g. https://canvas.ucsb.edu
+  canvas_base_url text,                       -- e.g. https://canvas.school.edu
   created_at      timestamptz not null default now()
 );
 
@@ -70,7 +70,7 @@ create table courses (
   user_id          uuid not null references users(id) on delete cascade,
   semester_id      uuid references semesters(id) on delete set null,
   canvas_course_id text,
-  code             text,                      -- "ECON 10A"
+  code             text,                      -- "ECON 101"
   name             text not null,
   professor        text,
   term             text,
@@ -182,7 +182,7 @@ create table chunks (
   artifact_id   uuid not null references artifacts(id) on delete cascade,
   ordinal       int not null,
   -- The embedded text, which carries its own breadcrumb header:
-  --   [ECON 10A] Lecture 7 - Elasticity p18 (Price Elasticity of Demand)
+  --   [ECON 101] Lecture 7 - Elasticity p18 (Price Elasticity of Demand)
   -- Prefixing the header before embedding is a cheap approximation of
   -- contextual retrieval and it measurably helps a chunk survive fusion.
   text          text not null,

@@ -29,23 +29,23 @@ interface Change {
 const CHANGES: Change[] = [
   {
     headline: "Midterm 2 moved a week earlier",
-    detail: "ECON 10A · now the 12th, was the 19th",
+    detail: "ECON 101 · now the 12th, was the 19th",
     when: "2 HRS AGO",
     urgent: true,
   },
   {
     headline: "Problem Set 4 got a new rubric",
-    detail: "PSTAT 120A · submission format changed",
+    detail: "STAT 201 · submission format changed",
     when: "YESTERDAY",
   },
   {
     headline: "Lecture 12 slides posted",
-    detail: "ECON 10A · 28 pages, indexed and noted",
+    detail: "ECON 101 · 28 pages, indexed and noted",
     when: "2 DAYS AGO",
   },
   {
     headline: "Lab 5 grade released",
-    detail: "CS 24 · 47 / 50",
+    detail: "CS 210 · 47 / 50",
     when: "4 DAYS AGO",
   },
 ];

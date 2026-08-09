@@ -39,7 +39,7 @@ export function NoteSurface() {
   return (
     <div className="card overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-line-soft)] px-6 py-3.5">
-        <span className="label-mono">ECON 10A · Lecture 9</span>
+        <span className="label-mono">ECON 101 · Lecture 9</span>
         <span className="label-mono">Written by Syla · 2 min after the deck appeared</span>
       </div>
 

@@ -4,7 +4,7 @@ import type { ArtifactKind } from "./syla";
  * Content-based artifact classification.
  *
  * Filenames are an unreliable signal and the measurement was brutal. On a real
- * ECON 10A corpus, filename rules put 221 of 343 artifacts in `assignment`
+ * ECON 101 corpus, filename rules put 221 of 343 artifacts in `assignment`
  * because every past exam back to 2015 matched, while the actual lecture decks
  * (`17. Market Demand.pdf`, `9. Substitution and Income Effects.pdf`) carry no
  * keyword at all and fell to `other`. Ranking then boosted the exams 1.35x and

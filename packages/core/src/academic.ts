@@ -37,17 +37,17 @@ export function academicCalendarFromIpedsCode(
  * than asking one extra question, so unknown schools deliberately return null.
  */
 const QUARTER_SCHOOLS = [
-  /(^|\.)ucsb\.edu$/,
-  /(^|\.)ucla\.edu$/,
-  /(^|\.)ucsd\.edu$/,
-  /(^|\.)uci\.edu$/,
-  /(^|\.)ucr\.edu$/,
-  /(^|\.)ucdavis\.edu$/,
-  /(^|\.)ucsc\.edu$/,
-  /(^|\.)stanford\.edu$/,
-  /(^|\.)northwestern\.edu$/,
-  /(^|\.)uchicago\.edu$/,
   /(^|\.)dartmouth\.edu$/,
+  /(^|\.)northwestern\.edu$/,
+  /(^|\.)stanford\.edu$/,
+  /(^|\.)uchicago\.edu$/,
+  /(^|\.)ucdavis\.edu$/,
+  /(^|\.)uci\.edu$/,
+  /(^|\.)ucla\.edu$/,
+  /(^|\.)ucr\.edu$/,
+  /(^|\.)ucsb\.edu$/,
+  /(^|\.)ucsc\.edu$/,
+  /(^|\.)ucsd\.edu$/,
 ];
 
 export function academicCalendarLabel(calendar: AcademicCalendar): "Quarter" | "Semester" {
@@ -65,7 +65,7 @@ export function inferAcademicCalendar(input: string | null | undefined): Academi
   }
 
   if (QUARTER_SCHOOLS.some((pattern) => pattern.test(hostname))) return "quarter";
-  if (/\b(uc santa barbara|ucsb|ucla|uc san diego|ucsd|uc irvine|uc riverside|uc davis|uc santa cruz|stanford|northwestern|university of chicago|dartmouth)\b/.test(value)) {
+  if (/\b(dartmouth|northwestern|stanford|uc davis|uc irvine|uc riverside|uc san diego|uc santa barbara|uc santa cruz|ucla|ucsb|ucsc|ucsd|university of chicago)\b/.test(value)) {
     return "quarter";
   }
   return null;

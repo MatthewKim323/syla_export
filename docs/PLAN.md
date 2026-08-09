@@ -147,7 +147,7 @@ MV3, minimal permissions, no remote code.
 
 Responsibilities:
 1. Detect the student's Canvas host (`*.instructure.com` plus school vanity
-   domains such as `canvas.ucsb.edu`).
+   domains such as `canvas.school.edu`).
 2. Verify the session by hitting `/api/v1/users/self`.
 3. Enumerate active courses, let the student pick which to connect.
 4. Paginated pull of assignments, announcements, files, modules, pages, grades.
@@ -223,7 +223,7 @@ Every tool response returns citation objects, not prose blobs:
     "text": "...",
     "citation": {
       "artifact": "Lecture 7 — Elasticity",
-      "course": "ECON 10A",
+      "course": "ECON 101",
       "page": 18,
       "date": "2026-02-14",
       "url": "https://canvas.../files/12345"

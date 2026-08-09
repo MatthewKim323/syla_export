@@ -54,7 +54,7 @@ export interface ToolDefinition {
   handler: (args: Record<string, unknown>, ctx: ToolContext) => Promise<unknown>;
 }
 
-/** Resolve a human course reference ("ECON 10A") to ids. Scope is a filter, never a hint. */
+/** Resolve a human course reference ("ECON 101") to ids. Scope is a filter, never a hint. */
 /**
  * Turn a course argument into ids to filter on.
  *
@@ -152,7 +152,7 @@ async function resolveCourses(
 const COURSE_ARG = {
   type: "string",
   description:
-    "Course code or name, for example 'ECON 10A'. Omit or pass 'all' for every current-term course. Name an earlier course explicitly to use archived context.",
+    "Course code or name, for example 'ECON 101'. Omit or pass 'all' for every current-term course. Name an earlier course explicitly to use archived context.",
 };
 
 export const TOOLS: ToolDefinition[] = [
@@ -322,7 +322,7 @@ export const TOOLS: ToolDefinition[] = [
        * Scoping material search to the panel is right: "explain question 3"
        * means the class they said they were working in. But when that class
        * turns out to hold nothing relevant, the honest outcome is not the least
-       * bad passage in it. A student with PSTAT selected who asks an ECON
+       * bad passage in it. A student with STAT selected who asks an ECON
        * question gets a regression textbook quoted at them, which reads as Syla
        * being confidently wrong rather than as a scope they forgot they set.
        *

@@ -66,7 +66,7 @@ export async function POST(request: NextRequest) {
   }
 
   // Course scoping is a filter, never a suggestion. Resolving a code to an id
-  // here means the caller can say "ECON 10A" without knowing our uuids, and an
+  // here means the caller can say "ECON 101" without knowing our uuids, and an
   // unmatched code scopes to nothing rather than silently searching everything.
   let courseIds = body.courseIds ?? null;
   if (!courseIds && body.courseCode) {

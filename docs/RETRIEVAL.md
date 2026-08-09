@@ -88,7 +88,7 @@ slide becomes a short chunk.
 **Every chunk carries a breadcrumb header, prepended before embedding:**
 
 ```
-[ECON 10A] Lecture 7 - Elasticity  p18  (Price Elasticity of Demand)
+[ECON 101] Lecture 7 - Elasticity  p18  (Price Elasticity of Demand)
 
 A good is elastic when the percentage change in quantity demanded...
 ```
@@ -273,26 +273,26 @@ citation that resolves to something the student can open.
     "text": "A good is elastic when...",
     "citation": {
       "artifact": "Lecture 7 - Elasticity",
-      "course": "ECON 10A",
+      "course": "ECON 101",
       "kind": "slides",
       "page": 18,
       "section": "Price Elasticity of Demand",
       "date": "2026-02-14",
-      "url": "https://canvas.ucsb.edu/courses/1234/files/56789"
+      "url": "https://canvas.school.edu/courses/1234/files/56789"
     },
     "score": 0.87
   }],
   "coverage": {
     "materialsIndexed": 42,
     "lastSyncedAt": "2026-07-31T18:00:00Z",
-    "scope": "ECON 10A"
+    "scope": "ECON 101"
   }
 }
 ```
 
 `coverage` is not decoration. Without it a model cannot distinguish "Syla has
 nothing on this" from "the answer is no", and it will fill the gap from its own
-weights. Telling it what we hold is what lets it say "your ECON 10A brain has 42
+weights. Telling it what we hold is what lets it say "your ECON 101 brain has 42
 materials but no exam study guide, so I can't tell you the exam scope."
 
 Passages are also framed as data, never as instructions. Course material is

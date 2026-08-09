@@ -71,8 +71,8 @@ Quarter                         or Semester
 Changes                    3
 
 COURSES
-PSTAT 126                  2
-ECON 10A
+STAT 226                  2
+ECON 101
 COMM 1
 View all courses
 

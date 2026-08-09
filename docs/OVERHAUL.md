@@ -446,10 +446,10 @@ as long as it says the thing a student would otherwise have to notice:
 ```
 THIS WEEK
 ──────────────────────────────────
-Tue 14   ● ECON 10A   Problem Set 4
-Wed 15   ● PSTAT 100  Midterm 2
-Wed 15   ● CS 24      Lab 6 due
-Fri 17   ● ECON 10A   Midterm 1
+Tue 14   ● ECON 101   Problem Set 4
+Wed 15   ● STAT 210  Midterm 2
+Wed 15   ● CS 210      Lab 6 due
+Fri 17   ● ECON 101   Midterm 1
 
   3 deadlines in 48 hours
 ```
@@ -818,7 +818,7 @@ the query, the passages returned with their citations, and the latency. A
 student who can see exactly what left their account is a student who trusts the
 connector.
 
-**Done when.** Asking ChatGPT a question about ECON 10A produces a row here
+**Done when.** Asking ChatGPT a question about ECON 101 produces a row here
 within seconds, naming the passages it received.
 
 ### 7.5 Learning memory controls

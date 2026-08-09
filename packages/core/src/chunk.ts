@@ -15,7 +15,7 @@
  *      chunk and that is fine.
  *
  *   2. Every chunk carries a breadcrumb header, prepended before embedding:
- *        [ECON 10A] Lecture 7 - Elasticity  p18  (Price Elasticity of Demand)
+ *        [ECON 101] Lecture 7 - Elasticity  p18  (Price Elasticity of Demand)
  *      The header lands in the embedding and in weight-A of the tsvector, so a
  *      query like "elasticity lecture" matches even when the slide body never
  *      repeats the word. Cheapest available approximation of contextual

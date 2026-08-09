@@ -65,7 +65,7 @@ export default function WaitlistPage() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@ucsb.edu"
+                  placeholder="you@university.edu"
                   autoComplete="email"
                   className="w-full rounded-xl border border-line bg-field px-3.5 py-2.5 text-[14px] outline-none transition placeholder:text-ink-faint focus:border-accent focus:ring-4 focus:ring-accent-soft"
                 />
@@ -79,7 +79,7 @@ export default function WaitlistPage() {
                   id="school"
                   value={school}
                   onChange={(e) => setSchool(e.target.value)}
-                  placeholder="UC Santa Barbara"
+                  placeholder="Search for your school"
                   className="w-full rounded-xl border border-line bg-field px-3.5 py-2.5 text-[14px] outline-none transition placeholder:text-ink-faint focus:border-accent focus:ring-4 focus:ring-accent-soft"
                 />
               </div>

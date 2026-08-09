@@ -27,7 +27,7 @@ create table assistant_activity (
   -- The student's own question, when the tool took one. Null for tools that
   -- take no query, like list_courses.
   query        text,
-  -- Which classes were in scope, as the student would say it ("ECON 10A", "all
+  -- Which classes were in scope, as the student would say it ("ECON 101", "all
   -- courses"). The scope is the disclosure: it is what left the account.
   course_scope text,
   result_count integer,

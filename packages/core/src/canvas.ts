@@ -295,7 +295,7 @@ export function classifyArtifact(title: string): ArtifactKind {
 
 /**
  * Canvas hosts are not just *.instructure.com. Many schools front Canvas on
- * their own domain (canvas.ucsb.edu, elearn.school.edu), so host matching alone
+ * their own domain (canvas.school.edu, elearn.college.edu), so host matching alone
  * is unreliable; the extension confirms by calling `self()` and checking for a
  * Canvas-shaped response.
  */
