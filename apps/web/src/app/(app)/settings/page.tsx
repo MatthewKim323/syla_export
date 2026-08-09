@@ -3,6 +3,7 @@ import { subscriptionPlanForInterval } from "@syla/core";
 import { getAccount, getCurrentTerm } from "@/lib/queries";
 import { AcademicProfileForm } from "@/components/AcademicProfileForm";
 import { TermConfirmationForm } from "@/components/TermConfirmationForm";
+import { SetPassword } from "@/components/SetPassword";
 import {
   Chip,
   SettingRow,
@@ -64,6 +65,11 @@ export default async function SettingsPage() {
               </Link>
             </span>
           }
+        />
+        <SettingRow
+          label="Password"
+          description="Optional. Sign in without waiting for an emailed link."
+          control={<SetPassword />}
         />
         <SettingRow
           label="Connections"

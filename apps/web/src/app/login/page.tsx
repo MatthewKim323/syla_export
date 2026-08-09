@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Loader2, MailCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -67,12 +67,27 @@ type State =
   | { kind: "sent" }
   | { kind: "error"; message: string };
 
+/**
+ * How the email panel signs someone in.
+ *
+ * A link is the right default: nobody has a password until they deliberately
+ * set one, so offering the field first would ask most people for a credential
+ * that does not exist. A password is here because a link cannot be delivered
+ * to someone who does not hold the inbox, which is the position every app
+ * reviewer is in, and because an emailed link is a poor daily experience for
+ * anyone signing in from a machine where their mail is not open.
+ */
+type EmailMode = "link" | "password";
+
 function LoginForm() {
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [state, setState] = useState<State>({ kind: "idle" });
   const [googleBusy, setGoogleBusy] = useState(false);
   /** The magic link is opt-in, so the screen opens with exactly one action. */
   const [emailOpen, setEmailOpen] = useState(false);
+  const [mode, setMode] = useState<EmailMode>("link");
+  const router = useRouter();
   const next = useSearchParams().get("next");
 
   /**
@@ -109,6 +124,26 @@ function LoginForm() {
     setState({ kind: "sending" });
 
     const supabase = createClient();
+
+    if (mode === "password") {
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+
+      if (error) {
+        setState({ kind: "error", message: error.message });
+        return;
+      }
+
+      /*
+       * There is no callback round trip here: the browser client already holds
+       * the session. `refresh` is not optional, because every authenticated
+       * screen is a server component and the cached render it would otherwise
+       * reuse was produced for a signed-out request.
+       */
+      router.push(next ?? "/home");
+      router.refresh();
+      return;
+    }
+
     const { error } = await supabase.auth.signInWithOtp({
       email,
       options: { emailRedirectTo: callbackUrl() },
@@ -215,13 +250,52 @@ function LoginForm() {
                   autoComplete="email"
                   className="h-[46px] w-full rounded-[14px] border border-line bg-field px-4 text-center text-[14px] outline-none transition placeholder:text-ink-faint focus:border-accent focus:ring-4 focus:ring-accent-soft"
                 />
+                {mode === "password" && (
+                  <>
+                    <label htmlFor="password" className="sr-only">
+                      Password
+                    </label>
+                    <input
+                      id="password"
+                      type="password"
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Password"
+                      autoComplete="current-password"
+                      className="h-[46px] w-full rounded-[14px] border border-line bg-field px-4 text-center text-[14px] outline-none transition placeholder:text-ink-faint focus:border-accent focus:ring-4 focus:ring-accent-soft"
+                    />
+                  </>
+                )}
                 <button
                   type="submit"
                   disabled={state.kind === "sending"}
                   className="inline-flex h-[46px] w-full items-center justify-center gap-2 rounded-[14px] border border-line bg-card text-[13.5px] font-medium text-ink transition hover:bg-surface-2 disabled:opacity-60"
                 >
                   {state.kind === "sending" && <Loader2 size={14} className="animate-spin" />}
-                  {state.kind === "sending" ? "Sending..." : "Send a sign-in link"}
+                  {state.kind === "sending"
+                    ? mode === "password"
+                      ? "Signing in..."
+                      : "Sending..."
+                    : mode === "password"
+                      ? "Sign in"
+                      : "Send a sign-in link"}
+                </button>
+                {/* Sits inside the form so it reads as a property of this
+                    choice rather than a fourth option on the page. Switching
+                    clears the password: carrying a typed credential across a
+                    mode change is how a stale value ends up submitted against
+                    an address the person has since corrected. */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode(mode === "password" ? "link" : "password");
+                    setPassword("");
+                    setState({ kind: "idle" });
+                  }}
+                  className="mx-auto block text-[12.5px] text-ink-faint transition hover:text-ink"
+                >
+                  {mode === "password" ? "Email me a link instead" : "Use a password instead"}
                 </button>
               </form>
             ) : (
