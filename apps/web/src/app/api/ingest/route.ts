@@ -564,6 +564,34 @@ export async function POST(request: NextRequest) {
         .update({ status: "failed", error: message, finished_at: new Date().toISOString() })
         .eq("id", run.id);
     }
+
+    /*
+     * Move the course out of "syncing" too.
+     *
+     * The upsert above sets `brain_status` to "syncing" on the way in, and only
+     * the success path ever set it to anything else. A sync that threw left the
+     * course claiming to be mid-import forever: the dashboard shows a spinner,
+     * the student waits, and nothing is coming. That reads as Syla being slow
+     * rather than Syla having failed, which is the worse of the two to be
+     * wrong about, because a student waits for slow and acts on failed.
+     *
+     * `error`, not `attention`. The status vocabulary gives them different
+     * sentences and only one of them is true here: attention says "Needs
+     * sources, check the extension could reach the Files or Modules tab", which
+     * sends someone to look at Canvas permissions when the actual problem was
+     * on our side. `error` says the sync did not finish and points at Health,
+     * which is where the reason is.
+     *
+     * Best-effort by design. This runs while already handling a failure, and a
+     * second error here must not replace the real one in the response.
+     */
+    await admin
+      .from("courses")
+      .update({ brain_status: "error" })
+      .eq("user_id", userId)
+      .eq("canvas_course_id", payload.course.canvasCourseId)
+      .then(() => undefined, () => undefined);
+
     return NextResponse.json({ error: "ingest_failed", detail: message }, { status: 500, headers: DEVICE_CORS });
   }
 }
