@@ -122,7 +122,7 @@ function Conversation() {
         <span className="label-mono ml-1.5 text-[10px]">chatgpt.com</span>
         <span className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-2 py-0.5">
           <span className="h-1.5 w-1.5 rounded-full bg-accent" />
-          <span className="text-[10.5px] font-medium text-accent-ink">Syla · ECON 10A</span>
+          <span className="text-[10.5px] font-medium text-accent-ink">Syla · ECON 101</span>
         </span>
       </div>
 
@@ -198,11 +198,18 @@ export function AnswerSurface() {
         {/* Back: the raw deck a student has today, tilted and running out of
             frame. This is the only layer allowed past the edge, because it is
             the only one carrying no information: it is texture that says "there
-            is more of this", and cropping it costs nothing. */}
-        <div
-          aria-hidden
-          className="absolute -right-[4%] top-0 w-[34%] rotate-[4deg] opacity-70"
-        >
+            is more of this", and cropping it costs nothing.
+
+            No `opacity` on it. It used to sit at 70%, which reads as "behind" on
+            paper and as "gone" on a near-black ground: the card fell back toward
+            the canvas it was meant to sit on, and its label, already the faintest
+            ink, went with it. Unreadable type is worse than either a legible
+            layer or no layer.
+
+            Nothing is lost by dropping it. The tilt, the crop, the smaller
+            scale, and the conversation painting over it — this element is first
+            in the DOM — already say "back" without dimming anything. */}
+        <div aria-hidden className="absolute -right-[4%] top-0 w-[34%] rotate-[4deg]">
           <div className="card overflow-hidden p-2.5">
             <p className="mb-1 text-[10px] font-medium text-ink-faint">Lecture 9</p>
             <Slide compact />

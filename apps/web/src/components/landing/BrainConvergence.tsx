@@ -87,7 +87,7 @@ function Core() {
       />
       <div className="card px-6 py-5 text-center shadow-[var(--shadow-lift)]">
         <div className="label-fig mb-2">Classroom Brain</div>
-        <div className="display text-[24px] leading-none text-ink sm:text-[28px]">ECON 10A</div>
+        <div className="display text-[24px] leading-none text-ink sm:text-[28px]">ECON 101</div>
         <div className="mt-3 flex items-center justify-center gap-3 font-mono text-[11px] tabular-nums text-ink-soft">
           <span>345 files</span>
           <span className="text-ink-quiet">·</span>
@@ -121,11 +121,17 @@ function Stacked() {
 
       {/* The merge, as a funnel rather than eight lines that would not resolve
           at this width. */}
-      <svg viewBox="0 0 200 44" className="mt-3 h-11 w-full" aria-hidden>
+      <svg viewBox="0 0 200 44" className="mt-3 h-11 w-full text-ink-faint" aria-hidden>
+        <defs>
+          <linearGradient id="funnel" gradientUnits="userSpaceOnUse" x1="100" y1="2" x2="100" y2="40">
+            <stop offset="0" stopColor="currentColor" stopOpacity="0.12" />
+            <stop offset="1" stopColor="currentColor" stopOpacity="0.55" />
+          </linearGradient>
+        </defs>
         <path
           d="M6 2 L100 40 M50 2 L100 40 M100 2 L100 40 M150 2 L100 40 M194 2 L100 40"
-          stroke="var(--color-line)"
-          strokeWidth="1"
+          stroke="url(#funnel)"
+          strokeWidth="1.25"
           fill="none"
           vectorEffect="non-scaling-stroke"
         />
@@ -160,8 +166,17 @@ function RadialField() {
       className="relative isolate mx-auto hidden w-full max-w-[64rem] md:block"
       style={{ aspectRatio: "16 / 9" }}
     >
-      {/* Connectors, behind everything. Quiet enough to read as structure
-          noticed rather than lines drawn.
+      {/* Connectors, behind everything.
+
+          They ramp from nearly nothing at the source to legible at the core,
+          which is the whole subject of the artifact: eight things going one
+          way. Drawn flat at `--color-line` they were a 1px line at 11% alpha
+          spanning half the field, so at normal viewing distance this read as
+          nine cards floating on a page and the convergence, which is the only
+          idea here, was the one thing you could not see.
+
+          `currentColor` rather than a named token, so the ramp inverts with the
+          theme instead of needing a dark-mode value hardcoded next to it.
 
           `vectorEffect` is load-bearing: the stroke width is in device pixels
           rather than in the 0-100 user space this viewBox declares. Authored as
@@ -171,17 +186,33 @@ function RadialField() {
         viewBox="0 0 100 100"
         preserveAspectRatio="none"
         aria-hidden
-        className="absolute inset-0 -z-10 h-full w-full"
+        className="absolute inset-0 -z-10 h-full w-full text-ink-faint"
       >
-        {SOURCES.map((s) => (
+        <defs>
+          {SOURCES.map((s, i) => (
+            <linearGradient
+              key={s.label}
+              id={`converge-${i}`}
+              gradientUnits="userSpaceOnUse"
+              x1={s.x}
+              y1={s.y}
+              x2={50}
+              y2={50}
+            >
+              <stop offset="0" stopColor="currentColor" stopOpacity="0.1" />
+              <stop offset="1" stopColor="currentColor" stopOpacity="0.55" />
+            </linearGradient>
+          ))}
+        </defs>
+        {SOURCES.map((s, i) => (
           <line
             key={s.label}
             x1={s.x}
             y1={s.y}
             x2={50}
             y2={50}
-            stroke="var(--color-line)"
-            strokeWidth="1"
+            stroke={`url(#converge-${i})`}
+            strokeWidth="1.25"
             vectorEffect="non-scaling-stroke"
           />
         ))}

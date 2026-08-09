@@ -15,6 +15,18 @@
  *
  * Everything is `currentColor` at varying opacity, so the drawings invert with
  * the theme for free and no hex appears in this file.
+ *
+ * ── On the opacities ────────────────────────────────────────────────────────
+ *
+ * They were roughly 0.6x these values, spanning 0.22 to 0.75, and at that range
+ * the drawings did not survive being looked at: the faintest strokes vanished
+ * outright and the strongest read as a smudge, so three explanations of
+ * mechanism landed as decoration. A drawing that argues has to be visible
+ * enough to be read as an argument.
+ *
+ * The *relative* ordering is the part that carries meaning and it is unchanged.
+ * Within each drawing the thing being claimed is the darkest stroke — the
+ * session dot, the lifted passage, the Brain — and context recedes behind it.
  */
 
 /** Half-width and half-height of the isometric rhombus these are built from. */
@@ -46,8 +58,8 @@ export function FigConnect() {
   return (
     <Frame>
       {/* the browser tab, above */}
-      <polygon points={plate(120, 66)} strokeWidth="1.1" opacity="0.55" />
-      <polyline points="88,66 120,50 152,66" strokeWidth="1" opacity="0.3" />
+      <polygon points={plate(120, 66)} strokeWidth="1.3" opacity="0.78" />
+      <polyline points="88,66 120,50 152,66" strokeWidth="1.15" opacity="0.72" />
 
       {/* the read, downward and dotted: nothing is written back */}
       <line
@@ -55,18 +67,18 @@ export function FigConnect() {
         y1="82"
         x2="120"
         y2="126"
-        strokeWidth="1.1"
+        strokeWidth="1.3"
         strokeDasharray="3 5"
-        opacity="0.5"
+        opacity="0.72"
       />
-      <polyline points="114,118 120,126 126,118" strokeWidth="1.1" opacity="0.5" />
+      <polyline points="114,118 120,126 126,118" strokeWidth="1.3" opacity="0.72" />
 
       {/* Canvas, below */}
-      <polygon points={plate(120, 146)} strokeWidth="1.1" opacity="0.35" />
-      <polygon points={plate(120, 146, 40, 22)} strokeWidth="1" opacity="0.22" />
+      <polygon points={plate(120, 146)} strokeWidth="1.3" opacity="0.78" />
+      <polygon points={plate(120, 146, 40, 22)} strokeWidth="1.15" opacity="0.36" />
 
       {/* the session, already yours */}
-      <circle cx="120" cy="66" r="4" strokeWidth="1.2" opacity="0.75" />
+      <circle cx="120" cy="66" r="4" strokeWidth="1.4" opacity="0.92" />
     </Frame>
   );
 }
@@ -81,21 +93,21 @@ export function FigGround() {
   return (
     <Frame>
       {/* the lifted passage */}
-      <polygon points={plate(120, 52, 50, 27)} strokeWidth="1.2" opacity="0.75" />
-      <line x1="120" y1="79" x2="120" y2="104" strokeWidth="1" strokeDasharray="3 4" opacity="0.35" />
+      <polygon points={plate(120, 52, 50, 27)} strokeWidth="1.4" opacity="0.92" />
+      <line x1="120" y1="79" x2="120" y2="104" strokeWidth="1.15" strokeDasharray="3 4" opacity="0.78" />
 
       {/* the deck it came out of */}
       {[112, 128, 144, 160].map((cy, i) => (
         <polygon
           key={cy}
           points={plate(120, cy)}
-          strokeWidth="1.1"
-          opacity={0.4 - i * 0.07}
+          strokeWidth="1.3"
+          opacity={0.64 - i * 0.09}
         />
       ))}
       {/* the near edge, so the stack reads as solid rather than as four rings */}
-      <line x1="58" y1="112" x2="58" y2="160" strokeWidth="1" opacity="0.22" />
-      <line x1="182" y1="112" x2="182" y2="160" strokeWidth="1" opacity="0.22" />
+      <line x1="58" y1="112" x2="58" y2="160" strokeWidth="1.15" opacity="0.36" />
+      <line x1="182" y1="112" x2="182" y2="160" strokeWidth="1.15" opacity="0.36" />
     </Frame>
   );
 }
@@ -114,19 +126,19 @@ export function FigAsk() {
   return (
     <Frame>
       {/* the Brain */}
-      <polygon points={plate(cx, cy, 44, 24)} strokeWidth="1.2" opacity="0.75" />
+      <polygon points={plate(cx, cy, 44, 24)} strokeWidth="1.4" opacity="0.92" />
       <polyline
         points={`${cx - 44},${cy} ${cx - 44},${cy + h} ${cx},${cy + 24 + h} ${cx + 44},${cy + h} ${cx + 44},${cy}`}
-        strokeWidth="1.1"
-        opacity="0.5"
+        strokeWidth="1.3"
+        opacity="0.72"
       />
-      <line x1={cx} y1={cy + 24} x2={cx} y2={cy + 24 + h} strokeWidth="1" opacity="0.35" />
+      <line x1={cx} y1={cy + 24} x2={cx} y2={cy + 24 + h} strokeWidth="1.15" opacity="0.78" />
 
       {/* two assistants, reaching in */}
-      <polygon points={plate(46, 62, 26, 14)} strokeWidth="1.1" opacity="0.45" />
-      <polygon points={plate(194, 62, 26, 14)} strokeWidth="1.1" opacity="0.45" />
-      <line x1="62" y1="72" x2="98" y2="104" strokeWidth="1" strokeDasharray="3 4" opacity="0.4" />
-      <line x1="178" y1="72" x2="142" y2="104" strokeWidth="1" strokeDasharray="3 4" opacity="0.4" />
+      <polygon points={plate(46, 62, 26, 14)} strokeWidth="1.3" opacity="0.66" />
+      <polygon points={plate(194, 62, 26, 14)} strokeWidth="1.3" opacity="0.66" />
+      <line x1="62" y1="72" x2="98" y2="104" strokeWidth="1.15" strokeDasharray="3 4" opacity="0.62" />
+      <line x1="178" y1="72" x2="142" y2="104" strokeWidth="1.15" strokeDasharray="3 4" opacity="0.62" />
     </Frame>
   );
 }
