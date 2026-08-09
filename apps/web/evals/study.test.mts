@@ -30,7 +30,7 @@ const axis = (i: number, jitter = 0): number[] => {
 
 const sig = (o: Partial<StudySignal> = {}): StudySignal => ({
   courseId: "econ",
-  courseCode: "ECON 10A",
+  courseCode: "ECON 101",
   query: "explain elasticity",
   embedding: axis(0),
   resultCount: 5,
@@ -67,10 +67,10 @@ check("and it reports days, not questions, as the signal", cameBack.focuses[0]?.
 // --- 3. same words, different class, different question ---------------------
 const twoCourses = summarizeStudy(
   [
-    sig({ query: "what is on the midterm", courseId: "econ", courseCode: "ECON 10A", occurredAt: at(5) }),
-    sig({ query: "what is on the midterm", courseId: "econ", courseCode: "ECON 10A", occurredAt: at(3) }),
-    sig({ query: "what is on the midterm", courseId: "pstat", courseCode: "PSTAT 100", occurredAt: at(5) }),
-    sig({ query: "what is on the midterm", courseId: "pstat", courseCode: "PSTAT 100", occurredAt: at(3) }),
+    sig({ query: "what is on the midterm", courseId: "econ", courseCode: "ECON 101", occurredAt: at(5) }),
+    sig({ query: "what is on the midterm", courseId: "econ", courseCode: "ECON 101", occurredAt: at(3) }),
+    sig({ query: "what is on the midterm", courseId: "stat", courseCode: "STAT 210", occurredAt: at(5) }),
+    sig({ query: "what is on the midterm", courseId: "stat", courseCode: "STAT 210", occurredAt: at(3) }),
   ],
   NOW
 );
@@ -149,14 +149,14 @@ check("but never invent a focus", noVec.focuses.length === 0);
 // --- 8. course attention ----------------------------------------------------
 const attention = summarizeStudy(
   [
-    sig({ courseCode: "ECON 10A", occurredAt: at(5) }),
-    sig({ courseCode: "ECON 10A", occurredAt: at(4) }),
-    sig({ courseCode: "ECON 10A", occurredAt: at(3) }),
-    sig({ courseCode: "PSTAT 100", courseId: "pstat", occurredAt: at(2) }),
+    sig({ courseCode: "ECON 101", occurredAt: at(5) }),
+    sig({ courseCode: "ECON 101", occurredAt: at(4) }),
+    sig({ courseCode: "ECON 101", occurredAt: at(3) }),
+    sig({ courseCode: "STAT 210", courseId: "stat", occurredAt: at(2) }),
   ],
   NOW
 );
-check("course attention is ordered by volume", attention.byCourse[0]?.courseCode === "ECON 10A");
+check("course attention is ordered by volume", attention.byCourse[0]?.courseCode === "ECON 101");
 check("and reported as a share", Math.abs((attention.byCourse[0]?.share ?? 0) - 0.75) < 0.001, `${attention.byCourse[0]?.share}`);
 
 // --- 9. it describes questions, never the student ---------------------------

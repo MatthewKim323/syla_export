@@ -13,6 +13,7 @@ import { createAdminClient } from "../src/lib/supabase/admin";
 import { recordStudySignal, loadStudyProfile, forgetStudyHistory } from "../src/lib/study";
 import { TOOLS } from "../src/lib/mcp/tools";
 import { PASSAGE_FLOOR } from "../src/lib/retrieval";
+import { preflightEmail } from "./account.mts";
 
 let fail = 0;
 const check = (what: string, ok: boolean, detail = "") => {
@@ -25,7 +26,7 @@ const admin = createAdminClient();
 const { data: user } = await admin
   .from("users")
   .select("id, tier, active_course_id")
-  .eq("email", "matthewykim23@gmail.com")
+  .eq("email", preflightEmail())
   .single();
 
 if (!user) {

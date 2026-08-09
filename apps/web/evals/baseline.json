@@ -90,67 +90,67 @@
       "emptyOk": true,
       "intentOk": true
     },
-    "pstat-ridge": {
+    "stat-ridge": {
       "ndcg": 1,
       "recall": 1,
       "emptyOk": true,
       "intentOk": true
     },
-    "pstat-lasso-vs-ridge": {
+    "stat-lasso-vs-ridge": {
       "ndcg": 1,
       "recall": 1,
       "emptyOk": true,
       "intentOk": true
     },
-    "pstat-glm": {
+    "stat-glm": {
       "ndcg": 1,
       "recall": 1,
       "emptyOk": true,
       "intentOk": true
     },
-    "pstat-glm-residuals": {
+    "stat-glm-residuals": {
       "ndcg": 1,
       "recall": 1,
       "emptyOk": true,
       "intentOk": true
     },
-    "pstat-subset-selection": {
+    "stat-subset-selection": {
       "ndcg": 1,
       "recall": 1,
       "emptyOk": true,
       "intentOk": true
     },
-    "pstat-cross-validation": {
+    "stat-cross-validation": {
       "ndcg": 1,
       "recall": 1,
       "emptyOk": true,
       "intentOk": true
     },
-    "pstat-sampling-bias": {
+    "stat-sampling-bias": {
       "ndcg": 1,
       "recall": 1,
       "emptyOk": true,
       "intentOk": true
     },
-    "pstat-classification": {
+    "stat-classification": {
       "ndcg": 0.9173,
       "recall": 0.5,
       "emptyOk": true,
       "intentOk": true
     },
-    "pstat-eda": {
+    "stat-eda": {
       "ndcg": 1,
       "recall": 1,
       "emptyOk": true,
       "intentOk": true
     },
-    "pstat-simple-linear-regression": {
+    "stat-simple-linear-regression": {
       "ndcg": 0.9468,
       "recall": 0.6667,
       "emptyOk": true,
       "intentOk": true
     },
-    "pstat-data-prep": {
+    "stat-data-prep": {
       "ndcg": 0.9173,
       "recall": 0.5,
       "emptyOk": true,
@@ -168,13 +168,13 @@
       "emptyOk": true,
       "intentOk": true
     },
-    "pstat-ai-policy": {
+    "stat-ai-policy": {
       "ndcg": 1,
       "recall": 1,
       "emptyOk": true,
       "intentOk": true
     },
-    "pstat-final-project": {
+    "stat-final-project": {
       "ndcg": 0.98,
       "recall": 1,
       "emptyOk": true,

@@ -13,8 +13,8 @@ function check(label: string, actual: unknown, expected: unknown) {
   console.log(`${ok ? "ok  " : "FAIL"} ${label}  got=${String(actual)} want=${String(expected)}`);
 }
 
-check("UCSB Canvas host prefills quarter", inferAcademicCalendar("https://canvas.ucsb.edu"), "quarter");
-check("UCSB school name prefills quarter", inferAcademicCalendar("UC Santa Barbara"), "quarter");
+check("school-hosted Canvas prefills quarter", inferAcademicCalendar("https://canvas.dartmouth.edu"), "quarter");
+check("school name prefills quarter", inferAcademicCalendar("Northwestern"), "quarter");
 check("unknown school requires confirmation", inferAcademicCalendar("Example State University"), null);
 check("IPEDS semester maps directly", academicCalendarFromIpedsCode(1), "semester");
 check("IPEDS quarter maps directly", academicCalendarFromIpedsCode(2), "quarter");

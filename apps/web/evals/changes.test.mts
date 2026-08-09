@@ -21,7 +21,7 @@ let n = 0;
 const row = (over: Partial<ChangeRow> = {}): ChangeRow => ({
   id: `c${n++}`,
   courseId: "course-1",
-  courseCode: "PSTAT 100",
+  courseCode: "STAT 210",
   entityType: "assignment",
   entityId: `e${n}`,
   entityTitle: "Problem Set 4",
@@ -106,11 +106,11 @@ check("the headline leads with what forces a decision", /deadline change|new ass
 
 // --- grouping ---------------------------------------------------------------
 const twoCourses = summarizeChanges([
-  row({ courseId: "c1", courseCode: "ECON 10A", entityId: "a", entityTitle: "Slides", field: "created", entityType: "artifact", oldValue: null, newValue: null, significance: 0 }),
-  row({ courseId: "c2", courseCode: "PSTAT 100", entityId: "b", entityTitle: "PS4", oldValue: iso(4), newValue: iso(1), dueAt: iso(1) }),
+  row({ courseId: "c1", courseCode: "ECON 101", entityId: "a", entityTitle: "Slides", field: "created", entityType: "artifact", oldValue: null, newValue: null, significance: 0 }),
+  row({ courseId: "c2", courseCode: "STAT 210", entityId: "b", entityTitle: "PS4", oldValue: iso(4), newValue: iso(1), dueAt: iso(1) }),
 ], NOW);
 check("courses are grouped", twoCourses.courses.length === 2);
-check("and the course with the urgent item comes first", twoCourses.courses[0].courseCode === "PSTAT 100", twoCourses.courses[0].courseCode ?? "");
+check("and the course with the urgent item comes first", twoCourses.courses[0].courseCode === "STAT 210", twoCourses.courses[0].courseCode ?? "");
 check("headline names the scope", /across 2 courses/.test(twoCourses.headline ?? ""), twoCourses.headline ?? "");
 
 // --- suppression ------------------------------------------------------------

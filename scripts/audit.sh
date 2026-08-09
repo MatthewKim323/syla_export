@@ -3,6 +3,13 @@
 # claim about behaviour rather than "it returned something".
 BASE="${BASE:-http://localhost:3000}"
 TOK=$(cat /tmp/atk)
+
+# The two courses on the account under test, and the department prefix used to
+# check that scoping actually scopes. Overridable so this file never carries a
+# real student's timetable; set them to your own codes before running.
+COURSE_A="${AUDIT_COURSE_A:-ECON 101 S26}"
+COURSE_B="${AUDIT_COURSE_B:-STAT 210 S26}"
+COURSE_B_PREFIX="${AUDIT_COURSE_B_PREFIX:-STAT}"
 M="$BASE/api/mcp/$TOK"
 PASS=0; FAIL=0
 declare -a FAILURES
@@ -34,8 +41,8 @@ chk "bad token rejected" 'not valid' "$(curl -s -m 10 -X POST "$BASE/api/mcp/$(o
 chk "short token rejected" 'not valid' "$(curl -s -m 10 -X POST "$BASE/api/mcp/abc" -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}')"
 chk "victim course invisible via overview" 'No connected course' "$(call get_course_overview '{"course":"VICTIM"}' | text)"
 chk "victim course invisible via search" 'No connected course' "$(call search_course_materials '{"query":"secret","course":"VICTIM 101"}' | text)"
-chk "list_courses shows only own courses" 'PSTAT 100 S26' "$(call list_courses '{}' | text)"
-chk "list_courses omits victim" 'ECON 10A S26' "$(call list_courses '{}' | text)"
+chk "list_courses shows only own courses" "$COURSE_B" "$(call list_courses '{}' | text)"
+chk "list_courses omits victim" "$COURSE_A" "$(call list_courses '{}' | text)"
 V=$(call list_courses '{}' | text)
 if echo "$V" | grep -q "VICTIM"; then FAIL=$((FAIL+1)); FAILURES+=("CRITICAL: victim course leaked into list_courses"); printf "  \033[31mFAIL\033[0m victim absent from list_courses\n"; else PASS=$((PASS+1)); printf "  \033[32mok\033[0m   victim absent from list_courses\n"; fi
 
@@ -63,7 +70,7 @@ chk "huge days_ahead" '"assignments"' "$(call get_upcoming_assignments '{"days_a
 echo "── correctness ──────────────────────────────────────"
 chk "citations carry a page" '"page"' "$(call search_course_materials '{"query":"interaction term","limit":1}' | text)"
 chk "coverage reported" 'materialsIndexed' "$(call search_course_materials '{"query":"interaction term","limit":1}' | text)"
-chk "course scoping actually scopes" 'PSTAT 100 S26' "$(call search_course_materials '{"query":"regression","course":"PSTAT","limit":1}' | text)"
+chk "course scoping actually scopes" "$COURSE_B" "$(call search_course_materials "{\"query\":\"regression\",\"course\":\"$COURSE_B_PREFIX\",\"limit\":1}" | text)"
 chk "announcements newest first" '"announcements"' "$(call get_recent_announcements '{"limit":3}' | text)"
 
 echo "── learning memory ──────────────────────────────────"

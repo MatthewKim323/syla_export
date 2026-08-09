@@ -110,6 +110,56 @@ const yellow = (s: string) => `\x1b[33m${s}\x1b[0m`;
 const bold = (s: string) => `\x1b[1m${s}\x1b[0m`;
 
 const qrels = JSON.parse(readFileSync(join(HERE, "qrels.json"), "utf8"));
+
+/**
+ * `qrels.json` names generic courses and generic filenames on purpose.
+ *
+ * The judgments were measured against one real account, so the obvious thing is
+ * to write that account's Canvas codes and its actual PDF filenames into the
+ * file. That commits a specific student's timetable and reading list to the
+ * repository, which is a privacy leak and an attribution one, and neither is
+ * worth a fixture label.
+ *
+ * `EVAL_ALIASES` closes the gap: a JSON object mapping each generic string in
+ * the file to the real string in the database, read from a gitignored
+ * `.env.local`. Substitution happens here, once, before anything downstream
+ * sees a question, so course resolution, the corpus validation below, and every
+ * metric behave exactly as they did when the names were hardcoded.
+ *
+ * With no alias set the file is used literally, so anyone can run this against
+ * their own account by naming their courses to match, and nobody has to hold a
+ * stranger's schedule to do it.
+ */
+const EVAL_ALIASES: Record<string, string> = (() => {
+  const raw = process.env.EVAL_ALIASES;
+  if (!raw) return {};
+  try {
+    return JSON.parse(raw) as Record<string, string>;
+  } catch {
+    console.error(yellow("EVAL_ALIASES is not valid JSON; using qrels.json literally"));
+    return {};
+  }
+})();
+
+const ALIAS_RULES = Object.entries(EVAL_ALIASES).map(([generic, real]) => ({
+  // Case-insensitive: the same course appears as "ECON 101" in a scope field
+  // and as "econ 101" inside a question a student would actually type.
+  find: new RegExp(generic.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"),
+  real,
+}));
+
+const unalias = (s: string): string =>
+  ALIAS_RULES.reduce((out, r) => out.replace(r.find, r.real), s);
+
+if (ALIAS_RULES.length) {
+  for (const q of qrels.questions as Question[]) {
+    q.query = unalias(q.query);
+    if (q.course) q.course = unalias(q.course);
+    for (const g of q.relevant) g.artifact = unalias(g.artifact);
+    for (const p of q.relevantPatterns ?? []) p.pattern = unalias(p.pattern);
+  }
+}
+
 const questions: Question[] = qrels.questions.filter((q: Question) => !ONLY || q.id === ONLY);
 if (!questions.length) {
   console.error(`no question matches --only=${ONLY}`);
@@ -138,7 +188,7 @@ const { data: courseRows } = await admin
   .eq("user_id", userId);
 
 /**
- * Resolve "ECON 10A" against the stored code "ECON 10A S26".
+ * Resolve "ECON 101" against the stored code "ECON 101 S26".
  *
  * Canvas codes carry the term, so an exact match would pin every judgment to
  * one quarter and the whole file would need rewriting each term. Matching on

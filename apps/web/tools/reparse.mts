@@ -7,7 +7,7 @@
  * turned "Y= K T1 4L T1 2" back into Y = K^(1/4) L^(1/2), and the word-spacing
  * fix that followed it, which had been running words together in 18% of chunks.
  *
- *   pnpm reparse --course="PSTAT 126"    one course
+ *   pnpm reparse --course="STAT 226"    one course
  *   pnpm reparse --all                   everything with stored bytes
  *   pnpm reparse --course=... --dry      count only, change nothing
  *

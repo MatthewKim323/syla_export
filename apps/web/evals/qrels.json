@@ -36,7 +36,7 @@
     {
       "id": "econ-subst-effect",
       "query": "explain the substitution effect and income effect",
-      "course": "ECON 10A",
+      "course": "ECON 101",
       "expectIntent": "material",
       "relevant": [
         {
@@ -90,7 +90,7 @@
     {
       "id": "econ-giffen",
       "query": "what is a Giffen good",
-      "course": "ECON 10A",
+      "course": "ECON 101",
       "expectIntent": "material",
       "relevant": [
         {
@@ -116,7 +116,7 @@
     {
       "id": "econ-elasticity",
       "query": "what is price elasticity of demand",
-      "course": "ECON 10A",
+      "course": "ECON 101",
       "expectIntent": "material",
       "relevant": [
         {
@@ -142,7 +142,7 @@
     {
       "id": "econ-consumer-surplus",
       "query": "how do I calculate consumer surplus",
-      "course": "ECON 10A",
+      "course": "ECON 101",
       "expectIntent": "material",
       "relevant": [
         {
@@ -161,7 +161,7 @@
     {
       "id": "econ-isoquant",
       "query": "what is an isoquant",
-      "course": "ECON 10A",
+      "course": "ECON 101",
       "expectIntent": "material",
       "relevant": [
         {
@@ -193,7 +193,7 @@
     {
       "id": "econ-cost-function",
       "query": "what determines a firm's cost function",
-      "course": "ECON 10A",
+      "course": "ECON 101",
       "expectIntent": "material",
       "relevant": [
         {
@@ -211,7 +211,7 @@
     {
       "id": "econ-mrs",
       "query": "what does the marginal rate of substitution mean",
-      "course": "ECON 10A",
+      "course": "ECON 101",
       "expectIntent": "material",
       "relevant": [
         {
@@ -234,7 +234,7 @@
     {
       "id": "econ-budget-constraint",
       "query": "explain the budget constraint",
-      "course": "ECON 10A",
+      "course": "ECON 101",
       "expectIntent": "material",
       "relevant": [
         {
@@ -250,7 +250,7 @@
     {
       "id": "econ-expected-utility",
       "query": "what is expected utility",
-      "course": "ECON 10A",
+      "course": "ECON 101",
       "expectIntent": "material",
       "relevant": [
         {
@@ -266,7 +266,7 @@
     {
       "id": "econ-present-value",
       "query": "how does present value work",
-      "course": "ECON 10A",
+      "course": "ECON 101",
       "expectIntent": "material",
       "relevant": [
         {
@@ -282,7 +282,7 @@
     {
       "id": "econ-economic-rent",
       "query": "what is economic rent",
-      "course": "ECON 10A",
+      "course": "ECON 101",
       "expectIntent": "material",
       "relevant": [
         {
@@ -294,7 +294,7 @@
     {
       "id": "econ-labor-supply",
       "query": "how do economists model labor supply decisions",
-      "course": "ECON 10A",
+      "course": "ECON 101",
       "expectIntent": "material",
       "relevant": [
         {
@@ -308,9 +308,9 @@
       ]
     },
     {
-      "id": "pstat-ridge",
+      "id": "stat-ridge",
       "query": "what is ridge regression",
-      "course": "PSTAT 100",
+      "course": "STAT 210",
       "expectIntent": "material",
       "relevant": [
         {
@@ -338,9 +338,9 @@
       ]
     },
     {
-      "id": "pstat-lasso-vs-ridge",
+      "id": "stat-lasso-vs-ridge",
       "query": "difference between lasso and ridge",
-      "course": "PSTAT 100",
+      "course": "STAT 210",
       "expectIntent": "material",
       "relevant": [
         {
@@ -393,9 +393,9 @@
       "note": "Originally mismarked. p39, a table of test MSE numbers, was graded 3 while the two slides literally titled 'Ridge vs. Lasso' were unjudged and scored as noise."
     },
     {
-      "id": "pstat-glm",
+      "id": "stat-glm",
       "query": "what is a generalized linear model",
-      "course": "PSTAT 100",
+      "course": "STAT 210",
       "expectIntent": "material",
       "relevant": [
         {
@@ -429,9 +429,9 @@
       ]
     },
     {
-      "id": "pstat-glm-residuals",
+      "id": "stat-glm-residuals",
       "query": "how are residuals different for GLMs",
-      "course": "PSTAT 100",
+      "course": "STAT 210",
       "expectIntent": "material",
       "relevant": [
         {
@@ -443,9 +443,9 @@
       ]
     },
     {
-      "id": "pstat-subset-selection",
+      "id": "stat-subset-selection",
       "query": "explain subset selection and the bias variance tradeoff",
-      "course": "PSTAT 100",
+      "course": "STAT 210",
       "expectIntent": "material",
       "relevant": [
         {
@@ -479,9 +479,9 @@
       ]
     },
     {
-      "id": "pstat-cross-validation",
+      "id": "stat-cross-validation",
       "query": "how do I use k-fold cross validation in python",
-      "course": "PSTAT 100",
+      "course": "STAT 210",
       "expectIntent": "material",
       "relevant": [
         {
@@ -499,9 +499,9 @@
       ]
     },
     {
-      "id": "pstat-sampling-bias",
+      "id": "stat-sampling-bias",
       "query": "what is sampling bias and missingness",
-      "course": "PSTAT 100",
+      "course": "STAT 210",
       "expectIntent": "material",
       "relevant": [
         {
@@ -511,9 +511,9 @@
       ]
     },
     {
-      "id": "pstat-classification",
+      "id": "stat-classification",
       "query": "how does classification work",
-      "course": "PSTAT 100",
+      "course": "STAT 210",
       "expectIntent": "material",
       "relevant": [
         {
@@ -528,9 +528,9 @@
       ]
     },
     {
-      "id": "pstat-eda",
+      "id": "stat-eda",
       "query": "what belongs in exploratory data analysis",
-      "course": "PSTAT 100",
+      "course": "STAT 210",
       "expectIntent": "material",
       "relevant": [
         {
@@ -544,9 +544,9 @@
       ]
     },
     {
-      "id": "pstat-simple-linear-regression",
+      "id": "stat-simple-linear-regression",
       "query": "explain simple linear regression",
-      "course": "PSTAT 100",
+      "course": "STAT 210",
       "expectIntent": "material",
       "relevant": [
         {
@@ -564,9 +564,9 @@
       ]
     },
     {
-      "id": "pstat-data-prep",
+      "id": "stat-data-prep",
       "query": "what steps go into preparing data",
-      "course": "PSTAT 100",
+      "course": "STAT 210",
       "expectIntent": "material",
       "relevant": [
         {
@@ -581,8 +581,8 @@
     },
     {
       "id": "econ-grade-composition",
-      "query": "how is my grade calculated in econ 10a",
-      "course": "ECON 10A",
+      "query": "how is my grade calculated in econ 101",
+      "course": "ECON 101",
       "expectIntent": "material",
       "expectAuthority": "strong",
       "relevant": [
@@ -609,7 +609,7 @@
     {
       "id": "econ-grade-weight",
       "query": "what percent of my grade is the final worth",
-      "course": "ECON 10A",
+      "course": "ECON 101",
       "expectIntent": "material",
       "expectAuthority": "strong",
       "relevant": [
@@ -626,28 +626,28 @@
       "note": "Composition, not lookup. The router sent this to the structured tools once, which returned nothing because a weighting is not a grade record."
     },
     {
-      "id": "pstat-ai-policy",
+      "id": "stat-ai-policy",
       "query": "what is the policy on using AI tools",
-      "course": "PSTAT 100",
+      "course": "STAT 210",
       "expectIntent": "material",
       "expectAuthority": "strong",
       "relevant": [
         {
-          "artifact": "pstat100_syllabus.pdf",
+          "artifact": "stat210_syllabus.pdf",
           "page": 3,
           "grade": 3,
           "why": "academic integrity and AI tools policy"
         },
         {
-          "artifact": "pstat100_syllabus.pdf",
+          "artifact": "stat210_syllabus.pdf",
           "grade": 2
         }
       ]
     },
     {
-      "id": "pstat-final-project",
+      "id": "stat-final-project",
       "query": "what do I need to do for the final project",
-      "course": "PSTAT 100",
+      "course": "STAT 210",
       "expectIntent": "material",
       "relevant": [
         {
@@ -667,8 +667,8 @@
     },
     {
       "id": "econ-exam-prep",
-      "query": "what should I study for my econ 10a final",
-      "course": "ECON 10A",
+      "query": "what should I study for my econ 101 final",
+      "course": "ECON 101",
       "expectIntent": "material",
       "expectExamPrep": true,
       "relevant": [
@@ -677,7 +677,7 @@
           "grade": 3
         },
         {
-          "artifact": "Econ_10A___Slides_for_review_sessions_Spring_2026 (1).pdf",
+          "artifact": "Econ_101___Slides_for_review_sessions_Spring_2026 (1).pdf",
           "grade": 3
         },
         {
@@ -689,11 +689,11 @@
           "grade": 2
         },
         {
-          "artifact": "Econ10A_Spring2026_FinalExamSolutions.pdf",
+          "artifact": "Econ101_Spring2026_FinalExamSolutions.pdf",
           "grade": 2
         },
         {
-          "artifact": "Econ10A_Review Session Slides.pdf",
+          "artifact": "Econ101_Review Session Slides.pdf",
           "grade": 2
         },
         {
@@ -714,7 +714,7 @@
     {
       "id": "econ-midterm1-practice",
       "query": "give me practice problems for midterm 1",
-      "course": "ECON 10A",
+      "course": "ECON 101",
       "expectIntent": "material",
       "expectExamPrep": true,
       "relevant": [
@@ -743,7 +743,7 @@
           "grade": 2
         },
         {
-          "artifact": "Econ_10A_Review_Session_MT1_Spring_2026.pdf",
+          "artifact": "Econ_101_Review_Session_MT1_Spring_2026.pdf",
           "grade": 2
         }
       ],

@@ -15,6 +15,7 @@ import { createClient } from "@supabase/supabase-js";
 import { createAdminClient } from "../src/lib/supabase/admin";
 import { loadOps } from "../src/lib/ops";
 import { randomBytes } from "node:crypto";
+import { preflightEmail } from "./account.mts";
 
 const BASE = process.env.PREFLIGHT_BASE ?? process.env.BASE ?? "http://localhost:3000";
 
@@ -95,10 +96,15 @@ try {
     // the page exists, and there is no reason to tell anyone.
     check("an admitted non-operator gets 404, not 403", res.status === 404, `HTTP ${res.status}`);
 
+    // The operator's own address is the thing that must not appear: /ops lists
+    // accounts, so a 404 that still rendered the page would leak it. Derived
+    // from PREFLIGHT_EMAIL rather than written here, because an assertion about
+    // a leaked address should not itself contain one.
+    const operatorLocalPart = preflightEmail().split("@")[0];
     const body = res.status === 404 ? await res.text() : "";
     check(
       "and no other account's address is in the response",
-      !body.includes("@") || !body.includes("matthewykim"),
+      !body.includes("@") || !body.includes(operatorLocalPart),
       ""
     );
 

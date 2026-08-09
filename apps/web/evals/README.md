@@ -29,11 +29,11 @@ The first run reported six weak questions. **All six were labelling failures,
 not retrieval failures.** Retrieval was returning better answers than the gold
 said existed.
 
-- `pstat-lasso-vs-ridge` scored 0.14. It had returned the two slides literally
+- `stat-lasso-vs-ridge` scored 0.14. It had returned the two slides literally
   titled *"Ridge vs. Lasso: Geometry"* and *"Ridge vs. Lasso — Practical
   Guidance"*. The gold marked page 39, a table of test-MSE numbers, as the
   only grade-3 answer, so the two best passages in the corpus counted as noise.
-- `pstat-glm` returned *"The Three Components of a GLM"*, the definition. The
+- `stat-glm` returned *"The Three Components of a GLM"*, the definition. The
   gold marked the page that motivates GLMs instead.
 - `econ-midterm1-practice` returned real past Midterm 1 papers for "give me
   practice problems for midterm 1". None of them were judged at all.
@@ -80,7 +80,7 @@ once. `collapseByArtifact` fixes the unit. `metrics.test.mts` pins it.
 `nDCG` and `recall` answer different questions, and the pair is the diagnosis:
 
 - **high recall, low nDCG** means the right document came back but the wrong
-  pages of it. `pstat-lasso-vs-ridge` scores recall 1.00 and nDCG 0.14: it
+  pages of it. `stat-lasso-vs-ridge` scores recall 1.00 and nDCG 0.14: it
   finds the regularization lecture and returns the ridge derivation instead of
   the comparison table on page 39.
 - **low recall** means the source never surfaced. The runner then prints which

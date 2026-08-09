@@ -4,6 +4,10 @@
 TOK=$(cat /tmp/atk)
 M="${BASE:-http://localhost:3000}/api/mcp/$TOK"
 
+# A course on the account under test, named the way a student would say it.
+# Overridable so this file carries no real student's timetable.
+EXAM_COURSE="${PROBE_EXAM_COURSE:-econ 101}"
+
 ask(){
   local q="$1"; local scope="${2:-}"
   local args
@@ -40,7 +44,7 @@ ask "what is price elasticity of demand"
 ask "explain the substitution effect and income effect"
 ask "what is an interaction term in regression"
 echo "════ EXAM PREP ════"
-ask "what should I study for my final in econ 10a"
+ask "what should I study for my final in $EXAM_COURSE"
 ask "what topics are on the midterm"
 
 # Scenarios that exposed real defects. Keep them: each one is a regression test
@@ -52,7 +56,7 @@ ask "what is an interaction term in regression"
 echo "════ LOCATE ════"
 ask "where did the professor explain giffen goods"
 echo "════ EXAM PREP (past exams must win here) ════"
-ask "what should I study for my final in econ 10a"
+ask "what should I study for my final in $EXAM_COURSE"
 ask "what topics are on the midterm"
 echo "════ POLICY ════"
 ask "how is my grade calculated"

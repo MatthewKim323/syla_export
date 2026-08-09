@@ -20,7 +20,7 @@ const CASES: [string, string][] = [
   ["what did I get on problem set 4", "structured"],
   ["what is my current grade", "structured"],
   ["did I submit assignment 2", "structured"],
-  ["am I passing econ 10a", "structured"],
+  ["am I passing econ 101", "structured"],
   // definitions: must reach the material index
   ["what is price elasticity of demand", "material"],
   ["what is a Giffen good", "material"],

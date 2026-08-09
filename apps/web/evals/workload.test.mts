@@ -23,20 +23,20 @@ const check = (what: string, ok: boolean, detail = "") => { if (!ok) fail++; con
 
 let n = 0;
 const item = (o: Partial<WorkloadItem> = {}): WorkloadItem => ({
-  id: `i${n++}`, courseId: "pstat", courseCode: "PSTAT 100", title: "Lab",
+  id: `i${n++}`, courseId: "stat", courseCode: "STAT 210", title: "Lab",
   dueAt: at(3), pointsPossible: 20, submitted: false, ...o,
 });
 
 // --- 1. weight is share of the course, not raw points -----------------------
-// Real shape: PSTAT totals 540 over many items, ECON totals 40 over two.
+// Real shape: STAT totals 540 over many items, ECON totals 40 over two.
 const mixed = weighItems([
   ...Array.from({ length: 12 }, (_, i) => item({ id: `p${i}`, pointsPossible: i === 2 ? 100 : 20 })),
-  item({ id: "e1", courseId: "econ", courseCode: "ECON 10A", title: "Midterm 1", pointsPossible: 20 }),
-  item({ id: "e2", courseId: "econ", courseCode: "ECON 10A", title: "Midterm 2", pointsPossible: 20 }),
+  item({ id: "e1", courseId: "econ", courseCode: "ECON 101", title: "Midterm 1", pointsPossible: 20 }),
+  item({ id: "e2", courseId: "econ", courseCode: "ECON 101", title: "Midterm 2", pointsPossible: 20 }),
 ]);
 const econMid = mixed.find((i) => i.id === "e1")!;
-const pstatLab = mixed.find((i) => i.id === "p0")!;
-check("a 20-point ECON midterm outweighs a 20-point PSTAT lab", econMid.weight > pstatLab.weight, `${econMid.weight.toFixed(3)} vs ${pstatLab.weight.toFixed(3)}`);
+const statLab = mixed.find((i) => i.id === "p0")!;
+check("a 20-point ECON midterm outweighs a 20-point STAT lab", econMid.weight > statLab.weight, `${econMid.weight.toFixed(3)} vs ${statLab.weight.toFixed(3)}`);
 check("the ECON midterm is half its course", Math.abs(econMid.weight - 0.5) < 0.01, econMid.weight.toFixed(3));
 
 // --- zero-point and unpointed work still counts -----------------------------
@@ -57,7 +57,7 @@ check("three deadlines in one course is not a collision", oneCourse.length === 0
 
 const twoCourses = findCollisions(weighItems([
   item({ id: "a", dueAt: at(2) }),
-  item({ id: "b", courseId: "econ", courseCode: "ECON 10A", title: "Midterm 1", dueAt: at(3), pointsPossible: 20 }),
+  item({ id: "b", courseId: "econ", courseCode: "ECON 101", title: "Midterm 1", dueAt: at(3), pointsPossible: 20 }),
 ]), NOW, 0.1);
 check("two deadlines across two courses is a collision", twoCourses.length === 1, `${twoCourses.length} found`);
 check("and it names both courses", twoCourses[0]?.courses.length === 2, JSON.stringify(twoCourses[0]?.courses));
@@ -125,7 +125,7 @@ check("and its length is right", quiet.quietWindows[0].days >= 19, String(quiet.
 // --- headline ---------------------------------------------------------------
 const realistic = analyzeWorkload([
   item({ id: "r1", title: "Assignment 1", dueAt: at(1), pointsPossible: 100 }),
-  item({ id: "r2", courseId: "econ", courseCode: "ECON 10A", title: "Midterm 1", dueAt: at(3), pointsPossible: 20 }),
+  item({ id: "r2", courseId: "econ", courseCode: "ECON 101", title: "Midterm 1", dueAt: at(3), pointsPossible: 20 }),
   item({ id: "r3", title: "Lab 5", dueAt: at(12) }),
 ], NOW);
 check("the headline leads with the collision", /deadlines across 2 courses/.test(realistic.headline ?? ""), realistic.headline ?? "");
@@ -154,8 +154,8 @@ check("weights stay within [0,1]", mixed.every((i) => i.weight >= 0 && i.weight 
 // timeline: the shape a student plans from.
 const forList = weighItems([
   item({ id: "u1", title: "Problem Set 4", dueAt: at(1) }),
-  item({ id: "u2", courseId: "econ", courseCode: "ECON 10A", title: "Midterm 2", dueAt: at(2) }),
-  item({ id: "u3", courseId: "cs", courseCode: "CS 24", title: "Lab 6", dueAt: at(2) }),
+  item({ id: "u2", courseId: "econ", courseCode: "ECON 101", title: "Midterm 2", dueAt: at(2) }),
+  item({ id: "u3", courseId: "cs", courseCode: "CS 210", title: "Lab 6", dueAt: at(2) }),
   item({ id: "u4", title: "Handed in", dueAt: at(3), submitted: true }),
   item({ id: "u5", title: "Way out", dueAt: at(40) }),
   item({ id: "u6", title: "Missed it", dueAt: at(-2) }),

@@ -1,7 +1,8 @@
 import { createAdminClient } from "../src/lib/supabase/admin";
 import { retrieve } from "../src/lib/retrieval";
+import { preflightEmail } from "../preflight/account.mts";
 const admin = createAdminClient();
-const { data: u } = await admin.from("users").select("id").eq("email","matthewykim23@gmail.com").single();
+const { data: u } = await admin.from("users").select("id").eq("email", preflightEmail()).single();
 // Genuinely unscoped, the case where a 405-chunk textbook could drown a lecture deck.
 for (const q of ["substitution effect","linear regression","interaction term","how do i read a residual plot"]) {
   const r = await retrieve({ userId: u!.id, query: q, courseIds: null, limit: 4 });

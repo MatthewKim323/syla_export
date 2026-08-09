@@ -13,6 +13,7 @@
 import { createAdminClient } from "../src/lib/supabase/admin";
 import { recordRetrieval, forgetTraces, unjudgedTraces } from "../src/lib/capture";
 import { TOOLS } from "../src/lib/mcp/tools";
+import { preflightEmail } from "./account.mts";
 
 let fail = 0;
 const check = (what: string, ok: boolean, detail = "") => {
@@ -24,7 +25,7 @@ const admin = createAdminClient();
 const { data: user } = await admin
   .from("users")
   .select("id")
-  .eq("email", "matthewykim23@gmail.com")
+  .eq("email", preflightEmail())
   .single();
 if (!user) {
   console.error("no test user");

@@ -16,6 +16,7 @@ import { createAdminClient } from "../src/lib/supabase/admin";
 import { recordChanges } from "../src/lib/ingest";
 import { hashToken } from "../src/lib/tokens";
 import { randomBytes } from "node:crypto";
+import { preflightEmail } from "./account.mts";
 
 const BASE = process.env.PREFLIGHT_BASE ?? "http://localhost:3000";
 
@@ -30,7 +31,7 @@ const admin = createAdminClient();
 const { data: user } = await admin
   .from("users")
   .select("id, changes_seen_at")
-  .eq("email", "matthewykim23@gmail.com")
+  .eq("email", preflightEmail())
   .single();
 if (!user) {
   console.error("no test user");
