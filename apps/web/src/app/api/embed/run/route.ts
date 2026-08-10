@@ -1,10 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { buildChunks, detectMath, estimateTokens, isBoilerplateChunk } from "@syla/core";
+import { buildChunks, detectMath, estimateTokens, isBoilerplateChunk, type Tier } from "@syla/core";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authenticateDevice, DEVICE_CORS } from "@/lib/device-auth";
 import { consume } from "@/lib/rate-limit";
 import { embedBatch, toVectorLiteral } from "@/lib/embed";
-import { recordUsage } from "@/lib/usage";
+import { checkSpend, invalidateSpend, recordUsage } from "@/lib/usage";
 
 /**
  * Index whatever is still pending for this user, a bounded slice at a time.
@@ -45,6 +45,23 @@ export async function POST(request: NextRequest) {
     );
   }
   const admin = createAdminClient();
+
+  // Indexing is where the money actually goes, so this is where refusing
+  // matters. A hard stop rather than a degrade: there is no cheaper way to
+  // produce an embedding, and half-indexing a corpus is worse than pausing it.
+  const { data: spender } = await admin.from("users").select("tier").eq("id", userId).single();
+  const spend = await checkSpend(admin, userId, (spender?.tier ?? "free") as Tier);
+  if (!spend.allowed) {
+    return NextResponse.json(
+      {
+        error: "spend_limit_reached",
+        reason: spend.reason,
+        spentUsd: spend.spentUsd,
+        capUsd: spend.capUsd,
+      },
+      { status: 402, headers: DEVICE_CORS }
+    );
+  }
 
   let chunksCreated = 0;
 
@@ -145,6 +162,9 @@ export async function POST(request: NextRequest) {
       })
     );
     embedded = result.embeddings.length;
+    // A batch of 128 embeddings is the fastest this route can move money, so
+    // the cached sum is dropped rather than left to expire.
+    invalidateSpend(userId);
   }
 
   const { count: remaining } = await admin

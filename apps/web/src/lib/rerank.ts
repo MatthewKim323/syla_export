@@ -109,6 +109,12 @@ export async function rerank(
   candidates: Candidate[],
   limit: number
 ): Promise<RerankOutcome> {
+  // Break glass. This stage was already declared strictly optional, so the
+  // switch costs nDCG and nothing else: measured at 0.9162 with the judge and
+  // 0.8886 without, against a bill that stops immediately.
+  if (process.env.SYLA_DISABLE_PAID_INFERENCE === "1") {
+    return { candidates, applied: false, reason: "paid inference is disabled", costUsd: 0 };
+  }
   if (!process.env.OPENAI_API_KEY || candidates.length < 2) {
     return { candidates, applied: false, reason: "not applicable", costUsd: 0 };
   }

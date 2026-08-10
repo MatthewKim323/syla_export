@@ -60,6 +60,25 @@ export interface PlanLimits {
   noteHistory: number;
   /** Fusing a lecture recording's transcript with the slides. */
   fusedNotes: boolean;
+  /**
+   * The most this account may spend on inference in a calendar month, in USD.
+   *
+   * Not a product limit and never shown on the pricing page. Every other number
+   * in this file describes what a student is buying; this one is the point past
+   * which their usage has stopped being usage. It exists because `usage_costs`
+   * recorded every paid call from the beginning and nothing ever read it to
+   * refuse one, so the honest description of the spend controls was that they
+   * were measurement wearing a control's clothes.
+   *
+   * Set to the revenue the tier produces, so the worst an account can do is
+   * cost what it paid. A student who somehow burns through this was not doing
+   * coursework, and the free tier's figure is simply what we are willing to
+   * lose on someone who never pays.
+   *
+   * Realistic usage is nowhere near it. A measured two-course corpus costs
+   * about $0.34 to ingest, once, and roughly $0.0002 a question after that.
+   */
+  monthlySpendCapUsd: number;
 }
 
 export const PLANS: Record<Tier, PlanLimits> = {
@@ -76,6 +95,7 @@ export const PLANS: Record<Tier, PlanLimits> = {
     notesPerMonth: 4,
     noteHistory: 3,
     fusedNotes: false,
+    monthlySpendCapUsd: 1.00,
   },
   pro: {
     activeCourses: 12, // a real ceiling, not Infinity: unbounded is unpriceable
@@ -90,6 +110,7 @@ export const PLANS: Record<Tier, PlanLimits> = {
     notesPerMonth: 120,
     noteHistory: Infinity,
     fusedNotes: false,
+    monthlySpendCapUsd: 8.00,
   },
   plus: {
     activeCourses: 12,
@@ -104,6 +125,7 @@ export const PLANS: Record<Tier, PlanLimits> = {
     notesPerMonth: 200,
     noteHistory: Infinity,
     fusedNotes: true,
+    monthlySpendCapUsd: 15.00,
   },
 };
 

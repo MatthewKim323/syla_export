@@ -2,7 +2,10 @@ import { NextResponse } from "next/server";
 import { TOOLS, TOOLS_BY_NAME } from "@/lib/mcp/tools";
 import { OPENAI_TOOLS, isStructured } from "@/lib/mcp/openai-tools";
 import { WIDGET_HTML, WIDGET_MIME, WIDGET_URI } from "@/lib/mcp/widget";
+import type { Tier } from "@syla/core";
 import { consume } from "@/lib/rate-limit";
+import { checkSpend } from "@/lib/usage";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { recordActivity } from "@/lib/activity";
 
 /**
@@ -105,6 +108,41 @@ export async function handleRpc(
           {
             type: "text",
             text: `Syla is rate limited for this connection. Try again in ${gate.retryAfterSeconds} seconds.`,
+          },
+        ],
+        isError: true,
+      });
+    }
+
+    /*
+     * And whether this account may still spend.
+     *
+     * Every tool that searches embeds the question, and the reranker judges the
+     * results, so a tool call is not free even though it is small. Told plainly
+     * rather than degraded silently: a student whose answers quietly got worse
+     * has no way to know why, and "you have reached this month's limit" is
+     * something they can act on.
+     *
+     * The rate limiter and this guard answer different questions. One is how
+     * fast, the other is how much, and a request can be well within the first
+     * while being over the second.
+     */
+    const admin = createAdminClient();
+    const { data: owner } = await admin
+      .from("users")
+      .select("tier")
+      .eq("id", grant.userId)
+      .maybeSingle();
+    const spend = await checkSpend(admin, grant.userId, (owner?.tier ?? "free") as Tier);
+    if (!spend.allowed) {
+      return ok(id, {
+        content: [
+          {
+            type: "text",
+            text:
+              spend.reason === "disabled"
+                ? "Syla has paused answering from course material. Nothing is wrong with the student's account."
+                : "This Syla account has reached its usage limit for the month. Course material cannot be searched until it resets.",
           },
         ],
         isError: true,

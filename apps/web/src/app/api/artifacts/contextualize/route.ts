@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { limitsFor, type Tier } from "@syla/core";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { recordUsage } from "@/lib/usage";
+import { checkSpend, invalidateSpend, recordUsage } from "@/lib/usage";
 import { authenticateDevice, DEVICE_CORS, enforceDeviceLimit } from "@/lib/device-auth";
 import { CONTEXT_BATCH_SIZE, CONTEXTUAL_KINDS, contextualizeBatch } from "@/lib/contextualize";
 
@@ -62,6 +62,19 @@ export async function POST(request: NextRequest) {
     0,
     ARTIFACTS_PER_RUN
   );
+
+  const spend = await checkSpend(admin, userId, tier);
+  if (!spend.allowed) {
+    return NextResponse.json(
+      {
+        error: "spend_limit_reached",
+        reason: spend.reason,
+        spentUsd: spend.spentUsd,
+        capUsd: spend.capUsd,
+      },
+      { status: 402, headers: DEVICE_CORS }
+    );
+  }
 
   let contextualized = 0;
   let costUsd = 0;
@@ -146,6 +159,8 @@ export async function POST(request: NextRequest) {
       );
     }
   }
+
+  if (costUsd) invalidateSpend(userId);
 
   const { count: remaining } = await admin
     .from("chunks")

@@ -64,6 +64,22 @@ async function callOpenAI(inputs: string[]): Promise<{ data: { embedding: number
  * entire sync.
  */
 export async function embedBatch(texts: string[]): Promise<EmbedResult> {
+  /*
+   * Break glass.
+   *
+   * Checked here rather than only in the routes, because a switch that depends
+   * on every caller remembering it is not a switch. This is the boundary money
+   * actually crosses, so putting it here means an endpoint added next month is
+   * covered without anyone thinking about it.
+   *
+   * Throwing is right even though it reads harsh. Retrieval already runs its
+   * vector stage inside a try that degrades to keyword-only, so search keeps
+   * answering from the same corpus with slightly worse ranking, and indexing
+   * stops outright, which is what stopping spend means.
+   */
+  if (process.env.SYLA_DISABLE_PAID_INFERENCE === "1") {
+    throw new Error("paid inference is disabled (SYLA_DISABLE_PAID_INFERENCE)");
+  }
   if (!process.env.OPENAI_API_KEY) {
     throw new Error("OPENAI_API_KEY is not set");
   }

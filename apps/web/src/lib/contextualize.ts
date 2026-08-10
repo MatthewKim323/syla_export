@@ -78,6 +78,12 @@ export async function contextualizeBatch(
   chunks: { id: string; text: string; page: number | null }[]
 ): Promise<ContextResult> {
   const contexts = new Map<string, string>();
+  // Break glass. At the boundary rather than in the route, so a caller that
+  // forgets cannot spend anyway. Soft, like every other failure here: context
+  // is a retrieval improvement, and a chunk without it is still findable.
+  if (process.env.SYLA_DISABLE_PAID_INFERENCE === "1") {
+    return { contexts, costUsd: 0, error: "paid inference is disabled" };
+  }
   if (!process.env.OPENAI_API_KEY || !chunks.length) {
     return { contexts, costUsd: 0, error: "not applicable" };
   }
