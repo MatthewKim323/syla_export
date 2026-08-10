@@ -163,6 +163,33 @@ async function main() {
     .single();
   check("device registered", Boolean(device?.id));
 
+  /*
+   * The limiter's own rows are test data too.
+   *
+   * `rate_limits` has no foreign key to anything, on purpose: it is
+   * infrastructure keyed by an opaque string, and making it cascade would mean
+   * a counter could be dropped by deleting the thing it was counting. The cost
+   * of that choice is that nothing removes these when the run ends, so a
+   * hermetic suite that asserts "no test data left behind" was quietly leaving
+   * a dozen buckets behind every time it ran.
+   *
+   * They expire and the function sweeps them eventually. That is not the same
+   * as this suite cleaning up after itself.
+   *
+   * Only the account's own buckets, though. The run also touches two IP-keyed
+   * ones (`oauthToken:`, `oauthRegister:`) and those are deliberately left
+   * alone: an IP bucket is shared with every other caller from that address, so
+   * clearing it would mean anyone able to trigger a preflight can reset their
+   * own rate limit. Two stray counters that expire within the minute is the
+   * better end of that trade, and this note exists so the next person does not
+   * tidy them up.
+   */
+  cleanup.push(async () => {
+    for (const needle of [userId, device?.id].filter(Boolean)) {
+      await admin.from("rate_limits").delete().like("bucket_key", `%${needle}%`);
+    }
+  });
+
   const me = await fetch(`${BASE}/api/devices/me`, {
     headers: { Authorization: `Bearer ${deviceToken}` },
   });
