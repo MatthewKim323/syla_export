@@ -63,11 +63,42 @@ cancellation path.
 
 - Public health: `GET https://usesyla.app/api/health`
 - Internal diagnostics: `/health`
+- Spend, per account and in total: `/ops`
 - Production smoke: `.github/workflows/production-smoke.yml`
 - Server release checks: `apps/web/preflight/run.mts`
 - Retrieval quality: `pnpm --filter web eval:all`
+- Spend and limit controls: `pnpm --filter web eval:spend`, `eval:rate-limit`
 - Stripe webhook delivery: Stripe Dashboard, Developers, Webhooks
 - Customer support: `founder@usesyla.app`
+
+## Spend controls
+
+Three ceilings, and one switch to stop everything.
+
+| control | where | default |
+|---|---|---|
+| Per-account monthly cap | `monthlySpendCapUsd` in `packages/core/src/plans.ts` | free $1, Pro $8, Plus $15 |
+| Global daily cap | `SYLA_GLOBAL_DAILY_CAP_USD` | $50 |
+| Kill switch | `SYLA_DISABLE_PAID_INFERENCE=1` | off |
+
+Per-account caps are set to the revenue the tier produces, so the worst a
+single account can do is cost what it paid. Realistic usage is far below them:
+a two-course corpus is about $0.34 to ingest, once, and $0.0002 a question.
+
+**If the bill is running.** Set `SYLA_DISABLE_PAID_INFERENCE=1` in Vercel and
+redeploy. This is faster than rotating the OpenAI key and, unlike rotating it,
+leaves nothing to repair afterwards. The product degrades rather than breaking:
+search keeps answering from keyword retrieval over the same corpus, reranking
+and contextual retrieval switch off, and indexing pauses. `/ops` shows a banner
+whenever it is engaged, so it cannot be left on by accident.
+
+Both the limiter and the spend guard **fail open** if the database cannot
+answer them. That is deliberate at runtime and dangerous at release, so
+`preflight` stage 0 asserts the durable limiter is installed: a deployment
+whose migration never ran looks completely healthy and has no ceiling at all.
+
+Set a hard monthly budget cap in the OpenAI dashboard as well. It is the only
+control here that does not depend on Syla's own code being right.
 
 GitHub sends workflow failure notifications to repository watchers. Before a
 broader launch, add an error tracker with client and server source maps plus an
@@ -75,6 +106,10 @@ external uptime monitor that pages the founder.
 
 ## Rollback
 
+0. If the incident is cost rather than correctness, set
+   `SYLA_DISABLE_PAID_INFERENCE=1` first. It stops the bleeding in one deploy
+   and leaves the product usable, which buys time to diagnose properly instead
+   of rolling back under pressure.
 1. In Vercel, promote the previous healthy deployment.
 2. If billing is implicated, deactivate checkout access before changing Stripe
    products or prices. Do not delete prices used by existing subscriptions.

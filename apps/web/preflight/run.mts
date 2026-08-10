@@ -22,6 +22,7 @@
  */
 import { createClient } from "@supabase/supabase-js";
 import { createHash, randomBytes } from "node:crypto";
+import { limitsFor } from "@syla/core";
 
 const args = process.argv.slice(2);
 const value = (n: string) => args.find((a) => a.startsWith(`--${n}=`))?.split("=").slice(1).join("=");
@@ -77,6 +78,56 @@ const TAG = randomBytes(4).toString("hex");
 const email = `preflight-${TAG}@example.invalid`;
 
 async function main() {
+  stage("0. Spend controls exist");
+
+  /*
+   * Checked before anything else, because both of these fail open.
+   *
+   * The limiter falls back to per-instance counters if `consume_rate_limit` is
+   * missing, and the spend guard allows if it cannot read `usage_costs`. Both
+   * of those are the right behaviour at runtime, where a database that cannot
+   * answer is one that is about to stop the work anyway. Both are catastrophic
+   * as a *release* state, because a deployment whose migration never ran looks
+   * completely healthy and quietly has no ceiling at all.
+   *
+   * So the thing this asserts is not that the limiter works. It is that the
+   * limiter is not silently degraded.
+   */
+  const probeKey = `preflight-${TAG}`;
+  const { data: limitRows, error: limitError } = await admin.rpc("consume_rate_limit", {
+    p_key: probeKey,
+    p_limit: 1,
+    p_window_ms: 60_000,
+  });
+  check(
+    "the durable rate limiter is installed",
+    !limitError && Array.isArray(limitRows) && limitRows.length === 1,
+    limitError?.message ?? ""
+  );
+
+  if (!limitError) {
+    const second = await admin.rpc("consume_rate_limit", {
+      p_key: probeKey,
+      p_limit: 1,
+      p_window_ms: 60_000,
+    });
+    const refused = (second.data as { allowed: boolean }[] | null)?.[0]?.allowed === false;
+    check("and actually refuses past the limit", refused);
+    await admin.from("rate_limits").delete().eq("bucket_key", probeKey);
+  }
+
+  // A cap of zero would refuse every request; a missing one would refuse none.
+  const capsSane = (["free", "pro", "plus"] as const).every(
+    (t) => limitsFor(t).monthlySpendCapUsd > 0
+  );
+  check("every tier declares a spend ceiling", capsSane);
+
+  check(
+    "paid inference is switched on",
+    process.env.SYLA_DISABLE_PAID_INFERENCE !== "1",
+    process.env.SYLA_DISABLE_PAID_INFERENCE === "1" ? "kill switch is ENGAGED" : ""
+  );
+
   stage("1. Account provisioning");
   const { error: allowError } = await admin
     .from("allowed_emails")

@@ -1,6 +1,13 @@
 import { notFound } from "next/navigation";
 import { AlertTriangle, Check, CircleSlash, Clock } from "lucide-react";
-import { isOperator, loadOps, needsAttention, type AccountState } from "@/lib/ops";
+import {
+  isOperator,
+  loadOps,
+  loadSpend,
+  needsAttention,
+  type AccountState,
+  type SpendReport,
+} from "@/lib/ops";
 import { timeAgo } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +29,17 @@ export const dynamic = "force-dynamic";
  * on eleven files and does not require knowing what is in them.
  */
 
-function Stat({ label, value, tone }: { label: string; value: number; tone?: "bad" | "warn" }) {
+function Stat({
+  label,
+  value,
+  tone,
+  money,
+}: {
+  label: string;
+  value: number;
+  tone?: "bad" | "warn";
+  money?: boolean;
+}) {
   return (
     <div className="card px-4 py-3">
       <div className="label-mono mb-1.5">{label}</div>
@@ -35,7 +52,7 @@ function Stat({ label, value, tone }: { label: string; value: number; tone?: "ba
               : "text-ink"
         }`}
       >
-        {value}
+        {money ? usd(value) : value}
       </div>
     </div>
   );
@@ -95,12 +112,80 @@ function Row({ account }: { account: AccountState }) {
   );
 }
 
+const usd = (n: number) => (n < 0.01 && n > 0 ? "<$0.01" : `$${n.toFixed(2)}`);
+
+/**
+ * What the service is spending.
+ *
+ * Sits above the failure list because it is the one number on this page that
+ * can get worse while everything else looks fine. A sync failure announces
+ * itself; a bill does not.
+ */
+function Spend({ spend }: { spend: SpendReport }) {
+  const dayFraction = spend.globalDailyCapUsd
+    ? spend.todayTotalUsd / spend.globalDailyCapUsd
+    : 0;
+
+  return (
+    <>
+      <div className="label-mono mb-3 mt-9">Spend</div>
+
+      {spend.paidInferenceDisabled && (
+        <div className="mb-3 rounded-xl border border-bad-line bg-bad-soft px-4 py-3 text-[13px] leading-relaxed text-bad">
+          Paid inference is switched off. Search is answering from keyword
+          retrieval only and nothing is being indexed.
+        </div>
+      )}
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <Stat label="Today" value={spend.todayTotalUsd} money tone={dayFraction >= 0.8 ? "bad" : undefined} />
+        <Stat label="This month" value={spend.monthTotalUsd} money />
+        <Stat label="Near their cap" value={spend.nearingCap.length} tone="warn" />
+      </div>
+
+      <p className="mt-2 text-[12.5px] text-ink-faint">
+        Today is against a global ceiling of {usd(spend.globalDailyCapUsd)}. Past it, every
+        account is refused until midnight UTC.
+      </p>
+
+      {spend.accounts.length > 0 && (
+        <div className="card mt-3 divide-y divide-[var(--color-line-soft)] p-1">
+          {spend.accounts.slice(0, 10).map((a) => (
+            <div key={a.userId} className="flex items-center gap-3 px-4 py-3">
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[13.5px] text-ink">{a.email}</div>
+                <div className="mt-0.5 text-[12.5px] text-ink-faint">
+                  {a.tier} · {usd(a.spentUsd)} of {usd(a.capUsd)}
+                </div>
+              </div>
+              {/* The bar is the point. A column of numbers hides the one
+                  account that is about to be cut off; a column of bars does
+                  not. */}
+              <div className="h-1.5 w-24 shrink-0 overflow-hidden rounded-full bg-surface-2">
+                <div
+                  className={`h-full rounded-full ${
+                    a.fraction >= 1 ? "bg-red-600" : a.fraction >= 0.8 ? "bg-amber-500" : "bg-accent"
+                  }`}
+                  style={{ width: `${Math.min(100, Math.round(a.fraction * 100))}%` }}
+                />
+              </div>
+              <span className="w-10 shrink-0 text-right text-[12.5px] tabular-nums text-ink-soft">
+                {Math.round(a.fraction * 100)}%
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
 export default async function OpsPage() {
   // A 404 rather than a redirect or a message. A page that says "you are not
   // allowed here" confirms it exists, and there is no reason to tell anyone.
   if (!(await isOperator())) notFound();
 
-  const ops = await loadOps();
+  const [ops, spend] = await Promise.all([loadOps(), loadSpend()]);
   const problems = ops.accounts.filter(needsAttention);
   const healthy = ops.accounts.filter((a) => !needsAttention(a));
 
@@ -120,6 +205,8 @@ export default async function OpsPage() {
         <Stat label="Stopped" value={ops.totals.stale} tone="warn" />
         <Stat label="Never synced" value={ops.totals.neverSynced} tone="bad" />
       </div>
+
+      <Spend spend={spend} />
 
       {ops.failures.length > 0 && (
         <>

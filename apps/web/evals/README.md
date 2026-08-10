@@ -157,3 +157,36 @@ question zero, and reads as a retrieval failure.
 
 About $0.0002 per query, all of it the reranker, so a full 35-question run is
 under a cent. Cheap enough to run on every change.
+
+## Integration evals
+
+Two suites here need a database rather than a fixture, so they are deliberately
+outside `eval:ci`. They are not slower or flakier; they test properties that
+have no offline shape at all.
+
+```bash
+pnpm eval:rate-limit   # durable limiting, including under concurrency
+pnpm eval:spend        # spend ceilings and the kill switch
+```
+
+Both are hermetic: they create their own bucket keys or their own account and
+delete everything in a `finally`.
+
+**Why they cannot be offline.** The rate limiter's whole purpose is to hold
+when there is more than one of you, and an in-memory counter passes every test
+you can write about its own arithmetic while failing that. So the check that
+matters is sixty concurrent calls against a limit of ten, asserting both that
+exactly ten are allowed *and* that the stored count is exactly sixty: the first
+number proves the ceiling, the second proves no increment was lost, and only
+the second one distinguishes an atomic upsert from the select-then-update that
+looks identical until traffic overlaps.
+
+The spend suite is the same argument. `usage_costs` was correct from the day it
+was added and refused nothing, so a test that only checks the accounting would
+have passed throughout the entire period the bill was unbounded. These charge
+fake money and assert that Syla says no.
+
+Run both before a release. `preflight` covers the rest, and its stage 0 asserts
+the durable limiter is actually installed, because both of these systems fail
+open by design and a deployment whose migration never ran looks perfectly
+healthy while having no ceiling at all.

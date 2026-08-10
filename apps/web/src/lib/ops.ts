@@ -1,4 +1,5 @@
 import "server-only";
+import { limitsFor, type Tier } from "@syla/core";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -56,6 +57,29 @@ export interface AccountState {
   backgroundUnknown: boolean;
 }
 
+/** What one account has cost this month, against what it is allowed to cost. */
+export interface AccountSpend {
+  userId: string;
+  email: string;
+  tier: string;
+  spentUsd: number;
+  capUsd: number;
+  /** 0 to 1+. Past 1 the account is being refused. */
+  fraction: number;
+}
+
+export interface SpendReport {
+  /** Every account's inference spend this calendar month, biggest first. */
+  accounts: AccountSpend[];
+  monthTotalUsd: number;
+  todayTotalUsd: number;
+  globalDailyCapUsd: number;
+  /** Accounts at or past 80% of their own ceiling. The ones to look at. */
+  nearingCap: AccountSpend[];
+  /** Whether paid inference is currently switched off. */
+  paidInferenceDisabled: boolean;
+}
+
 export interface OpsReport {
   accounts: AccountState[];
   /** Distinct failure messages, most common first. The list of what to fix. */
@@ -87,6 +111,67 @@ export async function isOperator(): Promise<boolean> {
     .maybeSingle();
 
   return data?.is_operator === true;
+}
+
+/**
+ * What the service is spending, next to everything else that is going wrong.
+ *
+ * The ceilings landed before this did, which made them invisible: an account
+ * could walk up to its cap and get refused with the first anyone knew about it
+ * being the student saying Syla stopped answering. A limit you cannot watch
+ * approach is half a control, and the half that is missing is the useful one.
+ *
+ * Money only. No queries, no course content, nothing about what anyone asked.
+ */
+export async function loadSpend(now: number = Date.now()): Promise<SpendReport> {
+  const admin = createAdminClient();
+  const at = new Date(now);
+  const monthStart = new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), 1)).toISOString();
+  const dayStart = new Date(
+    Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate())
+  ).toISOString();
+
+  const [{ data: rows }, { data: users }] = await Promise.all([
+    admin.from("usage_costs").select("user_id, cost_usd, occurred_at").gte("occurred_at", monthStart),
+    admin.from("users").select("id, email, tier"),
+  ]);
+
+  const byUser = new Map<string, number>();
+  let monthTotalUsd = 0;
+  let todayTotalUsd = 0;
+  for (const r of rows ?? []) {
+    const usd = Number(r.cost_usd);
+    monthTotalUsd += usd;
+    if ((r.occurred_at as string) >= dayStart) todayTotalUsd += usd;
+    byUser.set(r.user_id as string, (byUser.get(r.user_id as string) ?? 0) + usd);
+  }
+
+  const accounts: AccountSpend[] = (users ?? [])
+    .map((u) => {
+      const tier = (u.tier ?? "free") as Tier;
+      const capUsd = limitsFor(tier).monthlySpendCapUsd;
+      const spentUsd = byUser.get(u.id as string) ?? 0;
+      return {
+        userId: u.id as string,
+        email: u.email as string,
+        tier,
+        spentUsd: Number(spentUsd.toFixed(4)),
+        capUsd,
+        fraction: capUsd > 0 ? spentUsd / capUsd : 0,
+      };
+    })
+    .filter((a) => a.spentUsd > 0)
+    .sort((a, b) => b.spentUsd - a.spentUsd);
+
+  return {
+    accounts,
+    monthTotalUsd: Number(monthTotalUsd.toFixed(4)),
+    todayTotalUsd: Number(todayTotalUsd.toFixed(4)),
+    globalDailyCapUsd: Number(process.env.SYLA_GLOBAL_DAILY_CAP_USD ?? 50),
+    // 80% rather than 100%, because the point is to look before it bites.
+    nearingCap: accounts.filter((a) => a.fraction >= 0.8),
+    paidInferenceDisabled: process.env.SYLA_DISABLE_PAID_INFERENCE === "1",
+  };
 }
 
 export async function loadOps(now: number = Date.now()): Promise<OpsReport> {
