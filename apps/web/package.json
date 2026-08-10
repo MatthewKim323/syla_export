@@ -42,7 +42,8 @@
     "preflight:revocation": "tsx --conditions=react-server --env-file=.env.local preflight/revocation.mts",
     "preflight:ops": "tsx --conditions=react-server --env-file=.env.local preflight/ops.mts",
     "ipeds:sync": "tsx --env-file=.env.local tools/sync-ipeds.mts",
-    "eval:origin": "tsx --conditions=react-server --env-file=.env.local evals/origin.test.mts"
+    "eval:origin": "tsx --conditions=react-server --env-file=.env.local evals/origin.test.mts",
+    "eval:rate-limit": "tsx --conditions=react-server --env-file=.env.local evals/rate-limit.integration.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.115.0",

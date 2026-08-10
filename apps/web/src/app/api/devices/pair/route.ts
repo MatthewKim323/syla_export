@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { generateDeviceToken, hashToken, normalizePairingCode } from "@/lib/tokens";
-import { LIMITS, rateLimit } from "@/lib/rate-limit";
+import { consume } from "@/lib/rate-limit";
 
 /**
  * Trade a pairing code for a device token.
@@ -27,7 +27,7 @@ export async function OPTIONS() {
 
 export async function POST(request: NextRequest) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
-  const gate = rateLimit(`device-pair:${ip}`, LIMITS.devicePair.limit, LIMITS.devicePair.windowMs);
+  const gate = await consume("devicePair", ip);
   if (!gate.allowed) {
     return NextResponse.json(
       { error: "rate_limited" },

@@ -68,7 +68,7 @@ export async function GET(request: NextRequest) {
 
   // Five queries a call, and the panel re-renders whenever the page underneath
   // it navigates. Bounded so a tab loop cannot turn browsing into load.
-  const limited = enforceDeviceLimit(identity, "deviceState");
+  const limited = await enforceDeviceLimit(identity, "deviceState");
   if (limited) return limited;
 
   const admin = createAdminClient();
@@ -185,7 +185,7 @@ export async function PUT(request: NextRequest) {
   }
   const { userId } = identity;
 
-  const limited = enforceDeviceLimit(identity, "deviceState");
+  const limited = await enforceDeviceLimit(identity, "deviceState");
   if (limited) return limited;
 
   const body = await request.json().catch(() => ({}));

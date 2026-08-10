@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { buildChunks, detectMath, estimateTokens, isBoilerplateChunk } from "@syla/core";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authenticateDevice, DEVICE_CORS } from "@/lib/device-auth";
-import { LIMITS, rateLimit } from "@/lib/rate-limit";
+import { consume } from "@/lib/rate-limit";
 import { embedBatch, toVectorLiteral } from "@/lib/embed";
 import { recordUsage } from "@/lib/usage";
 
@@ -37,7 +37,7 @@ export async function POST(request: NextRequest) {
   }
   const { userId } = identity;
 
-  const gate = rateLimit(`embed:${identity.deviceId}`, LIMITS.embed.limit, LIMITS.embed.windowMs);
+  const gate = await consume("embed", identity.deviceId);
   if (!gate.allowed) {
     return NextResponse.json(
       { error: "rate_limited", retryAfterSeconds: gate.retryAfterSeconds },

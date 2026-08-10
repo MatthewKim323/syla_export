@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { TOOLS, TOOLS_BY_NAME } from "@/lib/mcp/tools";
 import { OPENAI_TOOLS, isStructured } from "@/lib/mcp/openai-tools";
 import { WIDGET_HTML, WIDGET_MIME, WIDGET_URI } from "@/lib/mcp/widget";
-import { LIMITS, rateLimit } from "@/lib/rate-limit";
+import { consume } from "@/lib/rate-limit";
 import { recordActivity } from "@/lib/activity";
 
 /**
@@ -98,7 +98,7 @@ export async function handleRpc(
   // can run up a bill, and requests arrive from shared client infrastructure
   // where an IP identifies nobody.
   if (method === "tools/call") {
-    const gate = rateLimit(`mcp:${grant.rateKey}`, LIMITS.mcp.limit, LIMITS.mcp.windowMs);
+    const gate = await consume("mcp", grant.rateKey);
     if (!gate.allowed) {
       return ok(id, {
         content: [

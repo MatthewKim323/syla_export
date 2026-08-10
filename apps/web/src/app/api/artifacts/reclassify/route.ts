@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "invalid_device" }, { status: 401, headers: DEVICE_CORS });
   }
 
-  const limited = enforceDeviceLimit(identity, "reclassify");
+  const limited = await enforceDeviceLimit(identity, "reclassify");
   if (limited) return limited;
   const { userId } = identity;
   const admin = createAdminClient();

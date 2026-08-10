@@ -2,7 +2,7 @@ import "server-only";
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { hashToken } from "@/lib/tokens";
-import { LIMITS, rateLimit } from "@/lib/rate-limit";
+import { consume, type LimitName } from "@/lib/rate-limit";
 
 /**
  * Authenticate a request carrying an extension device token.
@@ -75,12 +75,11 @@ export async function authenticateDevice(
  * loop is the one sitting on somebody's machine, and metering per account would
  * let a second browser double the ceiling.
  */
-export function enforceDeviceLimit(
+export async function enforceDeviceLimit(
   identity: DeviceIdentity,
-  which: keyof typeof LIMITS
-): NextResponse | null {
-  const { limit, windowMs } = LIMITS[which];
-  const gate = rateLimit(`${which}:${identity.deviceId}`, limit, windowMs);
+  which: LimitName
+): Promise<NextResponse | null> {
+  const gate = await consume(which, identity.deviceId);
   if (gate.allowed) return null;
 
   return NextResponse.json(

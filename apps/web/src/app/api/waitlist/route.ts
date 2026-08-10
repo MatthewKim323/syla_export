@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { LIMITS, rateLimit } from "@/lib/rate-limit";
+import { consume } from "@/lib/rate-limit";
 
 /**
  * Public waitlist signup.
@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
     request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
     request.headers.get("x-real-ip") ??
     "unknown";
-  const gate = rateLimit(`waitlist:${ip}`, LIMITS.waitlist.limit, LIMITS.waitlist.windowMs);
+  const gate = await consume("waitlist", ip);
   if (!gate.allowed) {
     return NextResponse.json(
       { error: "rate_limited" },

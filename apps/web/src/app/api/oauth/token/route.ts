@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { exchangeCode, getClient, hash, refresh, sameHash } from "@/lib/oauth";
-import { LIMITS, rateLimit } from "@/lib/rate-limit";
+import { consume } from "@/lib/rate-limit";
 
 /**
  * Token endpoint.
@@ -31,7 +31,7 @@ function bad(error: string, description: string, status = 400) {
 
 export async function POST(request: NextRequest) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
-  const gate = rateLimit(`oauth-token:${ip}`, LIMITS.oauthToken.limit, LIMITS.oauthToken.windowMs);
+  const gate = await consume("oauthToken", ip);
   if (!gate.allowed) {
     return NextResponse.json(
       { error: "too_many_requests" },

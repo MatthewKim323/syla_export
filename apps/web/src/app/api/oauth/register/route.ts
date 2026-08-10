@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { registerClient } from "@/lib/oauth";
-import { rateLimit } from "@/lib/rate-limit";
+import { consume } from "@/lib/rate-limit";
 
 /**
  * Dynamic Client Registration (RFC 7591).
@@ -25,7 +25,7 @@ export async function OPTIONS() {
 
 export async function POST(request: NextRequest) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
-  const gate = rateLimit(`oauth-register:${ip}`, 20, 60 * 60 * 1000);
+  const gate = await consume("oauthRegister", ip);
   if (!gate.allowed) {
     return NextResponse.json(
       { error: "too_many_requests" },

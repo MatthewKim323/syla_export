@@ -25,7 +25,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "invalid_device" }, { status: 401, headers: DEVICE_CORS });
   }
 
-  const limited = enforceDeviceLimit(identity, "artifactWrite");
+  const limited = await enforceDeviceLimit(identity, "artifactWrite");
   if (limited) return limited;
   const { userId } = identity;
 

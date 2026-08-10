@@ -90,7 +90,7 @@ export async function PATCH(request: NextRequest) {
 
   // Written by an extension a student can modify, on an alarm we do not
   // control, so the write rate is not ours to assume.
-  const limited = enforceDeviceLimit(identity, "deviceState");
+  const limited = await enforceDeviceLimit(identity, "deviceState");
   if (limited) return limited;
 
   const body = await request.json().catch(() => ({}));

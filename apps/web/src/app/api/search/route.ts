@@ -4,7 +4,7 @@ import { authenticateDevice, DEVICE_CORS } from "@/lib/device-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { retrieve } from "@/lib/retrieval";
 import { currentCourseIds } from "@/lib/academic";
-import { LIMITS, rateLimit } from "@/lib/rate-limit";
+import { consume } from "@/lib/rate-limit";
 
 /**
  * Search over a student's course material.
@@ -52,7 +52,7 @@ export async function POST(request: NextRequest) {
   }
 
   // Metered because every call embeds the query, which costs money.
-  const gate = rateLimit(`search:${userId}`, LIMITS.search.limit, LIMITS.search.windowMs);
+  const gate = await consume("search", userId);
   if (!gate.allowed) {
     return NextResponse.json(
       { error: "rate_limited", retryAfterSeconds: gate.retryAfterSeconds },

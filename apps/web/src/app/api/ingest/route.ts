@@ -11,7 +11,7 @@ import {
 } from "@syla/core";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authenticateDevice, DEVICE_CORS } from "@/lib/device-auth";
-import { LIMITS, rateLimit } from "@/lib/rate-limit";
+import { consume } from "@/lib/rate-limit";
 import { creationChanges, diffRecord, htmlToText, recordChanges, type Change } from "@/lib/ingest";
 import { cleanSourcePrefs } from "@/lib/source-prefs";
 
@@ -36,7 +36,7 @@ export async function POST(request: NextRequest) {
   const { userId, deviceId } = identity;
   const admin = createAdminClient();
 
-  const gate = rateLimit(`ingest:${deviceId}`, LIMITS.ingest.limit, LIMITS.ingest.windowMs);
+  const gate = await consume("ingest", deviceId);
   if (!gate.allowed) {
     return NextResponse.json(
       { error: "rate_limited", retryAfterSeconds: gate.retryAfterSeconds },

@@ -35,7 +35,7 @@ export async function POST(request: NextRequest) {
 
   // Metered before the tier is even read, because that read is a database round
   // trip and a limiter should be the cheapest thing in the request.
-  const limited = enforceDeviceLimit(identity, "contextualize");
+  const limited = await enforceDeviceLimit(identity, "contextualize");
   if (limited) return limited;
 
   const admin = createAdminClient();
