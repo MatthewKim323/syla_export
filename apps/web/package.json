@@ -10,8 +10,8 @@
     "eval": "tsx --conditions=react-server --env-file=.env.local evals/run.mts",
     "eval:router": "tsx evals/router.test.mts",
     "eval:metrics": "tsx evals/metrics.test.mts",
-    "eval:all": "pnpm eval:types && pnpm eval:academic && pnpm eval:metrics && pnpm eval:math && pnpm eval:schedule && pnpm eval:panel && pnpm eval:changes && pnpm eval:workload && pnpm eval:study && pnpm eval:sources && pnpm eval:dataset && pnpm eval:collector && pnpm eval:router && pnpm eval:origin && pnpm eval:errors && pnpm eval:toolchoice && pnpm eval",
-    "eval:ci": "pnpm eval:types && pnpm eval:academic && pnpm eval:metrics && pnpm eval:math && pnpm eval:schedule && pnpm eval:panel && pnpm eval:changes && pnpm eval:workload && pnpm eval:study && pnpm eval:sources && pnpm eval:dataset && pnpm eval:collector && pnpm eval:router && pnpm eval:origin && pnpm eval:errors",
+    "eval:all": "pnpm eval:types && pnpm eval:academic && pnpm eval:metrics && pnpm eval:math && pnpm eval:schedule && pnpm eval:panel && pnpm eval:changes && pnpm eval:workload && pnpm eval:study && pnpm eval:sources && pnpm eval:dataset && pnpm eval:collector && pnpm eval:router && pnpm eval:origin && pnpm eval:errors && pnpm eval:entitlements && pnpm eval:toolchoice && pnpm eval",
+    "eval:ci": "pnpm eval:types && pnpm eval:academic && pnpm eval:metrics && pnpm eval:math && pnpm eval:schedule && pnpm eval:panel && pnpm eval:changes && pnpm eval:workload && pnpm eval:study && pnpm eval:sources && pnpm eval:dataset && pnpm eval:collector && pnpm eval:router && pnpm eval:origin && pnpm eval:errors && pnpm eval:entitlements",
     "eval:academic": "tsx evals/academic.test.mts",
     "eval:billing-webhook": "tsx --env-file=.env.local evals/billing-webhook.integration.mts",
     "eval:types": "tsc -p evals/tsconfig.json",
@@ -45,7 +45,8 @@
     "eval:origin": "tsx --conditions=react-server --env-file=.env.local evals/origin.test.mts",
     "eval:rate-limit": "tsx --conditions=react-server --env-file=.env.local evals/rate-limit.integration.mts",
     "eval:spend": "tsx --conditions=react-server --env-file=.env.local evals/spend.integration.mts",
-    "eval:errors": "tsx --conditions=react-server --env-file=.env.local evals/errors.test.mts"
+    "eval:errors": "tsx --conditions=react-server --env-file=.env.local evals/errors.test.mts",
+    "eval:entitlements": "tsx --conditions=react-server --env-file=.env.local evals/entitlements.test.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.115.0",

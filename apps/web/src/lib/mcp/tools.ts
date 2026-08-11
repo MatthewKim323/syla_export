@@ -1,4 +1,5 @@
 import "server-only";
+import { limitsFor, type Tier } from "@syla/core";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadChangeDigest } from "@/lib/changes";
 import { loadWorkload } from "@/lib/workload";
@@ -43,6 +44,61 @@ import { retrieve, PASSAGE_FLOOR } from "@/lib/retrieval";
 
 export interface ToolContext {
   userId: string;
+  /**
+   * The account's live entitlement.
+   *
+   * Read per request rather than baked into the grant, matching every other
+   * entitlement check in the product, so an upgrade takes effect on the next
+   * question instead of the next reconnection.
+   */
+  tier: Tier;
+}
+
+/**
+ * Reasoning across every course at once is the free-to-paid line.
+ *
+ * `crossCourseIntelligence` has existed in `plans.ts` since the beginning, the
+ * pricing page presents it as the thing Pro buys, and nothing anywhere checked
+ * it. The free tier's one-course cap limited the blast radius by accident,
+ * which is not the same as the entitlement being enforced, and it stops being
+ * true the moment that cap moves.
+ *
+ * Refused rather than silently narrowed to one course. An assistant that
+ * quietly answers "how busy am I" about a single class has given a confidently
+ * wrong answer about the student's week, and a wrong workload answer is the
+ * same category of failure as a wrong deadline.
+ */
+const CROSS_COURSE_REFUSAL =
+  "This question looks across every course at once, which is part of Syla Pro. " +
+  "The student can still ask about one class by naming it. Tell them that " +
+  "plainly rather than guessing at an answer from a single course.";
+
+/**
+ * Whether this particular question is one the account may not ask.
+ *
+ * Three conditions, and the third is the one that keeps this honest.
+ *
+ * The question has to actually be unscoped: naming a course is a single-course
+ * question and stays free forever. The tier has to lack the entitlement. And
+ * the account has to hold more than one current course, because otherwise
+ * "across all courses" is one course and refusing it would be charging for
+ * arithmetic Syla is not doing.
+ *
+ * That third condition is not a nicety. The free tier caps at one active
+ * course, so without it every free student would be refused a question that
+ * involves no cross-course reasoning at all. The account this actually exists
+ * for is the one that was Pro with twelve classes and downgraded: courses are
+ * paused rather than deleted, so it still holds all twelve, and it is the only
+ * shape where the entitlement means anything.
+ */
+export function crossCourseRefusal(
+  tier: Tier,
+  scope: { ids: string[] | null; label: string }
+): string | null {
+  if (limitsFor(tier).crossCourseIntelligence) return null;
+  if (scope.label !== "all current courses") return null;
+  if ((scope.ids?.length ?? 0) <= 1) return null;
+  return CROSS_COURSE_REFUSAL;
 }
 
 export interface ToolDefinition {
@@ -218,9 +274,13 @@ export const TOOLS: ToolDefinition[] = [
         },
       },
     },
-    async handler(args, { userId }) {
-      const { ids, label, notFound } = await resolveCourses(userId, args.course);
+    async handler(args, { userId, tier }) {
+      const scope = await resolveCourses(userId, args.course);
+      const { ids, label, notFound } = scope;
       if (notFound) return { error: `No connected course matches "${args.course}".`, assignments: [] };
+
+      const gated = crossCourseRefusal(tier, scope);
+      if (gated) return { error: gated, assignments: [] };
 
       const days = typeof args.days_ahead === "number" ? args.days_ahead : 21;
       const horizon = new Date(Date.now() + days * 86_400_000).toISOString();
@@ -458,9 +518,13 @@ export const TOOLS: ToolDefinition[] = [
         },
       },
     },
-    async handler(args, { userId }) {
-      const { ids, label, notFound } = await resolveCourses(userId, args.course);
+    async handler(args, { userId, tier }) {
+      const scope = await resolveCourses(userId, args.course);
+      const { ids, label, notFound } = scope;
       if (notFound) return { error: `No connected course matches "${args.course}".`, events: [] };
+
+      const gated = crossCourseRefusal(tier, scope);
+      if (gated) return { error: gated, events: [] };
 
       const days = Math.min(
         Math.max(typeof args.days_back === "number" ? args.days_back : 7, 1),
@@ -578,9 +642,13 @@ export const TOOLS: ToolDefinition[] = [
         },
       },
     },
-    async handler(args, { userId }) {
-      const { ids, label, notFound } = await resolveCourses(userId, args.course);
+    async handler(args, { userId, tier }) {
+      const scope = await resolveCourses(userId, args.course);
+      const { ids, label, notFound } = scope;
       if (notFound) return { error: `No connected course matches "${args.course}".` };
+
+      const gated = crossCourseRefusal(tier, scope);
+      if (gated) return { error: gated };
 
       const analysis = await loadWorkload({ userId, courseIds: ids });
 

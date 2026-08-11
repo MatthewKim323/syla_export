@@ -97,6 +97,16 @@ export async function handleRpc(
   // Notifications carry no id and expect no response body.
   const isNotification = body.id === undefined;
 
+  /**
+   * The caller's entitlement, resolved once per tools/call.
+   *
+   * Free until proven otherwise, so a lookup that fails cannot accidentally
+   * hand somebody a paid tier. Only read on tools/call, because that is the
+   * only method that can spend money or reach a gated tool: paying for a row
+   * on `initialize` or `ping` would be a query per handshake for nothing.
+   */
+  let tier: Tier = "free";
+
   // Metered per connection rather than per IP: the connection is the thing that
   // can run up a bill, and requests arrive from shared client infrastructure
   // where an IP identifies nobody.
@@ -133,7 +143,11 @@ export async function handleRpc(
       .select("tier")
       .eq("id", grant.userId)
       .maybeSingle();
-    const spend = await checkSpend(admin, grant.userId, (owner?.tier ?? "free") as Tier);
+    // One read, two uses. The spend guard needs it, and so does every tool that
+    // checks an entitlement, so fetching it twice would be paying for the same
+    // row on the hot path to answer the same question.
+    tier = (owner?.tier ?? "free") as Tier;
+    const spend = await checkSpend(admin, grant.userId, tier);
     if (!spend.allowed) {
       return ok(id, {
         content: [
@@ -250,7 +264,7 @@ export async function handleRpc(
 
       try {
         const startedAt = Date.now();
-        const result = await tool.handler(args, { userId: grant.userId });
+        const result = await tool.handler(args, { userId: grant.userId, tier });
 
         // One insertion point covers every tool, which is the point. A log of
         // material searches alone would imply the other tools disclose nothing,
