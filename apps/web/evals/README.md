@@ -167,10 +167,11 @@ have no offline shape at all.
 ```bash
 pnpm eval:rate-limit   # durable limiting, including under concurrency
 pnpm eval:spend        # spend ceilings and the kill switch
+pnpm eval:maintenance  # what the daily jobs delete, and what they must not
 ```
 
-Both are hermetic: they create their own bucket keys or their own account and
-delete everything in a `finally`.
+All three are hermetic: they create their own bucket keys, account, rows and
+storage objects, and delete everything in a `finally`.
 
 **Why they cannot be offline.** The rate limiter's whole purpose is to hold
 when there is more than one of you, and an in-memory counter passes every test
@@ -185,6 +186,14 @@ The spend suite is the same argument. `usage_costs` was correct from the day it
 was added and refused nothing, so a test that only checks the accounting would
 have passed throughout the entire period the bill was unbounded. These charge
 fake money and assert that Syla says no.
+
+The maintenance suite is the inverse. Those jobs run unattended, on a schedule,
+against production, and delete rows and files, so almost everything it asserts
+is what they must **not** touch: the live pairing code, the rate-limit bucket
+somebody is being counted against right now, and the young orphaned object that
+is really a lecture PDF still in flight between its signed upload URL and
+`/api/artifacts/process`. A sweep that deletes that is a student losing their
+slides mid-sync.
 
 Run both before a release. `preflight` covers the rest, and its stage 0 asserts
 the durable limiter is actually installed, because both of these systems fail

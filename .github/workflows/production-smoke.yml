@@ -1,5 +1,15 @@
 name: Production smoke
 
+# Every fifteen minutes, from outside our own infrastructure.
+#
+# Deliberately not a health endpoint calling itself. `/api/health` runs inside
+# the deployment it is reporting on, so it cannot notice DNS, TLS, the edge, or
+# a promotion that pointed the domain somewhere else. This runs from GitHub and
+# talks to the public name a student types.
+#
+# Everything here is unauthenticated by construction, so it holds no secrets and
+# touches no student's data.
+
 on:
   schedule:
     - cron: "*/15 * * * *"
@@ -9,22 +19,64 @@ jobs:
   smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    env:
+      BASE: https://usesyla.app
     steps:
       - name: Check public surfaces
         run: |
           set -euo pipefail
-          curl --fail --silent --show-error --max-time 20 https://usesyla.app/ > /dev/null
-          curl --fail --silent --show-error --max-time 20 https://usesyla.app/privacy > /dev/null
-          curl --fail --silent --show-error --max-time 20 https://usesyla.app/terms > /dev/null
-          curl --fail --silent --show-error --max-time 20 https://usesyla.app/refunds > /dev/null
-          test "$(curl --fail --silent --show-error --max-time 20 https://usesyla.app/api/health | jq -r .status)" = "ok"
+          for path in / /privacy /terms /refunds; do
+            curl --fail --silent --show-error --max-time 20 "$BASE$path" > /dev/null
+          done
+          test "$(curl --fail --silent --show-error --max-time 20 "$BASE/api/health" | jq -r .status)" = "ok"
+
       - name: Check OAuth and MCP boundaries
         run: |
           set -euo pipefail
-          curl --fail --silent --show-error --max-time 20 https://usesyla.app/.well-known/oauth-authorization-server > /dev/null
-          test "$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 20 https://usesyla.app/api/mcp)" = "401"
+          curl --fail --silent --show-error --max-time 20 "$BASE/.well-known/oauth-authorization-server" > /dev/null
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 20 "$BASE/api/mcp")" = "401"
+
+          # The issuer is an identity clients pin and compare, and it is derived
+          # at request time. A deployment that starts advertising its own
+          # hostname breaks every future connection while looking perfectly
+          # healthy, so it is asserted rather than assumed.
+          issuer="$(curl --fail --silent --max-time 20 "$BASE/.well-known/oauth-authorization-server" | jq -r .issuer)"
+          test "$issuer" = "$BASE"
+          resource="$(curl --fail --silent --max-time 20 "$BASE/.well-known/oauth-protected-resource" | jq -r .resource)"
+          test "$resource" = "$BASE/api/mcp"
+
+          # Both metadata paths, because some clients build the suffixed form
+          # themselves and never read the WWW-Authenticate header. A 404 here is
+          # a connection failure whose only symptom is "could not discover".
+          curl --fail --silent --show-error --max-time 20 \
+            "$BASE/.well-known/oauth-protected-resource/api/mcp" > /dev/null
+
       - name: Check billing configuration and auth boundaries
         run: |
           set -euo pipefail
-          test "$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 20 --request POST https://usesyla.app/api/billing/portal)" = "401"
-          test "$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 20 --request POST --header 'Content-Type: application/json' --data '{"plan":"monthly"}' https://usesyla.app/api/billing/checkout)" = "401"
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 20 --request POST "$BASE/api/billing/portal")" = "401"
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 20 --request POST --header 'Content-Type: application/json' --data '{"plan":"monthly"}' "$BASE/api/billing/checkout")" = "401"
+
+          # Stripe signs its webhooks. An unsigned body must be refused, because
+          # the day this returns 200 anyone can grant themselves Pro.
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 20 --request POST --header 'Content-Type: application/json' --data '{}' "$BASE/api/billing/webhook")" = "400"
+
+      - name: Check maintenance and error hygiene
+        run: |
+          set -euo pipefail
+
+          # The cron endpoint must not be reachable without its secret. This is
+          # the one route that can make several hundred Stripe calls and delete
+          # storage objects, and it is guarded by a shared secret rather than a
+          # session, so it is worth checking from outside every fifteen minutes.
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 20 "$BASE/api/cron/daily")" = "404"
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 20 --header 'Authorization: Bearer not-the-secret' "$BASE/api/cron/daily")" = "404"
+
+          # A failing route must return a code and a correlation id and nothing
+          # else. Asserted against a real failure rather than trusted: an
+          # unauthenticated ingest is the cheapest one to provoke.
+          body="$(curl --silent --max-time 20 --request POST --header 'Content-Type: application/json' --data '{}' "$BASE/api/ingest")"
+          test "$(echo "$body" | jq -r .error)" = "invalid_device"
+          # `detail` is development-only. Seeing it here means the deployment is
+          # not running as production, which is a much larger problem than a leak.
+          test "$(echo "$body" | jq 'has("detail")')" = "false"

@@ -68,8 +68,48 @@ cancellation path.
 - Server release checks: `apps/web/preflight/run.mts`
 - Retrieval quality: `pnpm --filter web eval:all`
 - Spend and limit controls: `pnpm --filter web eval:spend`, `eval:rate-limit`
+- Maintenance jobs: `pnpm --filter web eval:maintenance`
 - Stripe webhook delivery: Stripe Dashboard, Developers, Webhooks
 - Customer support: `founder@usesyla.app`
+
+## When a student reports a problem
+
+Ask them for the **request id**. Every failed request returns one:
+
+```json
+{ "error": "ingest_failed", "requestId": "9f2c41aa" }
+```
+
+Search the Vercel logs for that id and the exact failure is one line, with the
+stack, the route, the account, and a stable `code`. Logs are structured JSON on
+fixed keys, so `code:"embed_failed"` is a filter rather than a grep over prose.
+If `SENTRY_DSN` is set the same events are there too, grouped by `code`.
+
+Responses never carry the underlying error in production. That is deliberate:
+raw Postgres text names columns and constraints, and a caller has no use for it.
+The one exception is a file that failed to parse, where the message describes
+the student's own document and is worth showing them.
+
+## Daily maintenance
+
+`/api/cron/daily` runs at 09:17 UTC, scheduled in `vercel.json` and
+authenticated by `CRON_SECRET`. It refuses everything if that variable is
+missing, so an unconfigured deployment runs no maintenance rather than running
+it unguarded. Three jobs, each independent so one failure cannot stop the rest:
+
+| job | what it fixes |
+|---|---|
+| Billing reconciliation | Entitlement only moves when a webhook succeeds. Once Stripe exhausts its retries an account is silently on the wrong tier forever. |
+| Prune expired | Authorization codes, access tokens, pairing codes and spent rate-limit buckets were checked for expiry and then kept indefinitely. |
+| Orphaned objects | Bytes uploaded through a signed URL whose `/process` call never arrived, which nothing references and we still pay for. |
+
+Run it by hand with `curl -H "Authorization: Bearer $CRON_SECRET"`. The response
+says what every job did, including whether it hit its per-run bound, so a run
+that quietly stopped covering everything is visible rather than merely green.
+
+**A billing correction is not good news.** Each one is reported as
+`billing_drift_corrected` and means a webhook was lost. One is noise; a pattern
+means something is wrong with delivery, and Stripe's dashboard has the failures.
 
 ## Spend controls
 
