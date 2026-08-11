@@ -69,7 +69,7 @@ chrome.runtime.onStartup.addListener(() => {
   void refreshChangeBadge();
 });
 
-function badge(text, color = "#061a3b") {
+function badge(text, color = "#5b5bd6") {
   chrome.action.setBadgeText({ text });
   if (text) chrome.action.setBadgeBackgroundColor({ color });
 }
@@ -265,9 +265,11 @@ async function backgroundSync({ force = false } = {}) {
     return;
   }
 
-  badge("...", "#061a3b");
+  badge("...", "#5b5bd6");
   try {
     const summary = await globalThis.sylaRunSync({
+      // The alarm, so the plan's cadence floor applies.
+      trigger: "scheduled",
       token: liveDevice.token,
       selected: selectedCourses,
       origin,

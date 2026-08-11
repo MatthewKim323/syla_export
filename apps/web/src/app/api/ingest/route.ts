@@ -159,10 +159,45 @@ export async function POST(request: NextRequest) {
 
   const { data: existingCourse } = await admin
     .from("courses")
-    .select("id")
+    .select("id, last_synced_at")
     .eq("user_id", userId)
     .eq("canvas_course_id", payload.course.canvasCourseId)
     .maybeSingle();
+
+  /*
+   * The cadence a plan actually buys.
+   *
+   * `minSyncIntervalMinutes` lived only in `apps/extension/background.js`,
+   * which is code a student can open and edit, so Pro's hourly sync and free's
+   * twice-daily one were a suggestion rather than a difference. Enforced here
+   * it is a fact about the service.
+   *
+   * Scheduled syncs only. A student pressing the button is not a background
+   * sync and must never be told to come back in twelve hours: that would not
+   * read as a plan limit, it would read as a broken button, and the honest
+   * bounds on a manual sync are the rate limiter and the spend ceiling.
+   *
+   * 409 rather than 429, and it names when the next one is due. This is not
+   * "you are going too fast", it is "there is nothing to do yet", and the
+   * extension can go back to sleep with an exact time rather than a backoff.
+   */
+  if (payload.trigger === "scheduled" && existingCourse?.last_synced_at) {
+    const floorMs = limits.minSyncIntervalMinutes * 60_000;
+    const elapsed = Date.now() - new Date(existingCourse.last_synced_at as string).getTime();
+    if (elapsed < floorMs) {
+      const nextDueAt = new Date(
+        new Date(existingCourse.last_synced_at as string).getTime() + floorMs
+      ).toISOString();
+      return refuse("sync_not_due", 409, {
+        headers: DEVICE_CORS,
+        publicFields: {
+          tier,
+          minSyncIntervalMinutes: limits.minSyncIntervalMinutes,
+          nextDueAt,
+        },
+      });
+    }
+  }
 
   if (!existingCourse) {
     const { count } = await admin

@@ -556,6 +556,8 @@ el.run.addEventListener("click", async () => {
     // The engine is shared with the service worker. Everything below is
     // rendering: one implementation of the sync itself, two ways of showing it.
     const summary = await globalThis.sylaRunSync({
+      // Somebody is watching this happen. Never subject to the cadence floor.
+      trigger: "manual",
       token: device.token,
       selected,
       tabId: tab.id,

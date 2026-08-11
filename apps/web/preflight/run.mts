@@ -264,6 +264,45 @@ async function main() {
   check("course stored", Boolean(course?.id));
   const courseId = course?.id as string;
 
+  /*
+   * The cadence floor, from both sides.
+   *
+   * The floor used to live only in the extension's service worker, which is
+   * code a student can edit, so Pro's hourly sync and free's twice-daily one
+   * were a suggestion. The account above is Pro, so its floor is sixty minutes
+   * and the course was synced seconds ago.
+   *
+   * Both directions are checked because getting either one wrong is a bug that
+   * looks like the other one working: a floor that never fires is the old
+   * behaviour, and a floor that catches the button is a broken button.
+   */
+  const reIngest = async (trigger: "scheduled" | "manual") =>
+    fetch(`${BASE}/api/ingest`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${deviceToken}` },
+      body: JSON.stringify({ ...payload, trigger }),
+    });
+
+  const tooSoon = await reIngest("scheduled");
+  const tooSoonBody = await tooSoon.json().catch(() => ({}));
+  check(
+    "a scheduled re-sync inside the plan's interval is refused",
+    tooSoon.status === 409 && tooSoonBody.error === "sync_not_due",
+    `HTTP ${tooSoon.status} ${tooSoonBody.error ?? ""}`
+  );
+  check(
+    "and is told when the next one is due, so it can sleep exactly that long",
+    typeof tooSoonBody.nextDueAt === "string" && new Date(tooSoonBody.nextDueAt) > new Date(),
+    String(tooSoonBody.nextDueAt)
+  );
+
+  const byHand = await reIngest("manual");
+  check(
+    "but pressing the button still works",
+    byHand.status === 200,
+    `HTTP ${byHand.status}`
+  );
+
   const count = async (table: string) => {
     const { count: n } = await admin.from(table).select("id", { count: "exact", head: true }).eq("user_id", userId);
     return n ?? 0;

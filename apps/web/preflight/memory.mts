@@ -97,7 +97,7 @@ try {
     // still rides along with whatever the rest of the query matches: on the
     // real corpus "regression assumptions <marker>" returned three good hits.
     { query: `how to bake sourdough bread ${MARK}`, limit: 3 },
-    { userId }
+    { userId, tier: "pro" }
   )) as { passages: unknown[] };
   check("the search itself still works", Array.isArray(result.passages));
 
@@ -132,7 +132,7 @@ try {
   }
 
   // --- 3b. and a question the corpus can answer records the score ----------
-  await search.handler({ query: CLEAN, limit: 3 }, { userId });
+  await search.handler({ query: CLEAN, limit: 3 }, { userId, tier: "pro" });
   await new Promise((r) => setTimeout(r, 2500));
   const { data: good } = await admin
     .from("study_signals")
@@ -156,7 +156,7 @@ try {
   // --- 4. recall speaks in observations ------------------------------------
   const recall = TOOLS.find((t) => t.name === "recall_study_context")!;
   check("the recall tool is registered", !!recall);
-  const context = (await recall.handler({}, { userId })) as {
+  const context = (await recall.handler({}, { userId, tier: "pro" })) as {
     summary: string | null;
     focuses: { observation: string }[];
     gaps: unknown[];

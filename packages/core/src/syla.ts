@@ -108,6 +108,25 @@ export const IngestPayload = z.object({
   pages: z.array(SylaPage).default([]),
   /** Non-fatal problems worth surfacing in the dashboard rather than swallowing. */
   warnings: z.array(z.string()).default([]),
+  /**
+   * Why this sync is happening.
+   *
+   * `scheduled` is the background alarm; `manual` is a student pressing the
+   * button. The tier's `minSyncIntervalMinutes` floor applies only to the
+   * first, because a floor on the second would mean a free student who clicks
+   * Sync now is told to come back in twelve hours, which is not a plan
+   * difference, it is a broken button.
+   *
+   * Defaults to `manual`, so an older extension that does not send it keeps
+   * working exactly as it does today rather than being throttled by a field it
+   * has never heard of.
+   *
+   * A modified extension can obviously claim `manual` forever. That is fine and
+   * expected: this field expresses a product cadence, not a security boundary.
+   * What actually bounds a lying client is the ingest rate limit and the spend
+   * ceiling, both of which it cannot talk its way past.
+   */
+  trigger: z.enum(["scheduled", "manual"]).default("manual"),
 });
 export type IngestPayload = z.infer<typeof IngestPayload>;
 

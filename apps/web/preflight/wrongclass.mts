@@ -78,21 +78,21 @@ try {
   // The quiet course holds three artifacts, two of them large textbooks. It has no
   // answer to an economics question and should say so.
   await setActive(quiet.id as string);
-  const wrong = (await search.handler({ query: "substitution effect" }, { userId })) as Result;
+  const wrong = (await search.handler({ query: "substitution effect" }, { userId, tier: "pro" })) as Result;
   check("a scoped search that finds nothing good says where the material is", !!wrong.wrongCourse, wrong.wrongCourse ? "" : "silent");
   check("and names the course that actually has it", !!wrong.wrongCourse?.includes(ANSWERING_COURSE.split(" ")[0]), wrong.wrongCourse?.slice(0, 80) ?? "");
   check("without silently widening the scope", wrong.scope.includes(QUIET_COURSE), wrong.scope);
 
   // --- 2. restraint: a class that does answer gets no hint ------------------
-  const right = (await search.handler({ query: "linear regression" }, { userId })) as Result;
+  const right = (await search.handler({ query: "linear regression" }, { userId, tier: "pro" })) as Result;
   check("a class that can answer gets no hint", !right.wrongCourse, right.wrongCourse?.slice(0, 60) ?? "");
 
   await setActive(answering.id as string);
-  const econOk = (await search.handler({ query: "substitution effect" }, { userId })) as Result;
+  const econOk = (await search.handler({ query: "substitution effect" }, { userId, tier: "pro" })) as Result;
   check("nor does the right class for the same question", !econOk.wrongCourse, econOk.wrongCourse?.slice(0, 60) ?? "");
 
   // --- 3. restraint: nobody has the answer, so nobody is the wrong class ----
-  const nowhere = (await search.handler({ query: "how to bake sourdough bread" }, { userId })) as Result;
+  const nowhere = (await search.handler({ query: "how to bake sourdough bread" }, { userId, tier: "pro" })) as Result;
   check("a question no course covers produces no hint", !nowhere.wrongCourse, nowhere.wrongCourse?.slice(0, 60) ?? "");
 
   // --- 4. an explicitly named course is an instruction, not a preference ----
@@ -100,7 +100,7 @@ try {
   // guessing that is different from reminding them about a stale panel.
   const named = (await search.handler(
     { query: "substitution effect", course: QUIET_COURSE },
-    { userId }
+    { userId, tier: "pro" }
   )) as Result;
   check("naming a course in the question suppresses the hint", !named.wrongCourse, named.wrongCourse?.slice(0, 60) ?? "");
   check("and still scopes to it", named.scope.includes(QUIET_COURSE), named.scope);

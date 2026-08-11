@@ -43,7 +43,7 @@ try {
   // --- 1. a real search through the real tool leaves a faithful trace -------
   const search = TOOLS.find((t) => t.name === "search_course_materials")!;
   const query = `interaction term ${MARK}`;
-  const result = (await search.handler({ query, limit: 3 }, { userId })) as {
+  const result = (await search.handler({ query, limit: 3 }, { userId, tier: "pro" })) as {
     passages: { citation: { artifactId: string; artifact: string } }[];
   };
 

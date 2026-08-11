@@ -420,7 +420,7 @@ async function sylaIndexPending({ token, on }) {
  * alarm with nobody watching. Every failure is reported through `on` as it
  * happens and again in the summary.
  */
-async function sylaRunSync({ token, selected, tabId, origin, on = () => {} }) {
+async function sylaRunSync({ token, selected, tabId, origin, trigger = "manual", on = () => {} }) {
   const summary = { synced: 0, total: 0, errors: [], user: null };
 
   on({ type: "status", text: "Reading your courses from Canvas..." });
@@ -449,7 +449,10 @@ async function sylaRunSync({ token, selected, tabId, origin, on = () => {} }) {
       const res = await fetch(`${globalThis.SYLA_API}/api/ingest`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify(payload),
+        // The server applies the plan's sync-interval floor to scheduled runs
+        // and never to a person pressing the button, so it has to be told which
+        // this is. See packages/core/src/syla.ts.
+        body: JSON.stringify({ ...payload, trigger }),
       });
       const body = await res.json();
       on({ type: "course", label, ok: res.ok, body, payload });
@@ -466,6 +469,13 @@ async function sylaRunSync({ token, selected, tabId, origin, on = () => {} }) {
         if (origin && body.needHeads?.length) {
           await sylaProfileDatasets({ origin, token, label, needHeads: body.needHeads, on });
         }
+      } else if (res.status === 409 && body.error === "sync_not_due") {
+        // Not a failure. The background alarm woke early, or a second browser
+        // already synced this course, and the server is saying there is nothing
+        // to do yet. Counting it as an error would put a red line on the
+        // dashboard for the product working exactly as the plan describes.
+        summary.skipped = (summary.skipped ?? 0) + 1;
+        summary.nextDueAt = body.nextDueAt ?? summary.nextDueAt;
       } else {
         summary.errors.push(`${label}: ${body.error ?? res.status}`);
       }
