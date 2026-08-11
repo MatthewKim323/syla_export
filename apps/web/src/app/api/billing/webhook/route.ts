@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type Stripe from "stripe";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { fail } from "@/lib/errors";
+import { report } from "@/lib/observe";
 import { entitlesPro, planForPriceId, stripe, toStatus } from "@/lib/stripe";
 
 export const runtime = "nodejs";
@@ -83,11 +85,39 @@ export async function POST(request: NextRequest) {
   }
 
   const admin = createAdminClient();
-  const { count } = await admin
+
+  /*
+   * Claim the event before handling it, not after.
+   *
+   * This counted `billing_events`, then processed, then inserted. Two
+   * deliveries of the same event arriving together both passed the count, both
+   * ran the handler, and the loser's insert hit a unique violation that was
+   * swallowed. Stripe retries on any non-2xx and delivers at least once, so
+   * concurrent duplicates are a normal Tuesday rather than a thought
+   * experiment.
+   *
+   * It happened to be harmless: `applySubscription` writes a fixed patch, so
+   * running it twice lands the same rows. That is luck, not design, and it
+   * stops being true the first time a handler here does anything incremental,
+   * sends an email, or issues a refund. The insert is the lock, so exactly one
+   * delivery can win it.
+   *
+   * A duplicate returns 200. Telling Stripe an event failed because it already
+   * succeeded would earn a retry of work that is already done.
+   */
+  const { error: claimError } = await admin
     .from("billing_events")
-    .select("id", { count: "exact", head: true })
-    .eq("id", event.id);
-  if ((count ?? 0) > 0) return NextResponse.json({ received: true, replay: true });
+    .insert({ id: event.id, event_type: event.type });
+
+  if (claimError) {
+    // 23505 is unique_violation: another delivery of this exact event id got
+    // here first. Anything else is a real database problem and Stripe should
+    // retry, because we have not handled the event and have not recorded it.
+    if (claimError.code === "23505") {
+      return NextResponse.json({ received: true, replay: true });
+    }
+    return fail("billing_claim_failed", 500, claimError, { extra: { eventType: event.type } });
+  }
 
   let userId: string | null = null;
   try {
@@ -117,15 +147,36 @@ export async function POST(request: NextRequest) {
         break;
     }
 
-    const { error } = await admin.from("billing_events").insert({
-      id: event.id,
-      event_type: event.type,
-      user_id: userId,
-    });
-    if (error && error.code !== "23505") throw error;
+    // The row already exists; this only attaches which account it resolved to,
+    // which is what makes the table useful for answering "what happened to this
+    // student's subscription" later.
+    if (userId) {
+      await admin.from("billing_events").update({ user_id: userId }).eq("id", event.id);
+    }
   } catch (error) {
-    console.error("[billing] webhook failed", event.type, error);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    /*
+     * Release the claim, or the retry can never succeed.
+     *
+     * Claiming before handling is what makes this exactly-once, and it creates
+     * exactly one new way to be wrong: a handler that throws has already
+     * written the row that says "handled". Stripe retries, the retry hits the
+     * unique violation, returns 200, and the event is silently dropped forever
+     * having never been applied. That is a worse failure than the race this
+     * replaced, because it is permanent and completely invisible.
+     *
+     * So the claim is released on the way out and the 500 stands, which puts
+     * the event back into Stripe's retry schedule where it belongs.
+     */
+    await admin
+      .from("billing_events")
+      .delete()
+      .eq("id", event.id)
+      .then(
+        () => undefined,
+        (e) => report(e, { code: "billing_claim_release_failed", extra: { eventId: event.id } })
+      );
+
+    return fail("billing_webhook_failed", 500, error, { extra: { eventType: event.type } });
   }
 
   return NextResponse.json({ received: true });
