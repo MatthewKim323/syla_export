@@ -3,6 +3,7 @@ import { limitsFor, type Tier } from "@syla/core";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authenticateDevice, DEVICE_CORS, enforceDeviceLimit } from "@/lib/device-auth";
 import { cleanSourcePrefs } from "@/lib/source-prefs";
+import { fail } from "@/lib/errors";
 
 /**
  * Account and entitlement for a signed-in extension.
@@ -131,10 +132,10 @@ export async function DELETE(request: NextRequest) {
     .eq("user_id", identity.userId);
 
   if (error) {
-    return NextResponse.json(
-      { error: "could_not_revoke", detail: error.message },
-      { status: 500, headers: DEVICE_CORS }
-    );
+    return fail("could_not_revoke", 500, error, {
+      headers: DEVICE_CORS,
+      userId: identity.userId,
+    });
   }
   return NextResponse.json({ revoked: true }, { headers: DEVICE_CORS });
 }

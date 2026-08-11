@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { fail } from "@/lib/errors";
 
 /**
  * Delete a course and everything derived from it.
@@ -60,10 +61,7 @@ export async function DELETE(
     // privacy problem the student cannot see or fix.
     const { error } = await admin.storage.from("artifacts").remove(keys);
     if (error) {
-      return NextResponse.json(
-        { error: "storage_delete_failed", detail: error.message },
-        { status: 500 }
-      );
+      return fail("storage_delete_failed", 500, error, { userId: account.id as string });
     }
   }
 
@@ -74,7 +72,7 @@ export async function DELETE(
     .eq("user_id", account.id);
 
   if (error) {
-    return NextResponse.json({ error: "delete_failed", detail: error.message }, { status: 500 });
+    return fail("delete_failed", 500, error, { userId: account.id as string });
   }
 
   return NextResponse.json({ deleted: true, filesRemoved: keys.length });

@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { fail } from "@/lib/errors";
 
 /**
  * Disconnect an assistant.
@@ -44,7 +45,7 @@ export async function DELETE(
     .select("id");
 
   if (error) {
-    return NextResponse.json({ error: "could_not_revoke", detail: error.message }, { status: 500 });
+    return fail("could_not_revoke", 500, error, { userId: row.id as string });
   }
   return NextResponse.json({ revoked: data?.length ?? 0 });
 }

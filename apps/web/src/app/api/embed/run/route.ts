@@ -5,6 +5,7 @@ import { authenticateDevice, DEVICE_CORS } from "@/lib/device-auth";
 import { consume } from "@/lib/rate-limit";
 import { embedBatch, toVectorLiteral } from "@/lib/embed";
 import { checkSpend, invalidateSpend, recordUsage } from "@/lib/usage";
+import { fail } from "@/lib/errors";
 
 /**
  * Index whatever is still pending for this user, a bounded slice at a time.
@@ -132,10 +133,9 @@ export async function POST(request: NextRequest) {
     try {
       result = await embedBatch(pending.map((c) => c.text));
     } catch (e) {
-      return NextResponse.json(
-        { error: "embed_failed", detail: (e as Error).message },
-        { status: 502, headers: DEVICE_CORS }
-      );
+      // 502, because the provider failed rather than the request being wrong.
+      // The message is a whole OpenAI response body and belongs in the log.
+      return fail("embed_failed", 502, e, { headers: DEVICE_CORS, userId });
     }
 
     tokens = result.promptTokens;

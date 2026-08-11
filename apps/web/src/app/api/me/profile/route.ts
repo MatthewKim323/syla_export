@@ -3,6 +3,7 @@ import { z } from "zod";
 import { AcademicCalendar } from "@syla/core";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { refuse } from "@/lib/errors";
 
 const ProfileInput = z.object({
   institution: z.string().trim().min(2).max(120),
@@ -20,10 +21,9 @@ export async function PATCH(request: NextRequest) {
 
   const parsed = ProfileInput.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json(
-      { error: "invalid_profile", detail: parsed.error.issues.slice(0, 3) },
-      { status: 400 }
-    );
+    return refuse("invalid_profile", 400, {
+      publicFields: { issues: parsed.error.issues.slice(0, 3) },
+    });
   }
 
   const directoryInstitution = parsed.data.institutionUnitId

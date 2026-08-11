@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { fail } from "@/lib/errors";
 
 /**
  * Disconnect a browser from the Syla site.
@@ -57,7 +58,7 @@ export async function DELETE(_request: NextRequest, context: { params: Promise<{
     .select("id");
 
   if (error) {
-    return NextResponse.json({ error: "could_not_revoke", detail: error.message }, { status: 500 });
+    return fail("could_not_revoke", 500, error, { userId: account.id as string });
   }
   if (!data?.length) {
     return NextResponse.json({ error: "device_not_found" }, { status: 404 });

@@ -4,6 +4,7 @@ import { maxFileBytes, type Tier } from "@syla/core";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authenticateDevice, DEVICE_CORS, enforceDeviceLimit } from "@/lib/device-auth";
 import { processArtifact } from "@/lib/artifact-process";
+import { fail } from "@/lib/errors";
 
 /**
  * Parse a file the extension has already uploaded to storage.
@@ -53,10 +54,12 @@ export async function POST(request: NextRequest) {
     .download(storageKey);
 
   if (downloadError || !blob) {
-    return NextResponse.json(
-      { error: "not_uploaded", detail: downloadError?.message ?? "no object" },
-      { status: 409, headers: DEVICE_CORS }
-    );
+    // 409 rather than 500: the object genuinely may not be there yet, which is
+    // a client sequencing problem rather than ours.
+    return fail("not_uploaded", 409, downloadError ?? new Error("no object at key"), {
+      headers: DEVICE_CORS,
+      userId,
+    });
   }
 
   const bytes = new Uint8Array(await blob.arrayBuffer());

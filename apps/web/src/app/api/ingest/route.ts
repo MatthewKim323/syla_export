@@ -14,6 +14,7 @@ import { authenticateDevice, DEVICE_CORS } from "@/lib/device-auth";
 import { consume } from "@/lib/rate-limit";
 import { creationChanges, diffRecord, htmlToText, recordChanges, type Change } from "@/lib/ingest";
 import { cleanSourcePrefs } from "@/lib/source-prefs";
+import { fail, refuse } from "@/lib/errors";
 
 /**
  * Receive one course's worth of Canvas data from the extension.
@@ -66,10 +67,12 @@ export async function POST(request: NextRequest) {
 
   const parsed = IngestPayload.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json(
-      { error: "invalid_payload", detail: parsed.error.issues.slice(0, 5) },
-      { status: 400, headers: DEVICE_CORS }
-    );
+    // The issues describe the payload the caller just sent, not our internals,
+    // and the extension needs them to be fixable. Deliberate, via publicFields.
+    return refuse("invalid_payload", 400, {
+      headers: DEVICE_CORS,
+      publicFields: { issues: parsed.error.issues.slice(0, 5) },
+    });
   }
   const payload = parsed.data;
 
@@ -592,6 +595,6 @@ export async function POST(request: NextRequest) {
       .eq("canvas_course_id", payload.course.canvasCourseId)
       .then(() => undefined, () => undefined);
 
-    return NextResponse.json({ error: "ingest_failed", detail: message }, { status: 500, headers: DEVICE_CORS });
+    return fail("ingest_failed", 500, e, { headers: DEVICE_CORS, userId });
   }
 }

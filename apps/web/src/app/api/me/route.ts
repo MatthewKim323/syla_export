@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { limitsFor, type Tier } from "@syla/core";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { fail } from "@/lib/errors";
 
 /** Account, entitlement, and usage. Drives the dashboard and the authorize screen. */
 export async function GET() {
@@ -102,20 +103,14 @@ export async function DELETE(request: NextRequest) {
       .from("artifacts")
       .list(userId, { limit: 100, offset: 0 });
     if (error) {
-      return NextResponse.json(
-        { error: "storage_cleanup_failed", detail: error.message },
-        { status: 500 }
-      );
+      return fail("storage_cleanup_failed", 500, error, { userId });
     }
     if (!files?.length) break;
     const { error: rmError } = await admin.storage
       .from("artifacts")
       .remove(files.map((f) => `${userId}/${f.name}`));
     if (rmError) {
-      return NextResponse.json(
-        { error: "storage_cleanup_failed", detail: rmError.message },
-        { status: 500 }
-      );
+      return fail("storage_cleanup_failed", 500, rmError, { userId });
     }
     removedObjects += files.length;
     // Offset stays at 0 on purpose: the previous page has just been deleted, so
@@ -125,10 +120,7 @@ export async function DELETE(request: NextRequest) {
 
   const { error: deleteError } = await admin.from("users").delete().eq("id", userId);
   if (deleteError) {
-    return NextResponse.json(
-      { error: "could_not_delete", detail: deleteError.message },
-      { status: 500 }
-    );
+    return fail("could_not_delete", 500, deleteError, { userId });
   }
 
   // Failing here leaves an auth user with no application data: they can sign in

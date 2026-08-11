@@ -12,6 +12,8 @@ import {
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authenticateDevice, DEVICE_CORS, enforceDeviceLimit } from "@/lib/device-auth";
 import { parseArtifact } from "@/lib/parse";
+import { fail } from "@/lib/errors";
+import { report } from "@/lib/observe";
 
 /**
  * Receive one file's bytes from the extension, store, parse, and chunk it.
@@ -131,10 +133,7 @@ export async function POST(request: NextRequest) {
       .from("artifacts")
       .update({ parse_status: "failed", parse_error: `upload: ${uploadError.message}` })
       .eq("id", artifactId);
-    return NextResponse.json(
-      { error: "upload_failed", detail: uploadError.message },
-      { status: 500, headers: DEVICE_CORS }
-    );
+    return fail("upload_failed", 500, uploadError, { headers: DEVICE_CORS, userId });
   }
 
   // --- parse -------------------------------------------------------------
@@ -152,6 +151,23 @@ export async function POST(request: NextRequest) {
         parse_error: (e as Error).message,
       })
       .eq("id", artifactId);
+    /*
+     * The one place a raw message still reaches the client, deliberately.
+     *
+     * Everything else in this file now returns a code and a request id, because
+     * a Postgres constraint name or an OpenAI response body describes Syla and
+     * the caller has no use for it. This message describes the student's own
+     * file: "Invalid PDF structure" or "password protected" is a true and
+     * actionable thing to tell the person who just uploaded it, and the
+     * extension shows it verbatim on the file's row.
+     *
+     * Reported as well as returned, because a spike in parse failures is a
+     * corpus problem we would otherwise only hear about from whoever gave up.
+     * Not an HTTP error: one unreadable file is a normal outcome of a sync that
+     * otherwise worked, so the status is 200 and the artifact row carries the
+     * reason for /health.
+     */
+    report(e, { code: "artifact_parse_failed", route: "artifacts/upload", userId }, "warning");
     return NextResponse.json(
       { status: "parse_failed", detail: (e as Error).message },
       { headers: DEVICE_CORS }
@@ -223,10 +239,7 @@ export async function POST(request: NextRequest) {
         .from("artifacts")
         .update({ parse_status: "failed", parse_error: `chunks: ${chunkError.message}` })
         .eq("id", artifactId);
-      return NextResponse.json(
-        { error: "chunk_failed", detail: chunkError.message },
-        { status: 500, headers: DEVICE_CORS }
-      );
+      return fail("chunk_failed", 500, chunkError, { headers: DEVICE_CORS, userId });
     }
   }
 

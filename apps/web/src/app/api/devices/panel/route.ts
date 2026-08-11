@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authenticateDevice, DEVICE_CORS, enforceDeviceLimit } from "@/lib/device-auth";
 import { loadChangeDigest } from "@/lib/changes";
+import { fail } from "@/lib/errors";
 
 /**
  * Everything the in-page panel needs, in one round trip.
@@ -265,10 +266,7 @@ export async function PUT(request: NextRequest) {
 
   const { error } = await admin.from("users").update(patch).eq("id", userId);
   if (error) {
-    return NextResponse.json(
-      { error: "could_not_update", detail: error.message },
-      { status: 500, headers: DEVICE_CORS }
-    );
+    return fail("could_not_update", 500, error, { headers: DEVICE_CORS, userId });
   }
   return NextResponse.json({ ok: true }, { headers: DEVICE_CORS });
 }

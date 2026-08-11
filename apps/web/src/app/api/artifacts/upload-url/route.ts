@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { maxFileBytes, type Tier } from "@syla/core";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authenticateDevice, DEVICE_CORS, enforceDeviceLimit } from "@/lib/device-auth";
+import { fail } from "@/lib/errors";
 
 /**
  * Hand the extension a signed URL so it can upload straight to storage.
@@ -81,10 +82,10 @@ export async function POST(request: NextRequest) {
     .createSignedUploadUrl(storageKey, { upsert: true });
 
   if (error || !signed) {
-    return NextResponse.json(
-      { error: "could_not_sign", detail: error?.message ?? "no url" },
-      { status: 500, headers: DEVICE_CORS }
-    );
+    return fail("could_not_sign", 500, error ?? new Error("no signed url returned"), {
+      headers: DEVICE_CORS,
+      userId,
+    });
   }
 
   return NextResponse.json(
