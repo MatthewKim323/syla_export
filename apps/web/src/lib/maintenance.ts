@@ -1,5 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { MAX_INDEXABLE_PAGES } from "@syla/core";
 import { entitlesPro, planForPriceId, stripe, toStatus, billingConfigured } from "@/lib/stripe";
 import { report } from "@/lib/observe";
 
@@ -160,6 +161,64 @@ export async function pruneExpired(): Promise<JobResult> {
   }
 
   return { ok, deleted };
+}
+
+/**
+ * Un-index anything that should never have been indexed.
+ *
+ * `MAX_INDEXABLE_PAGES` keeps books out from now on, but it is enforced at
+ * parse time and therefore only applies to files arriving after it shipped.
+ * Everything already in the index predates it, and in the measured corpus that
+ * was 721 chunks from two textbooks: 15.3% of every chunk in the database, and
+ * 405 pages of a regression textbook competing with the professor's own slides
+ * on every search.
+ *
+ * Runs on a schedule rather than as a one-off script so that changing the
+ * threshold later is a one-line edit rather than a migration plus a backfill.
+ * The artifact row survives, exactly as it does at parse time: the student can
+ * still be told the textbook exists, and none of it is searchable.
+ */
+export async function pruneUnindexable(): Promise<JobResult> {
+  const admin = createAdminClient();
+
+  const { data: books, error } = await admin
+    .from("artifacts")
+    .select("id, page_count, title")
+    .gt("page_count", MAX_INDEXABLE_PAGES)
+    .eq("parse_status", "parsed");
+
+  if (error) {
+    report(error, { code: "unindexable_read_failed" });
+    return { ok: false, error: "could not read artifacts" };
+  }
+
+  let removedChunks = 0;
+  const titles: string[] = [];
+
+  for (const book of books ?? []) {
+    const { count, error: deleteError } = await admin
+      .from("chunks")
+      .delete({ count: "exact" })
+      .eq("artifact_id", book.id);
+
+    if (deleteError) {
+      report(deleteError, { code: "unindexable_prune_failed", extra: { artifactId: book.id } });
+      continue;
+    }
+
+    await admin
+      .from("artifacts")
+      .update({
+        parse_status: "skipped",
+        parse_error: `${book.page_count} pages: kept as a reference, not searchable`,
+      })
+      .eq("id", book.id);
+
+    removedChunks += count ?? 0;
+    titles.push(String(book.title).slice(0, 60));
+  }
+
+  return { ok: true, documents: books?.length ?? 0, removedChunks, titles: titles.slice(0, 5) };
 }
 
 /**

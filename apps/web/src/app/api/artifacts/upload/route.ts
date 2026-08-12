@@ -6,6 +6,7 @@ import {
   detectMath,
   estimateTokens,
   isBoilerplateChunk,
+  isTooLongToIndex,
   maxFileBytes,
   type Tier,
 } from "@syla/core";
@@ -170,6 +171,32 @@ export async function POST(request: NextRequest) {
     report(e, { code: "artifact_parse_failed", route: "artifacts/upload", userId }, "warning");
     return NextResponse.json(
       { status: "parse_failed", detail: (e as Error).message },
+      { headers: DEVICE_CORS }
+    );
+  }
+
+  /*
+   * A book, not teaching material.
+   *
+   * Stored and catalogued so an assistant can still tell the student the course
+   * has it, and never chunked. See MAX_INDEXABLE_PAGES: the two textbooks in the
+   * measured corpus were 15.3% of the whole index, and their pages competed
+   * with the professor's own slides on every search.
+   */
+  if (isTooLongToIndex(parsed.pageCount)) {
+    await admin
+      .from("artifacts")
+      .update({
+        blob_key: storageKey,
+        content_hash: contentHash,
+        byte_size: byteSize,
+        page_count: parsed.pageCount,
+        parse_status: "skipped",
+        parse_error: `${parsed.pageCount} pages: kept as a reference, not searchable`,
+      })
+      .eq("id", artifactId);
+    return NextResponse.json(
+      { status: "too_long", pageCount: parsed.pageCount },
       { headers: DEVICE_CORS }
     );
   }

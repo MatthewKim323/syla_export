@@ -91,7 +91,8 @@ async function cachedSum(
   admin: SupabaseClient,
   key: string,
   since: string,
-  userId?: string
+  userId?: string,
+  kind?: SpendKind
 ): Promise<number> {
   const hit = spendCache.get(key);
   const now = Date.now();
@@ -99,6 +100,11 @@ async function cachedSum(
 
   let query = admin.from("usage_costs").select("cost_usd").gte("occurred_at", since);
   if (userId) query = query.eq("user_id", userId);
+  // Split by what the money was spent on. `embed` and `contextualize` build the
+  // index; `rerank` answers a question. Summing them together is what made one
+  // ceiling govern two unrelated things.
+  if (kind === "indexing") query = query.in("operation", INDEXING_OPERATIONS);
+  else if (kind === "query") query = query.not("operation", "in", `(${INDEXING_OPERATIONS.join(",")})`);
 
   const { data, error } = await query;
   if (error) {
@@ -125,6 +131,23 @@ export interface SpendDecision {
 }
 
 /**
+ * Which budget an operation draws from.
+ *
+ * Indexing and querying are metered separately because their cost shapes have
+ * nothing in common. Indexing happens once per course, is front-loaded, and is
+ * already bounded by `maxArtifactsPerCourse`. Querying recurs every month for
+ * as long as somebody subscribes and is bounded by nothing structural.
+ *
+ * Governing both with one monthly number is what forced the Pro ceiling up to
+ * $7.00 against a $7.99 price: it had to be large enough to index eight courses
+ * in a single month, which meant it also permitted that much *querying* every
+ * month forever. Twelve percent gross margin, from one variable doing two jobs.
+ */
+export type SpendKind = "indexing" | "query";
+
+const INDEXING_OPERATIONS: Operation[] = ["embed", "contextualize"];
+
+/**
  * Whether this account may spend money right now.
  *
  * Call before anything that reaches a provider. `usage_costs` has recorded
@@ -139,7 +162,8 @@ export interface SpendDecision {
 export async function checkSpend(
   admin: SupabaseClient,
   userId: string,
-  tier: Tier
+  tier: Tier,
+  kind: SpendKind = "query"
 ): Promise<SpendDecision> {
   if (paidInferenceDisabled()) return { allowed: false, reason: "disabled" };
 
@@ -149,8 +173,27 @@ export async function checkSpend(
     Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
   ).toISOString();
 
-  const cap = limitsFor(tier).monthlySpendCapUsd;
-  const spent = await cachedSum(admin, `user:${userId}:${monthStart}`, monthStart, userId);
+  const limits = limitsFor(tier);
+
+  /*
+   * Indexing is budgeted per course, not per month.
+   *
+   * A student who connects their whole term in week one must not be throttled
+   * halfway through onboarding, and the same student must not then be entitled
+   * to that much spending every month forever. So the ceiling scales with how
+   * many courses they are allowed to hold, and it is the one number that has to
+   * absorb the front-loaded cost.
+   *
+   * Querying uses the monthly ceiling, because that is the cost that actually
+   * recurs and therefore the one that decides gross margin.
+   */
+  const cap =
+    kind === "indexing"
+      ? limits.indexingCapUsdPerCourse * limits.activeCourses
+      : limits.monthlyQueryCapUsd;
+
+  const key = `user:${userId}:${kind}:${monthStart}`;
+  const spent = await cachedSum(admin, key, monthStart, userId, kind);
   if (spent >= cap) {
     return { allowed: false, reason: "account_cap", spentUsd: spent, capUsd: cap };
   }

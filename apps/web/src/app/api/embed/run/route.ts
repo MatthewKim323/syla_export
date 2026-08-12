@@ -51,7 +51,7 @@ export async function POST(request: NextRequest) {
   // matters. A hard stop rather than a degrade: there is no cheaper way to
   // produce an embedding, and half-indexing a corpus is worse than pausing it.
   const { data: spender } = await admin.from("users").select("tier").eq("id", userId).single();
-  const spend = await checkSpend(admin, userId, (spender?.tier ?? "free") as Tier);
+  const spend = await checkSpend(admin, userId, (spender?.tier ?? "free") as Tier, "indexing");
   if (!spend.allowed) {
     return NextResponse.json(
       {

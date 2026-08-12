@@ -1,6 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { fail } from "@/lib/errors";
-import { pruneExpired, reconcileBilling, sweepOrphanedObjects } from "@/lib/maintenance";
+import {
+  pruneExpired,
+  pruneUnindexable,
+  reconcileBilling,
+  sweepOrphanedObjects,
+} from "@/lib/maintenance";
 
 /**
  * Daily maintenance.
@@ -52,13 +57,15 @@ async function run(request: NextRequest) {
     const billing = await reconcileBilling();
     const pruned = await pruneExpired();
     const storage = await sweepOrphanedObjects();
+    const unindexable = await pruneUnindexable();
 
     const body = {
-      ok: billing.ok && pruned.ok && storage.ok,
+      ok: billing.ok && pruned.ok && storage.ok && unindexable.ok,
       durationMs: Date.now() - startedAt,
       billing,
       pruned,
       storage,
+      unindexable,
     };
 
     // Non-200 when any job failed, so the platform's own cron monitoring shows

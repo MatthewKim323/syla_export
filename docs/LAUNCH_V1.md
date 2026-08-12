@@ -144,29 +144,47 @@ carries the figures and `pnpm --filter web eval:economics` asserts the rules.
 ```
 per chunk    20.6 KB   (1.8 heap + 9.0 vector + 9.7 HNSW index)
 embedding    $0.048 per 1,000 chunks
+one question $0.00048  (the reranker; the query embedding is negligible)
 files        median 0.25 MB   p99 2.28 MB   max 7.3 MB   none above 10 MB
 ```
 
-|  | worst case | realistic |
-|---|---|---|
-| Free, per month | $0.50 | ~$0.05 |
-| Pro, per month | $7.18 | ~$0.06 |
-| Pro margin | **$0.81** | $7.93 |
+**Two budgets, not one.** Indexing happens once per course, is front-loaded,
+and is already bounded by `maxArtifactsPerCourse`. Querying recurs every month
+for as long as somebody subscribes and is bounded by nothing structural. One
+number cannot govern both: it has to be large enough to index a whole term,
+which then permits that much *querying* every month forever.
 
-**Break-even: 0.63% of free accounts must subscribe.** One in 159.
+That single mistake is what put Pro at a 12% gross margin.
 
-Two conclusions worth keeping, because both are counterintuitive:
+|  | index once | per month | questions/month |
+|---|---|---|---|
+| Free | $0.06 worst, $0.036 real | $0.15 worst, $0.05 real | ~310 |
+| Pro | $2.03 worst, $0.18 real | $1.10 worst, $0.06 real | ~2,080 |
+
+**Pro margin: 61% (1 month) to 74% (4 months) at the absolute ceiling, 97-98%
+realistic. Break-even is 0.63% of free accounts.**
+
+### Three conclusions worth keeping
 
 **Storage is not the expensive part.** At roughly $0.125/GB a whole student
 semester costs about 2.5 cents a month to hold. Starving the free tier's index
 to save storage costs the conversion and saves nothing, which is why free
 indexes 150 artifacts rather than 60. The wall is `activeCourses: 1`.
 
-**Pro's ceiling used to lose money.** The spend cap had been set equal to the
-$7.99 price on the reasoning that an account can at worst cost what it paid,
-which ignored the cost of holding 1.5 GB of index: $8.00 plus $0.18 was $8.18.
-It is now $7.00. The eval asserts the ceiling margin stays positive, so the next
-person to raise a cap finds out immediately rather than from an invoice.
+**Books are not teaching material.** Nothing above 150 pages is indexed, on any
+tier, because it is a quality rule rather than something you buy. The corpus
+draws the line for you: the largest real lecture is 63 pages and the smallest
+textbook 284, with nothing in between. Two textbooks were 721 chunks, 15.3% of
+the entire index, from 2 files out of 311 — and 405 pages of a regression
+textbook were competing with the professor's own slides on every search.
+Excluding them makes answers better *and* cheaper. They are catalogued, not
+deleted, so an assistant can still say the course has them.
+
+**Pro's ceiling lost money twice before this was measured.** First at $8.00
+against a $7.99 price, which ignored holding costs entirely. Then at $7.00,
+which was positive and still only 12%. Both were found by making the cost model
+executable rather than by an invoice, and the eval now asserts the recurring
+margin stays above half the price so the next cap change fails immediately.
 
 ## Spend controls
 

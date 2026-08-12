@@ -6,6 +6,7 @@ import {
   detectMath,
   estimateTokens,
   isBoilerplateChunk,
+  isTooLongToIndex,
 } from "@syla/core";
 import { parseArtifact } from "@/lib/parse";
 
@@ -33,7 +34,9 @@ export interface ArtifactRow {
 
 export type ProcessResult =
   | { status: "parsed"; pageCount: number; chunks: number; tokens: number; chunkerVersion: number }
-  | { status: "needs_ocr" | "empty"; pageCount: number }
+  // `too_long` is a book kept as a reference rather than a failure: the file is
+  // stored and catalogued, and only its pages are left out of the index.
+  | { status: "needs_ocr" | "empty" | "too_long"; pageCount: number }
   | { status: "parse_failed"; detail: string }
   | { status: "failed"; detail: string };
 
@@ -70,6 +73,34 @@ export async function processArtifact(
       })
       .eq("id", artifactId);
     return { status: "parse_failed", detail: (e as Error).message };
+  }
+
+  /*
+   * A book, not teaching material.
+   *
+   * Same treatment datasets already get, and for the same reason: the artifact
+   * row survives so an assistant can tell a student their course has Weisberg's
+   * Applied Linear Regression, and not one of its 370 pages is embedded.
+   *
+   * Both halves of the argument are real, and the second is the stronger one.
+   * The two textbooks in the measured corpus were 721 chunks, 15.3% of the
+   * whole index, from 2 files out of 311. They also put 405 pages of a
+   * regression textbook into competition with the professor's own slides on
+   * every search, and answering from the professor is the entire promise.
+   */
+  if (isTooLongToIndex(parsed.pageCount)) {
+    await admin
+      .from("artifacts")
+      .update({
+        blob_key: storageKey,
+        content_hash: contentHash,
+        byte_size: byteSize,
+        page_count: parsed.pageCount,
+        parse_status: "skipped",
+        parse_error: `${parsed.pageCount} pages: kept as a reference, not searchable`,
+      })
+      .eq("id", artifactId);
+    return { status: "too_long", pageCount: parsed.pageCount };
   }
 
   // A scanned PDF is stored and marked, not chunked. OCR is the expensive path

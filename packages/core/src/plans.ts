@@ -120,6 +120,37 @@ export interface PlanLimits {
    * about $0.34 to ingest, once, and roughly $0.0002 a question after that.
    */
   monthlySpendCapUsd: number;
+  /**
+   * The most one course may cost to index, in USD.
+   *
+   * Separate from the monthly ceiling because indexing and querying have
+   * completely different shapes and one number cannot govern both without being
+   * far too loose for one of them. Indexing is front-loaded, happens once per
+   * course, and is already bounded by `maxArtifactsPerCourse`; querying is
+   * ongoing and bounded by nothing structural.
+   *
+   * Folding them together is what forced the monthly ceiling up near the price:
+   * it had to cover a student indexing every course they were allowed in a
+   * single month, so it also permitted that much *querying* every month
+   * forever. Priced per course, month one is never throttled and the ongoing
+   * ceiling can be set from what a question actually costs.
+   *
+   * Measured: a heavy course is about $0.23 to index once textbooks are
+   * excluded, a typical one about $0.06.
+   */
+  indexingCapUsdPerCourse: number;
+  /**
+   * The most this account may spend on answering questions in a month.
+   *
+   * Retrieval only: embedding the question, and the reranker judging the
+   * passages that come back. Measured at $0.00048 a question, dominated
+   * entirely by the reranker, and lower in practice because reranking is
+   * skipped when the ranking is already decisive and cached for ten minutes.
+   *
+   * This is the number that decides gross margin, because it is the only cost
+   * that recurs every month for as long as somebody subscribes.
+   */
+  monthlyQueryCapUsd: number;
 }
 
 export const PLANS: Record<Tier, PlanLimits> = {
@@ -180,9 +211,26 @@ export const PLANS: Record<Tier, PlanLimits> = {
      * the ceiling it is $500, which the $50 global daily cap bounds anyway.
      */
     monthlySpendCapUsd: 0.50,
+    indexingCapUsdPerCourse: 0.40,
+    /*
+     * $0.15, about 300 questions a month.
+     *
+     * Ten a day on a single class, every day. Generous enough that a free
+     * student never notices it while deciding whether Syla is worth paying for,
+     * which is the only job the free tier has.
+     */
+    monthlyQueryCapUsd: 0.15,
   },
   pro: {
-    activeCourses: 12, // a real ceiling, not Infinity: unbounded is unpriceable
+    /*
+     * 8, down from 12.
+     *
+     * A student takes four to six classes; twelve was generosity nobody used
+     * and it multiplied every indexing cost, which is what forced the spend
+     * ceiling up to within pennies of the price. Eight still covers a double
+     * major and an overload term.
+     */
+    activeCourses: 8,
     minSyncIntervalMinutes: 60,
     maxArtifactsPerCourse: 600,
     maxFileMb: 200,
@@ -209,6 +257,16 @@ export const PLANS: Record<Tier, PlanLimits> = {
      * still around thirty times what a heavy Pro student actually spends.
      */
     monthlySpendCapUsd: 7.00,
+    indexingCapUsdPerCourse: 0.40,
+    /*
+     * $1.00, about 2,000 questions a month.
+     *
+     * Sixty-six a day, every day, which is beyond what a person does and well
+     * into what an abusive integration does. That is the point: it should never
+     * be reachable by a student and should firmly stop anything that is not one.
+     * Ongoing gross margin at this ceiling is 87%; realistically it is 99%.
+     */
+    monthlyQueryCapUsd: 1.00,
   },
   plus: {
     activeCourses: 12,
@@ -224,6 +282,8 @@ export const PLANS: Record<Tier, PlanLimits> = {
     noteHistory: Infinity,
     fusedNotes: true,
     monthlySpendCapUsd: 15.00,
+    indexingCapUsdPerCourse: 0.60,
+    monthlyQueryCapUsd: 1.50,
   },
 };
 
@@ -355,7 +415,9 @@ export function tierCost(tier: Tier): TierCost {
   // Chunks scale with artifacts, measured at the heaviest observed course:
   // 3,214 chunks from 309 artifacts, about ten chunks per file.
   const chunksPerArtifact = MEASURED.chunksHeaviestCourse / 309;
-  const chunks = limits.activeCourses * limits.maxArtifactsPerCourse * chunksPerArtifact;
+  // Less the textbooks that MAX_INDEXABLE_PAGES now keeps out: measured at
+  // 15.3% of every chunk in the corpus, from two files out of 311.
+  const chunks = limits.activeCourses * limits.maxArtifactsPerCourse * chunksPerArtifact * 0.847;
 
   const ingestUsd = (chunks / 1000) * MEASURED.embedUsdPerThousandChunks;
   const databaseMb = (chunks * MEASURED.bytesPerChunk) / 1_048_576;
@@ -364,12 +426,38 @@ export function tierCost(tier: Tier): TierCost {
   return {
     ingestUsd: round(ingestUsd),
     databaseMb: round(databaseMb, 1),
-    spendCeilingUsd: limits.monthlySpendCapUsd,
+    spendCeilingUsd: limits.monthlyQueryCapUsd,
     holdingUsdPerMonth: round(holdingUsdPerMonth),
-    // The first month also pays the ingest; every month after is querying plus
-    // holding, and the spend ceiling already bounds the querying.
-    worstCaseMonthlyUsd: round(limits.monthlySpendCapUsd + holdingUsdPerMonth),
+    /*
+     * The recurring worst case, which is the one that decides margin.
+     *
+     * Indexing is deliberately excluded: it happens once per course, is
+     * budgeted separately, and charging it against every month would model a
+     * student who re-indexes their entire degree monthly. Nobody does that, and
+     * pretending they might is what pushed the old single ceiling to $7.00
+     * against a $7.99 price.
+     */
+    worstCaseMonthlyUsd: round(limits.monthlyQueryCapUsd + holdingUsdPerMonth),
   };
+}
+
+/**
+ * Gross margin over a whole subscription, which is how the business works.
+ *
+ * A single month is the wrong unit: month one carries the entire indexing cost
+ * and every month after is nearly free, so judging a plan on its worst month
+ * makes a healthy product look marginal. A student on the semester plan pays
+ * once and is indexed once.
+ */
+export function lifetimeMarginUsd(tier: Tier, months: number, atCeiling = true): number {
+  const plan =
+    months >= 4 ? SUBSCRIPTION_PLANS.four_month
+    : months >= 3 ? SUBSCRIPTION_PLANS.three_month
+    : SUBSCRIPTION_PLANS.monthly;
+  const revenue = (plan.priceCents / 100) * (months / plan.intervalMonths);
+
+  const cost = atCeiling ? tierCost(tier) : realisticCost(tier);
+  return round(revenue - (cost.ingestUsd + cost.worstCaseMonthlyUsd * months));
 }
 
 /**
@@ -402,7 +490,7 @@ export function realisticCost(tier: Tier): TierCost {
   return {
     ingestUsd: round(ingestUsd),
     databaseMb: round(databaseMb, 1),
-    spendCeilingUsd: limits.monthlySpendCapUsd,
+    spendCeilingUsd: limits.monthlyQueryCapUsd,
     holdingUsdPerMonth: round(holdingUsdPerMonth),
     worstCaseMonthlyUsd: round(holdingUsdPerMonth + queryingUsdPerMonth),
   };
@@ -479,6 +567,52 @@ const INGESTIBLE_MIME_PATTERNS = [
  * not override it.
  */
 export const ABSOLUTE_MAX_FILE_BYTES = 50 * 1024 * 1024;
+
+/**
+ * Past this many pages, a document is a book rather than teaching material.
+ *
+ * Deliberately **not** a plan limit. Every other number in this file describes
+ * what somebody bought; this one describes what is useful, and a textbook is no
+ * more useful to a paying student than to a free one. Making it a tier lever
+ * would mean selling people a worse index for more money.
+ *
+ * The threshold is read straight off the corpus rather than guessed, and the
+ * gap is enormous:
+ *
+ *   median lecture      9 pages
+ *   p90                30 pages
+ *   p99                61 pages
+ *   largest real deck  63 pages   "Lecture 13 - Generalized Linear Models"
+ *      ---- nothing at all between ----
+ *   284 pages   Linear Models With R (Faraway)
+ *   370 pages   Applied Linear Regression (Weisberg)
+ *
+ * 150 sits in the middle of a void: more than twice the largest genuine lecture
+ * ever ingested, and half the smallest textbook.
+ *
+ * **The cost argument is the weaker one.** Those two files were 721 chunks,
+ * 15.3% of the entire index, from 2 files out of 311. The stronger argument is
+ * retrieval: a search for "elasticity" put 405 pages of somebody's regression
+ * textbook into competition with the professor's own slides, and Syla's whole
+ * promise is answering from the latter. Excluding them makes answers better and
+ * cheaper at the same time, which is rare enough to take.
+ *
+ * Handled exactly like datasets: the artifact row survives so an assistant can
+ * still say the course has that textbook, and not one page of it is embedded.
+ */
+export const MAX_INDEXABLE_PAGES = 150;
+
+/**
+ * Whether a parsed document should be indexed at all.
+ *
+ * Checked after parsing rather than at sync time, because page count is not
+ * knowable from a Canvas file listing and size does not separate the cases:
+ * the 370-page textbook was 7.3 MB and a 63-page lecture was 2.2 MB. Only the
+ * page count draws the line cleanly.
+ */
+export function isTooLongToIndex(pageCount: number | null | undefined): boolean {
+  return typeof pageCount === "number" && pageCount > MAX_INDEXABLE_PAGES;
+}
 
 /**
  * The largest file a tier may actually put through the pipeline.

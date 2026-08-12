@@ -15,10 +15,13 @@
  * change, re-measure and let these fail rather than adjusting them to agree.
  */
 import {
+  MAX_INDEXABLE_PAGES,
   MEASURED,
   PLANS,
   SUBSCRIPTION_PLANS,
   breakEvenConversionRate,
+  isTooLongToIndex,
+  lifetimeMarginUsd,
   proMarginUsd,
   realisticCost,
   tierCost,
@@ -33,24 +36,74 @@ const check = (what: string, ok: boolean, detail = "") => {
 
 console.log("\nUnit economics");
 
-// --- the invariant that was broken ----------------------------------------
+// --- the invariant that was broken, twice ---------------------------------
 {
+  /*
+   * The first version of this cap was $8.00 against a $7.99 price and lost
+   * money at the ceiling. The second was $7.00, which was positive and still
+   * only a 12% gross margin, because one monthly number was doing two jobs:
+   * it had to be large enough to index a whole term, so it also permitted that
+   * much querying every month forever.
+   *
+   * Splitting indexing from querying is what fixed it. These assertions are
+   * about the recurring number, because that is the one that compounds.
+   */
+  const price = SUBSCRIPTION_PLANS.monthly.priceCents / 100;
   const atCeiling = proMarginUsd("pro", true);
+
+  check("Pro makes money on a student who maxes every limit", atCeiling > 0, `$${atCeiling.toFixed(2)}`);
   check(
-    "Pro makes money even on a student who maxes every limit",
-    atCeiling > 0,
-    `$${atCeiling.toFixed(2)} margin at ceiling`
+    "and the recurring margin is a business, not a rounding error",
+    atCeiling / price >= 0.5,
+    `${((atCeiling / price) * 100).toFixed(0)}% at the ceiling`
   );
 
-  // Not merely positive. A margin of two cents is arithmetically fine and
-  // commercially meaningless, because one unmodelled cost erases it.
-  check("with a margin worth having, not a rounding error", atCeiling >= 0.5, `$${atCeiling.toFixed(2)}`);
+  // Over a whole subscription, which is the unit that actually matters: month
+  // one carries the indexing and every month after is nearly free.
+  for (const months of [1, 3, 4]) {
+    const margin = lifetimeMarginUsd("pro", months, true);
+    check(
+      `Pro is profitable at the ceiling over ${months} month${months > 1 ? "s" : ""}`,
+      margin > 0,
+      `$${margin.toFixed(2)}`
+    );
+  }
 
-  const price = SUBSCRIPTION_PLANS.monthly.priceCents / 100;
   check(
-    "and the spend ceiling leaves room for holding costs under the price",
-    PLANS.pro.monthlySpendCapUsd < price,
-    `cap $${PLANS.pro.monthlySpendCapUsd} vs $${price}`
+    "the query ceiling is a fraction of the price, not equal to it",
+    PLANS.pro.monthlyQueryCapUsd <= price * 0.25,
+    `cap $${PLANS.pro.monthlyQueryCapUsd} vs $${price}`
+  );
+
+  // Indexing is bounded separately, so it can be generous without the monthly
+  // ceiling inheriting that generosity forever.
+  check(
+    "indexing has its own budget rather than borrowing the monthly one",
+    PLANS.pro.indexingCapUsdPerCourse > 0 && PLANS.pro.indexingCapUsdPerCourse !== PLANS.pro.monthlyQueryCapUsd
+  );
+}
+
+// --- books are not teaching material --------------------------------------
+{
+  check("a lecture deck is always indexable", !isTooLongToIndex(63));
+  check("and a textbook never is", isTooLongToIndex(284) && isTooLongToIndex(370));
+  /*
+   * The threshold has to sit in the gap the corpus actually shows, not near
+   * either edge. The largest real lecture was 63 pages and the smallest
+   * textbook 284; a cut at 70 would start refusing genuine decks and one at 250
+   * would keep admitting books.
+   */
+  check(
+    "the threshold sits in the empty space between them",
+    MAX_INDEXABLE_PAGES > 63 * 1.5 && MAX_INDEXABLE_PAGES < 284 * 0.9,
+    `${MAX_INDEXABLE_PAGES} pages`
+  );
+  check("an unknown page count is indexed rather than silently dropped", !isTooLongToIndex(null) && !isTooLongToIndex(undefined));
+  // Not a plan lever: selling somebody a worse index for more money would be
+  // an odd thing to do.
+  check(
+    "and it applies to every tier equally",
+    !("maxPagesPerArtifact" in PLANS.free) && !("maxPagesPerArtifact" in PLANS.pro)
   );
 }
 
@@ -63,6 +116,11 @@ console.log("\nUnit economics");
     "a free account cannot cost more than a dollar a month, ever",
     free.worstCaseMonthlyUsd <= 1,
     `$${free.worstCaseMonthlyUsd.toFixed(3)} worst case`
+  );
+  check(
+    "and its one-off indexing is cents, not dollars",
+    free.ingestUsd < 0.25,
+    `$${free.ingestUsd.toFixed(3)} to index everything free allows`
   );
   check(
     "and a real free student costs cents",
@@ -135,7 +193,8 @@ console.log("\nUnit economics");
     "llmIntegrations",
     "changeHistoryDays",
     "notesPerMonth",
-    "monthlySpendCapUsd",
+    "monthlyQueryCapUsd",
+    "indexingCapUsdPerCourse",
   ];
   for (const axis of axes) {
     const free = PLANS.free[axis] as number;

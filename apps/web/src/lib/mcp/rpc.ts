@@ -7,6 +7,7 @@ import { consume } from "@/lib/rate-limit";
 import { checkSpend } from "@/lib/usage";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { recordActivity } from "@/lib/activity";
+import { recordStep } from "@/lib/funnel";
 
 /**
  * The MCP protocol itself, independent of how the caller authenticated.
@@ -147,7 +148,7 @@ export async function handleRpc(
     // checks an entitlement, so fetching it twice would be paying for the same
     // row on the hot path to answer the same question.
     tier = (owner?.tier ?? "free") as Tier;
-    const spend = await checkSpend(admin, grant.userId, tier);
+    const spend = await checkSpend(admin, grant.userId, tier, "query");
     if (!spend.allowed) {
       return ok(id, {
         content: [
@@ -273,15 +274,54 @@ export async function handleRpc(
         //
         // Fire-and-forget: an audit row must never cost the student latency or
         // fail the call it is describing.
+        const resultCount = countResults(result);
+
         recordActivity({
           userId: grant.userId,
           clientId: grant.clientId ?? null,
           tool: name,
           query: typeof args.query === "string" ? args.query : null,
           courseScope: typeof args.course === "string" ? args.course : "all courses",
-          resultCount: countResults(result),
+          resultCount,
           latencyMs: Date.now() - startedAt,
         });
+
+        /*
+         * Activation.
+         *
+         * The whole product, in one event: a student asked their assistant
+         * something that needed their real coursework, Syla found it, and it
+         * went back. Everything before this is setup a person tolerates.
+         *
+         * The definition is deliberately strict. Not "connected an assistant",
+         * because plenty of people connect one and never ask anything. Not "a
+         * tool was called", because a tool that returns nothing is the failure
+         * this is meant to detect. It requires results: `resultCount` greater
+         * than zero means Syla actually had the answer.
+         *
+         * `null` does not count either. `countResults` returns null when it
+         * cannot tell how many things came back, and treating "we did not
+         * measure" as success would inflate the single number used to decide
+         * whether onboarding works.
+         *
+         * `recordStep` reports whether the row was new, which is the only thing
+         * separating the aha moment from evidence of a habit. The first
+         * successful query is `activated`; any later one is `activated_again`.
+         * Recording both on the first would make every activated student look
+         * retained, which is the number most worth not lying to yourself about.
+         */
+        if (resultCount !== null && resultCount > 0) {
+          void recordStep("activated", { userId: grant.userId, props: { tool: name } }).then(
+            (wasFirst) => {
+              if (!wasFirst) {
+                return recordStep("activated_again", {
+                  userId: grant.userId,
+                  props: { tool: name },
+                });
+              }
+            }
+          );
+        }
 
         // search and fetch must be emitted exactly as OpenAI specifies:
         // structuredContent alongside a content array whose text is the raw

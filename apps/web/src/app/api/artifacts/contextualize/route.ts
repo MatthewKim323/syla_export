@@ -63,7 +63,7 @@ export async function POST(request: NextRequest) {
     ARTIFACTS_PER_RUN
   );
 
-  const spend = await checkSpend(admin, userId, tier);
+  const spend = await checkSpend(admin, userId, tier, "indexing");
   if (!spend.allowed) {
     return NextResponse.json(
       {

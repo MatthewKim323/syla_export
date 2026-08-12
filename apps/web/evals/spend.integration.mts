@@ -33,12 +33,20 @@ const check = (what: string, ok: boolean, detail = "") => {
 const email = `spend-${randomBytes(4).toString("hex")}@example.invalid`;
 let userId: string | null = null;
 
-/** Charge the account, then drop the cached sum so the next read is honest. */
-async function spend(usd: number) {
+/**
+ * Charge the account against one of the two budgets.
+ *
+ * `embed` and `contextualize` build the index; `rerank` answers a question.
+ * Which one a cost lands in is the entire subject of this file: they used to
+ * share a ceiling, which meant the number large enough to index a whole term
+ * also permitted that much querying every month forever, and Pro ran at a 12%
+ * gross margin as a result.
+ */
+async function spend(usd: number, kind: "indexing" | "query" = "indexing") {
   await admin.from("usage_costs").insert({
     user_id: userId,
-    operation: "embed",
-    model: "text-embedding-3-large",
+    operation: kind === "indexing" ? "embed" : "rerank",
+    model: kind === "indexing" ? "text-embedding-3-large" : "gpt-4.1-nano",
     input_tokens: 0,
     output_tokens: 0,
     cost_usd: usd,
@@ -58,42 +66,58 @@ try {
   if (error || !created) throw new Error(`could not create test account: ${error?.message}`);
   userId = created.id as string;
 
-  const freeCap = limitsFor("free").monthlySpendCapUsd;
-  const proCap = limitsFor("pro").monthlySpendCapUsd;
+  const freeQueryCap = limitsFor("free").monthlyQueryCapUsd;
+  const proQueryCap = limitsFor("pro").monthlyQueryCapUsd;
+  const freeIndexCap =
+    limitsFor("free").indexingCapUsdPerCourse * limitsFor("free").activeCourses;
 
   // --- a new account may spend ---------------------------------------------
   {
-    const d = await checkSpend(admin, userId, "free");
-    check("a fresh account is allowed", d.allowed === true);
-    check("and is told what its ceiling is", d.capUsd === freeCap, `${d.capUsd}`);
+    const q = await checkSpend(admin, userId, "free", "query");
+    check("a fresh account may ask questions", q.allowed === true);
+    check("and is told its query ceiling", q.capUsd === freeQueryCap, `${q.capUsd}`);
+
+    const i = await checkSpend(admin, userId, "free", "indexing");
+    check("and may index", i.allowed === true);
+    check("against a different ceiling", i.capUsd === freeIndexCap, `${i.capUsd}`);
   }
 
-  // --- under the cap --------------------------------------------------------
+  // --- the two budgets do not touch each other -----------------------------
+  /*
+   * The property the whole split exists for.
+   *
+   * Indexing a whole term must not consume the allowance for answering
+   * questions, and a heavy month of questions must not stop somebody adding a
+   * course. Sharing one number is what forced the Pro ceiling to within pennies
+   * of the price.
+   */
   {
-    await spend(freeCap / 2);
-    const d = await checkSpend(admin, userId, "free");
-    check("halfway to the cap is still allowed", d.allowed === true, `$${d.spentUsd?.toFixed(2)}`);
+    await spend(freeIndexCap, "indexing");
+
+    const i = await checkSpend(admin, userId, "free", "indexing");
+    check("filling the indexing budget refuses indexing", i.allowed === false, `$${i.spentUsd?.toFixed(3)}`);
+    check("and names which ceiling stopped it", i.reason === "account_cap", String(i.reason));
+
+    const q = await checkSpend(admin, userId, "free", "query");
+    check(
+      "but questions are unaffected, because indexing is not querying",
+      q.allowed === true,
+      `query spend $${q.spentUsd?.toFixed(3)}`
+    );
   }
 
-  // --- at the cap -----------------------------------------------------------
-  // The interesting boundary. Reaching the cap must refuse, not merely exceeding
-  // it, or the last request through is always one that should not have been.
+  // --- and the other way round ---------------------------------------------
   {
-    await spend(freeCap / 2);
-    const d = await checkSpend(admin, userId, "free");
-    check("reaching the cap refuses", d.allowed === false, `$${d.spentUsd?.toFixed(2)}`);
-    check("and names which ceiling stopped it", d.reason === "account_cap", String(d.reason));
-  }
+    await spend(freeQueryCap, "query");
 
-  // --- the tier is what decides --------------------------------------------
-  // Same spend, same account, different entitlement. This is what makes an
-  // upgrade take effect immediately rather than at the next billing period.
-  {
-    const d = await checkSpend(admin, userId, "pro");
+    const q = await checkSpend(admin, userId, "free", "query");
+    check("filling the query budget refuses questions", q.allowed === false, `$${q.spentUsd?.toFixed(3)}`);
+
+    const pro = await checkSpend(admin, userId, "pro", "query");
     check(
       "the same spend is fine on a tier with a higher ceiling",
-      d.allowed === true && d.capUsd === proCap,
-      `cap $${d.capUsd}`
+      pro.allowed === true && pro.capUsd === proQueryCap,
+      `cap $${pro.capUsd}`
     );
   }
 

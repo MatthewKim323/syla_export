@@ -13,7 +13,8 @@
  */
 import { randomBytes } from "node:crypto";
 import { createAdminClient } from "../src/lib/supabase/admin";
-import { pruneExpired, sweepOrphanedObjects } from "../src/lib/maintenance";
+import { MAX_INDEXABLE_PAGES } from "@syla/core";
+import { pruneExpired, pruneUnindexable, sweepOrphanedObjects } from "../src/lib/maintenance";
 
 const admin = createAdminClient();
 
@@ -130,6 +131,71 @@ try {
      * rule would delete a student's lecture slides mid-sync.
      */
     check("and so does a young orphan, because it may still be mid-upload", await exists(orphan));
+  }
+  // --- books get un-indexed ------------------------------------------------
+  {
+    const { data: course } = await admin
+      .from("courses")
+      .insert({ user_id: userId, name: "Books", code: "BK 101" })
+      .select("id")
+      .single();
+
+    const make = async (name: string, pages: number) => {
+      const { data } = await admin
+        .from("artifacts")
+        .insert({
+          user_id: userId,
+          course_id: course!.id,
+          canvas_id: `${name}-${tag}`,
+          kind: "other",
+          title: name,
+          page_count: pages,
+          parse_status: "parsed",
+        })
+        .select("id")
+        .single();
+      await admin.from("chunks").insert(
+        Array.from({ length: 3 }, (_, i) => ({
+          user_id: userId,
+          course_id: course!.id,
+          artifact_id: data!.id,
+          ordinal: i,
+          text: `${name} chunk ${i}`,
+          artifact_title: name,
+        }))
+      );
+      return data!.id as string;
+    };
+
+    const lecture = await make(`lecture-${tag}`, 40);
+    const textbook = await make(`textbook-${tag}`, MAX_INDEXABLE_PAGES + 100);
+
+    const result = await pruneUnindexable();
+    check("the prune reports success", result.ok === true);
+
+    const chunkCount = async (id: string) => {
+      const { count } = await admin
+        .from("chunks")
+        .select("id", { count: "exact", head: true })
+        .eq("artifact_id", id);
+      return count ?? 0;
+    };
+
+    check("a textbook's chunks are removed", (await chunkCount(textbook)) === 0);
+    /*
+     * The half that matters more. A page threshold that also swept ordinary
+     * lecture decks would quietly gut every student's index, and the symptom
+     * would be worse answers rather than an error.
+     */
+    check("a lecture deck is untouched", (await chunkCount(lecture)) === 3);
+
+    const { data: row } = await admin
+      .from("artifacts")
+      .select("parse_status")
+      .eq("id", textbook)
+      .single();
+    // Catalogued, not deleted: a student can still be told the course has it.
+    check("and the textbook itself survives as a reference", row?.parse_status === "skipped", String(row?.parse_status));
   }
 } finally {
   for (const key of objectKeys) {
