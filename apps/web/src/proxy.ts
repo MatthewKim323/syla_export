@@ -6,6 +6,7 @@ import {
   ATTRIBUTION_COOKIE,
   FUNNEL_COOKIE_OPTIONS,
   VISITOR_COOKIE,
+  encodeAttribution,
   newVisitorId,
 } from "@/lib/funnel";
 
@@ -194,10 +195,10 @@ export async function proxy(request: NextRequest) {
     if (!request.cookies.get(ATTRIBUTION_COOKIE)) {
       const attribution = attributionFrom(request.nextUrl.searchParams, pathname);
       if (attribution) {
-        funnelCookies.push({
-          name: ATTRIBUTION_COOKIE,
-          value: encodeURIComponent(JSON.stringify(attribution)),
-        });
+        // base64url, not percent-encoded JSON: `cookies.set` encodes the value
+        // itself, so hand-encoding first double-encodes it and the read side
+        // silently loses one layer. See lib/funnel.ts.
+        funnelCookies.push({ name: ATTRIBUTION_COOKIE, value: encodeAttribution(attribution) });
       }
     }
   }

@@ -146,15 +146,50 @@ export async function currentVisitorId(): Promise<string | null> {
   }
 }
 
+/**
+ * Attribution rides in the cookie as base64url, not as percent-encoded JSON.
+ *
+ * The first version wrote `encodeURIComponent(JSON.stringify(...))` and read it
+ * back with a single `decodeURIComponent`. That looked symmetrical and was not:
+ * `NextResponse.cookies.set` percent-encodes the value itself, so what actually
+ * reached the browser was encoded twice, one decode left `%7B%22ref%22...`, and
+ * `JSON.parse` threw straight into the catch below.
+ *
+ * Which meant attribution was captured perfectly, stored perfectly, and
+ * discarded on every single read. Nothing errored, the cookie was visibly
+ * present, and every visitor in the funnel would have reported as "(direct)"
+ * forever: the exact shape of bug this whole system exists to avoid, in the
+ * system itself. Caught by looking at a real Set-Cookie header from production
+ * rather than by trusting the round trip.
+ *
+ * base64url removes the ambiguity rather than fixing the arithmetic. Its
+ * alphabet is already cookie-safe, so no layer anywhere is tempted to encode
+ * it, and a double-encode would be visible as garbage instead of silently
+ * costing one decode.
+ */
+export function encodeAttribution(attribution: Attribution): string {
+  return Buffer.from(JSON.stringify(attribution), "utf8").toString("base64url");
+}
+
+export function decodeAttribution(raw: string | undefined | null): Attribution | null {
+  if (!raw) return null;
+  try {
+    const json = Buffer.from(raw, "base64url").toString("utf8");
+    const parsed = JSON.parse(json) as unknown;
+    // A cookie is client-controlled. Anything that is not an object is somebody
+    // editing it by hand, and it must not reach a `group by`.
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+    return parsed as Attribution;
+  } catch {
+    return null;
+  }
+}
+
 /** Attribution the proxy stashed on first landing, if any. */
 export async function currentAttribution(): Promise<Attribution | null> {
   try {
-    const raw = (await cookies()).get(ATTRIBUTION_COOKIE)?.value;
-    if (!raw) return null;
-    return JSON.parse(decodeURIComponent(raw)) as Attribution;
+    return decodeAttribution((await cookies()).get(ATTRIBUTION_COOKIE)?.value);
   } catch {
-    // A malformed cookie is somebody editing it by hand. Ignore rather than
-    // throw: the worst outcome is one unattributed visit.
     return null;
   }
 }

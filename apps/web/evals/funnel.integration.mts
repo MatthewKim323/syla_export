@@ -16,7 +16,13 @@
 import { randomBytes } from "node:crypto";
 import { attributionFrom } from "@syla/core";
 import { createAdminClient } from "../src/lib/supabase/admin";
-import { attributeAccount, claimVisitor, recordStep } from "../src/lib/funnel";
+import {
+  attributeAccount,
+  claimVisitor,
+  decodeAttribution,
+  encodeAttribution,
+  recordStep,
+} from "../src/lib/funnel";
 
 const admin = createAdminClient();
 
@@ -48,6 +54,30 @@ try {
     "/"
   );
   check("the link parses as attribution", attribution?.ref === `eval_${tag}`);
+
+  /*
+   * The cookie round trip, which shipped broken.
+   *
+   * The first version wrote `encodeURIComponent(JSON.stringify(...))` and read
+   * it back with one `decodeURIComponent`. `NextResponse.cookies.set` encodes
+   * the value itself, so what reached the browser was encoded twice, one decode
+   * left `%7B%22ref%22...`, and `JSON.parse` threw into a catch that returns
+   * null. Attribution was captured perfectly and discarded on every read: every
+   * visitor would have reported as "(direct)" forever.
+   *
+   * It was found by reading a real Set-Cookie header off production, not by a
+   * test, because there was no test that went through the encoding rather than
+   * around it. This is that test.
+   */
+  const roundTripped = decodeAttribution(encodeAttribution(attribution!));
+  check("attribution survives the cookie encoding", roundTripped?.ref === attribution!.ref);
+  check("including the utm fields", roundTripped?.utmSource === "tiktok");
+  check(
+    "and the encoded form needs no escaping, so nothing can double-encode it",
+    /^[A-Za-z0-9_-]+$/.test(encodeAttribution(attribution!))
+  );
+  check("a hand-edited cookie decodes to null rather than throwing", decodeAttribution("not-base64!!") === null);
+  check("and so does a cookie holding a bare array", decodeAttribution(Buffer.from("[1,2]").toString("base64url")) === null);
 
   // --- anonymous, before any account exists --------------------------------
   const first = await recordStep("landing_view", { visitorId, attribution });
