@@ -12,6 +12,10 @@ import {
 } from "@/lib/queries";
 import type { Tone } from "@syla/core";
 import { Chip, Page, PageHeader, SettingRow, SettingSection } from "@/components/ui";
+import { limitsFor, type Tier } from "@syla/core";
+import { AgentTokens } from "@/components/AgentTokens";
+import { listAgentTokens } from "@/lib/agent-tokens";
+import { getAccount } from "@/lib/queries";
 import { AssistantConnect, AssistantDisconnect } from "@/components/AssistantConnect";
 import { ConnectionSwitch } from "@/components/ConnectionSwitch";
 import { DisconnectDevice } from "@/components/DisconnectDevice";
@@ -78,12 +82,19 @@ function assistantConnection(
 }
 
 export default async function ConnectionsPage() {
-  const [view, devices, assistants, headerList] = await Promise.all([
+  const [view, devices, assistants, headerList, account] = await Promise.all([
     getConnectionsView(),
     getDevices(),
     getAssistantConnections(),
     headers(),
+    getAccount(),
   ]);
+
+  // Agent tokens are a Pro capability, and the same rule the API enforces:
+  // a tier that can only hold one assistant connection is not one that gets to
+  // mint credentials for arbitrary scripts.
+  const canCreateAgents = limitsFor((account?.tier ?? "free") as Tier).llmIntegrations > 1;
+  const tokens = account ? await listAgentTokens(account.id) : [];
 
   const host =
     headerList.get("x-forwarded-host") ?? headerList.get("host") ?? "usesyla.app";
@@ -208,6 +219,41 @@ export default async function ConnectionsPage() {
           <div id="assistant-connection-url">
             <AssistantConnect mcpUrl={mcpUrl} />
           </div>
+        </SettingRow>
+      </SettingSection>
+
+      {/*
+        * Agents.
+        *
+        * Deliberately last and deliberately plain. Most students will never open
+        * this, and it must not compete with the two things everybody needs,
+        * which are Canvas and ChatGPT. For the students who do build something,
+        * everything they need is here: a token, its scopes, and a link to the
+        * documentation that shows the first request.
+        */}
+      <SettingSection
+        title="Your own agents"
+        description="Give a script or an AI agent read access to your coursework. It can see your classes, deadlines, and material, and it can never submit anything or change your account."
+      >
+        <SettingRow label="Agent tokens">
+          <AgentTokens tokens={tokens} canCreate={canCreateAgents} />
+        </SettingRow>
+
+        <SettingRow
+          label="Endpoint"
+          description="Speak MCP over HTTP, with the token as a bearer credential."
+          control={
+            <a
+              href="/docs/agents"
+              className="text-[13px] text-accent-ink transition hover:text-accent"
+            >
+              Read the docs
+            </a>
+          }
+        >
+          <code className="block overflow-x-auto rounded-lg border border-line bg-surface-2 px-3 py-2 text-[12px] text-ink">
+            {mcpUrl}
+          </code>
         </SettingRow>
       </SettingSection>
 

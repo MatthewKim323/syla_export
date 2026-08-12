@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { TOOLS, TOOLS_BY_NAME } from "@/lib/mcp/tools";
 import { OPENAI_TOOLS, isStructured } from "@/lib/mcp/openai-tools";
 import { WIDGET_HTML, WIDGET_MIME, WIDGET_URI } from "@/lib/mcp/widget";
-import type { Tier } from "@syla/core";
+import { TOOL_SCOPES, toolAllowed, type Scope, type Tier } from "@syla/core";
 import { consume } from "@/lib/rate-limit";
 import { checkSpend } from "@/lib/usage";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -59,6 +59,18 @@ export interface McpIdentity {
    * guessing, because a wrong name in an audit trail is worse than no name.
    */
   clientId?: string | null;
+  /**
+   * What this connection is allowed to reach.
+   *
+   * Absent means everything, which is what an OAuth grant holding the legacy
+   * `read` scope means and what every existing student connection has. Agent
+   * tokens always carry an explicit set, because the whole reason they exist is
+   * that handing a third-party script the same blanket grant as ChatGPT is a
+   * different decision.
+   */
+  scopes?: Set<Scope>;
+  /** An agent token, for the activity log. Null for OAuth connections. */
+  agentTokenId?: string | null;
 }
 
 /**
@@ -114,6 +126,14 @@ export async function handleRpc(
   if (method === "tools/call") {
     const gate = await consume("mcp", grant.rateKey);
     if (!gate.allowed) {
+      /*
+       * Prose for the model, a code for the program.
+       *
+       * An assistant reads the sentence and tells the student to wait. A cron
+       * job cannot, and string-matching English to tell "slow down" from "you
+       * have no permission" is not an interface anybody should have to build
+       * against. Both refusals below carry the same pair for the same reason.
+       */
       return ok(id, {
         content: [
           {
@@ -121,6 +141,7 @@ export async function handleRpc(
             text: `Syla is rate limited for this connection. Try again in ${gate.retryAfterSeconds} seconds.`,
           },
         ],
+        structuredContent: { error: "rate_limited", retryAfterSeconds: gate.retryAfterSeconds },
         isError: true,
       });
     }
@@ -160,6 +181,9 @@ export async function handleRpc(
                 : "This Syla account has reached its usage limit for the month. Course material cannot be searched until it resets.",
           },
         ],
+        structuredContent: {
+          error: spend.reason === "disabled" ? "answering_paused" : "monthly_limit_reached",
+        },
         isError: true,
       });
     }
@@ -214,13 +238,22 @@ export async function handleRpc(
       });
     }
 
-    case "tools/list":
+    case "tools/list": {
+      /*
+       * Only the tools this connection can actually call.
+       *
+       * Listing a tool a token may not use invites the model to try it, fail,
+       * and explain the failure to the student, which reads as Syla being
+       * broken rather than as a scope they chose not to grant.
+       */
+      const visible = (tool: string) => !grant.scopes || toolAllowed(tool, grant.scopes);
+
       return ok(id, {
         tools: [
           // ChatGPT's standard pair first. Every tool is annotated readOnlyHint
           // because Syla never mutates a student's Canvas, which is also what
           // makes it eligible as a knowledge source rather than an action.
-          ...OPENAI_TOOLS.map((t) => ({
+          ...OPENAI_TOOLS.filter((t) => visible(t.name)).map((t) => ({
             name: t.name,
             title: t.title,
             description: t.description,
@@ -245,7 +278,7 @@ export async function handleRpc(
                 }
               : {}),
           })),
-          ...TOOLS.map((t) => ({
+          ...TOOLS.filter((t) => visible(t.name)).map((t) => ({
             name: t.name,
             title: t.title,
             description: t.description,
@@ -254,12 +287,36 @@ export async function handleRpc(
           })),
         ],
       });
+    }
 
     case "tools/call": {
       const name = String(body.params?.name ?? "");
       const openai = OPENAI_TOOLS.find((t) => t.name === name);
       const tool = openai ?? TOOLS_BY_NAME.get(name);
       if (!tool) return fail(id, -32602, `Unknown tool: ${name}`);
+
+      /*
+       * Scope check, before the handler and before anything is spent.
+       *
+       * `toolAllowed` denies anything not in its map, so the failure mode for
+       * adding a tool and forgetting to classify it is that the tool stops
+       * working rather than that it is silently reachable by every token.
+       */
+      if (grant.scopes && !toolAllowed(name, grant.scopes)) {
+        const needed = TOOL_SCOPES[name];
+        return ok(id, {
+          content: [
+            {
+              type: "text",
+              text: needed
+                ? `This connection is not authorised for ${name}. It needs the "${needed}" scope, which the student did not grant it.`
+                : `This connection is not authorised for ${name}.`,
+            },
+          ],
+          structuredContent: { error: "insufficient_scope", tool: name, needed: needed ?? null },
+          isError: true,
+        });
+      }
 
       const args = (body.params?.arguments as Record<string, unknown>) ?? {};
 
@@ -279,6 +336,7 @@ export async function handleRpc(
         recordActivity({
           userId: grant.userId,
           clientId: grant.clientId ?? null,
+          agentTokenId: grant.agentTokenId ?? null,
           tool: name,
           query: typeof args.query === "string" ? args.query : null,
           courseScope: typeof args.course === "string" ? args.course : "all courses",

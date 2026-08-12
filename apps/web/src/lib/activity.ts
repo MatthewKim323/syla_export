@@ -25,6 +25,14 @@ import { createClient } from "@/lib/supabase/server";
 export interface ActivityRecord {
   userId: string;
   clientId: string | null;
+  /**
+   * The agent token behind this call, when there is one.
+   *
+   * Without it every one of a student's own scripts collapses into the same
+   * anonymous "An assistant" row as ChatGPT, and an audit trail that cannot
+   * distinguish two connections is not one.
+   */
+  agentTokenId?: string | null;
   tool: string;
   query?: string | null;
   courseScope?: string | null;
@@ -42,6 +50,7 @@ export function recordActivity(record: ActivityRecord): void {
         .insert({
           user_id: record.userId,
           client_id: record.clientId,
+          agent_token_id: record.agentTokenId ?? null,
           tool: record.tool,
           // Trimmed rather than stored unbounded. A model can send a very long
           // query and this table is read by a human.

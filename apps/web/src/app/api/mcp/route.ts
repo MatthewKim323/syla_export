@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { resolveAccessToken } from "@/lib/oauth";
+import { resolveAgentToken } from "@/lib/agent-tokens";
 import { canonicalOrigin } from "@/lib/origin";
 import { CORS, fail, handleRpc } from "@/lib/mcp/rpc";
 
@@ -79,7 +80,39 @@ export async function POST(request: NextRequest) {
     return unauthorized(request, "Authorization required.");
   }
 
-  const identity = await resolveAccessToken(auth.slice(7).trim());
+  const presented = auth.slice(7).trim();
+
+  /*
+   * Two kinds of credential reach this endpoint, and they are told apart by
+   * prefix rather than by trying one and falling back to the other.
+   *
+   * An OAuth access token belongs to an assistant the student authorised
+   * through a browser. An agent token belongs to a script the student wrote and
+   * pasted a credential into. They differ in exactly one way that matters here:
+   * the agent token carries an explicit scope set, and the OAuth grant carries
+   * the legacy blanket `read`.
+   *
+   * Everything downstream is identical, because there is one protocol
+   * implementation and adding a second way in must not become a second way for
+   * the protocol to behave.
+   */
+  if (presented.startsWith("syla_pat_")) {
+    const agent = await resolveAgentToken(presented);
+    if (!agent) {
+      return unauthorized(request, "This agent token is expired, revoked, or not authorised.");
+    }
+    return handleRpc(body, {
+      userId: agent.userId,
+      // Per token, so one runaway script cannot exhaust the budget of another
+      // agent belonging to the same student.
+      rateKey: `${agent.userId}:agent:${agent.tokenId}`,
+      clientId: null,
+      scopes: agent.scopes,
+      agentTokenId: agent.tokenId,
+    });
+  }
+
+  const identity = await resolveAccessToken(presented);
   if (!identity) {
     return unauthorized(request, "This access token is expired or revoked.");
   }

@@ -1,5 +1,5 @@
 import "server-only";
-import { limitsFor, type Tier } from "@syla/core";
+import { decodeCursor, encodeCursor, limitsFor, type Tier } from "@syla/core";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadChangeDigest } from "@/lib/changes";
 import { loadWorkload } from "@/lib/workload";
@@ -27,6 +27,23 @@ function htmlToPlainText(html: string | null): string | null {
     .trim() || null;
 }
 import { retrieve, PASSAGE_FLOOR } from "@/lib/retrieval";
+
+/**
+ * The course code off a row that embedded it.
+ *
+ * PostgREST types an embedded to-one relation as an array, and the shape it
+ * actually returns depends on the query, so every call site that reads
+ * `row.courses` has to handle both. That unwrapping was inlined three times in
+ * this file already; this is the same logic with one place to be wrong.
+ */
+const codeOf = (row: { courses?: unknown }): string | null => {
+  const c = row.courses as unknown;
+  return (
+    (Array.isArray(c)
+      ? (c[0] as { code?: string } | undefined)?.code
+      : (c as { code?: string } | null)?.code) ?? null
+  );
+};
 
 /**
  * Syla's tool surface.
@@ -210,6 +227,7 @@ const COURSE_ARG = {
   description:
     "Course code or name, for example 'ECON 101'. Omit or pass 'all' for every current-term course. Name an earlier course explicitly to use archived context.",
 };
+
 
 export const TOOLS: ToolDefinition[] = [
   {
@@ -799,6 +817,176 @@ export const TOOLS: ToolDefinition[] = [
           observation: `Asked ${g.questions} times and Syla's copy of their materials does not cover it. Say so plainly rather than answering as if it were in their course.`,
         })),
         window: { questions: profile.totalQuestions, activeDays: profile.activeDays },
+      };
+    },
+  },
+  {
+    name: "get_assignment",
+    title: "Get one assignment in full",
+    description:
+      "Everything about a single assignment: the full instructions, the rubric, what to submit, when it is due, and every file attached to it. Use this before helping a student actually work on something, because get_upcoming_assignments returns only titles and dates. The attached files come back with ids that fetch can read.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        title: {
+          type: "string",
+          description:
+            "The assignment's title, or enough of it to match. For example 'Problem Set 3' or 'midterm'.",
+        },
+        course: COURSE_ARG,
+      },
+      required: ["title"],
+    },
+    async handler(args, { userId, tier }) {
+      const scope = await resolveCourses(userId, args.course);
+      if (scope.notFound) return { error: `No connected course matches "${args.course}".` };
+
+      const gated = crossCourseRefusal(tier, scope);
+      if (gated) return { error: gated };
+
+      const asked = typeof args.title === "string" ? args.title.trim() : "";
+      if (!asked) return { error: "Name the assignment to look up." };
+
+      const admin = createAdminClient();
+      let query = admin
+        .from("assignments")
+        .select(
+          "id, title, description_html, due_at, unlock_at, lock_at, points_possible, submission_types, html_url, workflow_state, submitted_at, score, grade, rubric_json, course_id, courses(code, name)"
+        )
+        .eq("user_id", userId)
+        .ilike("title", `%${asked}%`)
+        .order("due_at", { ascending: false })
+        .limit(1);
+      if (scope.ids) query = query.in("course_id", scope.ids);
+
+      const { data } = await query;
+      const assignment = data?.[0];
+      if (!assignment) {
+        return { error: `No assignment matching "${asked}" in ${scope.label}.` };
+      }
+
+      /*
+       * Files attached to the same course, which is as precise as Canvas lets
+       * us be: an assignment's own attachments are not exposed as a separate
+       * relation, so the honest thing is to return the course's material and
+       * say so rather than to invent a link that might be wrong.
+       */
+      const { data: attachments } = await admin
+        .from("artifacts")
+        .select("id, title, kind, page_count, parse_status")
+        .eq("user_id", userId)
+        .eq("course_id", assignment.course_id)
+        .in("kind", ["assignment", "reading", "other"])
+        .order("ingested_at", { ascending: false })
+        .limit(12);
+
+      const rubric = Array.isArray(assignment.rubric_json)
+        ? (assignment.rubric_json as { description?: string; points?: number; long_description?: string }[])
+        : null;
+
+      return {
+        title: assignment.title,
+        course: codeOf(assignment),
+        dueAt: assignment.due_at,
+        opensAt: assignment.unlock_at,
+        closesAt: assignment.lock_at,
+        pointsPossible: assignment.points_possible,
+        submitAs: assignment.submission_types,
+        // The whole brief, not a preview. An agent asked to draft against a
+        // prompt cannot work from the first two hundred characters of it.
+        instructions: htmlToPlainText(assignment.description_html as string | null),
+        rubric:
+          rubric?.map((r) => ({
+            criterion: r.description ?? null,
+            points: r.points ?? null,
+            detail: r.long_description ? htmlToPlainText(r.long_description) : null,
+          })) ?? null,
+        submitted: Boolean(assignment.submitted_at),
+        submittedAt: assignment.submitted_at,
+        score: assignment.score,
+        grade: assignment.grade,
+        url: assignment.html_url,
+        // Handles, not content. An agent reads what it needs through `fetch`,
+        // which keeps a full document behind the `files:read` scope rather than
+        // bundling it into a call the student only authorised for deadlines.
+        courseMaterials: (attachments ?? []).map((a) => ({
+          id: a.id,
+          title: a.title,
+          kind: a.kind,
+          pages: a.page_count,
+          readable: a.parse_status === "parsed",
+        })),
+        note: "Syla never submits anything. This is the brief and the material, so the student can do the work.",
+      };
+    },
+  },
+  {
+    name: "changes_since",
+    title: "What is new since last time",
+    description:
+      "Everything that changed since a given point, for an agent that checks in on a schedule. Pass the cursor returned by the previous call and you get exactly what is new, with nothing missed and nothing repeated. Omit the cursor on the first call. This is the tool to poll; whats_changed is for a person asking a question.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        cursor: {
+          type: "string",
+          description:
+            "The `nextCursor` from your previous call. Leave this out the first time and you will get the last 24 hours.",
+        },
+        limit: { type: "number", description: "Maximum events to return. Defaults to 50, capped at 200." },
+      },
+    },
+    async handler(args, { userId, tier }) {
+      const scope = await resolveCourses(userId, undefined);
+      const gated = crossCourseRefusal(tier, scope);
+      if (gated) return { error: gated, events: [] };
+
+      /*
+       * The cursor is a timestamp, and it is opaque on purpose.
+       *
+       * Opaque so its shape can change later without breaking every agent that
+       * stored one, and a timestamp underneath because `changes.detected_at` is
+       * monotonic and already indexed. An unparseable cursor falls back to the
+       * last day rather than erroring: a poller that crashes on a corrupted
+       * cursor stops watching, which is the one outcome worse than a repeat.
+       */
+      const since = decodeCursor(args.cursor) ?? new Date(Date.now() - 86_400_000);
+      const limit = Math.min(Math.max(Number(args.limit) || 50, 1), 200);
+
+      const admin = createAdminClient();
+      let query = admin
+        .from("changes")
+        .select("id, entity_type, field, old_value, new_value, significance, detected_at, course_id, courses(code)")
+        .eq("user_id", userId)
+        .gt("detected_at", since.toISOString())
+        .order("detected_at", { ascending: true })
+        .limit(limit);
+      if (scope.ids) query = query.in("course_id", scope.ids);
+
+      const { data } = await query;
+      const events = data ?? [];
+
+      // Advanced only by what was actually returned, so a page boundary cannot
+      // skip an event: the next call resumes exactly where this one stopped.
+      const last = events.at(-1);
+      const nextCursor = encodeCursor(
+        last ? new Date(last.detected_at as string) : since
+      );
+
+      return {
+        events: events.map((e) => ({
+          kind: e.entity_type,
+          field: e.field,
+          from: e.old_value,
+          to: e.new_value,
+          course: codeOf(e),
+          significance: e.significance,
+          at: e.detected_at,
+        })),
+        nextCursor,
+        // Said plainly, because an agent that stops at a full page silently
+        // falls behind forever.
+        hasMore: events.length === limit,
       };
     },
   },

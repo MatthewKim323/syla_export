@@ -10,8 +10,8 @@
     "eval": "tsx --conditions=react-server --env-file=.env.local evals/run.mts",
     "eval:router": "tsx evals/router.test.mts",
     "eval:metrics": "tsx evals/metrics.test.mts",
-    "eval:all": "pnpm eval:types && pnpm eval:academic && pnpm eval:metrics && pnpm eval:math && pnpm eval:schedule && pnpm eval:panel && pnpm eval:changes && pnpm eval:workload && pnpm eval:study && pnpm eval:sources && pnpm eval:dataset && pnpm eval:collector && pnpm eval:router && pnpm eval:origin && pnpm eval:errors && pnpm eval:entitlements && pnpm eval:funnel && pnpm eval:economics && pnpm eval:toolchoice && pnpm eval",
-    "eval:ci": "pnpm eval:types && pnpm eval:academic && pnpm eval:metrics && pnpm eval:math && pnpm eval:schedule && pnpm eval:panel && pnpm eval:changes && pnpm eval:workload && pnpm eval:study && pnpm eval:sources && pnpm eval:dataset && pnpm eval:collector && pnpm eval:router && pnpm eval:origin && pnpm eval:errors && pnpm eval:entitlements && pnpm eval:funnel && pnpm eval:economics",
+    "eval:all": "pnpm eval:types && pnpm eval:academic && pnpm eval:metrics && pnpm eval:math && pnpm eval:schedule && pnpm eval:panel && pnpm eval:changes && pnpm eval:workload && pnpm eval:study && pnpm eval:sources && pnpm eval:dataset && pnpm eval:collector && pnpm eval:router && pnpm eval:origin && pnpm eval:errors && pnpm eval:entitlements && pnpm eval:funnel && pnpm eval:economics && pnpm eval:agents-offline && pnpm eval:toolchoice && pnpm eval",
+    "eval:ci": "pnpm eval:types && pnpm eval:academic && pnpm eval:metrics && pnpm eval:math && pnpm eval:schedule && pnpm eval:panel && pnpm eval:changes && pnpm eval:workload && pnpm eval:study && pnpm eval:sources && pnpm eval:dataset && pnpm eval:collector && pnpm eval:router && pnpm eval:origin && pnpm eval:errors && pnpm eval:entitlements && pnpm eval:funnel && pnpm eval:economics && pnpm eval:agents-offline",
     "eval:academic": "tsx evals/academic.test.mts",
     "eval:billing-webhook": "tsx --env-file=.env.local evals/billing-webhook.integration.mts",
     "eval:types": "tsc -p evals/tsconfig.json",
@@ -51,7 +51,9 @@
     "eval:funnel": "tsx evals/funnel.test.mts",
     "eval:funnel-db": "tsx --conditions=react-server --env-file=.env.local evals/funnel.integration.mts",
     "eval:economics": "tsx evals/economics.test.mts",
-    "eval:signups": "tsx --conditions=react-server --env-file=.env.local evals/signups.integration.mts"
+    "eval:signups": "tsx --conditions=react-server --env-file=.env.local evals/signups.integration.mts",
+    "eval:agents": "tsx --conditions=react-server --env-file=.env.local evals/agents.integration.mts",
+    "eval:agents-offline": "tsx evals/agents.test.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.115.0",
