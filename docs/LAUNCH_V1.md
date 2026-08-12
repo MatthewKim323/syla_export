@@ -111,6 +111,63 @@ that quietly stopped covering everything is visible rather than merely green.
 `billing_drift_corrected` and means a webhook was lost. One is noise; a pattern
 means something is wrong with delivery, and Stripe's dashboard has the failures.
 
+## Opening and closing signups
+
+The door is a single database row, not an environment variable, because the
+moment you want it is the moment a redeploy is the last thing you want to wait
+for.
+
+```sql
+-- open
+update service_settings set signups_open = true,  updated_at = now();
+-- close
+update service_settings set signups_open = false, updated_at = now();
+```
+
+Takes effect on the very next signup. Four rules, all covered by
+`pnpm --filter web eval:signups`:
+
+- an explicit `access_status = 'denied'` outranks everything, open or closed
+- `allowed_emails` still admits while the door is shut, so invites keep working
+- open signups admit everybody else
+- **closing never evicts anyone already inside.** A control that also cut off
+  existing students is one nobody would dare use
+
+Enforced by the `enforce_user_allowlist` trigger, so no route and no future
+endpoint can route around it.
+
+## Unit economics
+
+Measured on the live corpus, 12 August 2026. `packages/core/src/plans.ts`
+carries the figures and `pnpm --filter web eval:economics` asserts the rules.
+
+```
+per chunk    20.6 KB   (1.8 heap + 9.0 vector + 9.7 HNSW index)
+embedding    $0.048 per 1,000 chunks
+files        median 0.25 MB   p99 2.28 MB   max 7.3 MB   none above 10 MB
+```
+
+|  | worst case | realistic |
+|---|---|---|
+| Free, per month | $0.50 | ~$0.05 |
+| Pro, per month | $7.18 | ~$0.06 |
+| Pro margin | **$0.81** | $7.93 |
+
+**Break-even: 0.63% of free accounts must subscribe.** One in 159.
+
+Two conclusions worth keeping, because both are counterintuitive:
+
+**Storage is not the expensive part.** At roughly $0.125/GB a whole student
+semester costs about 2.5 cents a month to hold. Starving the free tier's index
+to save storage costs the conversion and saves nothing, which is why free
+indexes 150 artifacts rather than 60. The wall is `activeCourses: 1`.
+
+**Pro's ceiling used to lose money.** The spend cap had been set equal to the
+$7.99 price on the reasoning that an account can at worst cost what it paid,
+which ignored the cost of holding 1.5 GB of index: $8.00 plus $0.18 was $8.18.
+It is now $7.00. The eval asserts the ceiling margin stays positive, so the next
+person to raise a cap finds out immediately rather than from an invoice.
+
 ## Spend controls
 
 Three ceilings, and one switch to stop everything.

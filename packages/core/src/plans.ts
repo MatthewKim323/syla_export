@@ -12,6 +12,47 @@
 
 export type Tier = "free" | "pro" | "plus";
 
+/**
+ * What a student actually costs, measured rather than guessed.
+ *
+ * Taken from the live corpus on 12 August 2026: three real courses, 4,713
+ * chunks, 310 stored files, and every inference call the service had ever made.
+ * Recorded here because every number below was chosen from these, and the next
+ * person to tune a limit should argue with the measurement rather than with a
+ * previous guess.
+ *
+ *   per chunk        20.6 KB   (1.8 heap + 9.0 vector + 9.7 HNSW index)
+ *   embedding        $0.048 per 1,000 chunks
+ *
+ *   heaviest course  3,214 chunks   66 MB db   106 MB files   $0.155 to ingest
+ *   typical course     750 chunks   16 MB db    10 MB files   $0.036
+ *
+ *   file sizes       median 0.25 MB   p99 2.28 MB   max 7.3 MB
+ *                    files above 10 MB: none, out of 310
+ *
+ * The conclusion that shaped the free tier, and it is counterintuitive:
+ * **storage is not the expensive part.** At roughly $0.125/GB a whole student
+ * semester costs about 2.5 cents a month to hold, so restricting how much
+ * material a free student may index saves almost nothing and costs the only
+ * thing free tier exists for, which is a student seeing the product work.
+ *
+ * What actually costs money is inference, and that is bounded directly by
+ * `monthlySpendCapUsd` rather than indirectly by starving the index.
+ */
+export const MEASURED = {
+  /** Total database bytes per chunk, including its share of the HNSW index. */
+  bytesPerChunk: 20_600,
+  /** USD to embed a thousand chunks with text-embedding-3-large at 1536 dims. */
+  embedUsdPerThousandChunks: 0.048,
+  /** Chunks produced by a file-heavy course. The tail worth planning for. */
+  chunksHeaviestCourse: 3_214,
+  /** Chunks produced by an ordinary course. */
+  chunksTypicalCourse: 750,
+  /** 99th percentile stored file, in bytes. Nothing observed exceeded 7.3 MB. */
+  p99FileBytes: 2_390_000,
+  measuredOn: "2026-08-12",
+} as const;
+
 
 export interface PlanLimits {
   /** Courses that sync. Extra courses stay visible but paused, never deleted. */
@@ -82,11 +123,40 @@ export interface PlanLimits {
 }
 
 export const PLANS: Record<Tier, PlanLimits> = {
+  /*
+   * Free exists to get somebody to the moment the product works, on one class,
+   * and then to run out of classes rather than out of quality.
+   *
+   * The wall is deliberately `activeCourses: 1`. Everything else is set so that
+   * the one class a free student connects behaves like the real product: an
+   * answer that is missing four fifths of the course is not a smaller version
+   * of Syla, it is evidence that Syla does not work, and that is the impression
+   * a student forms before they ever see a price.
+   */
   free: {
     activeCourses: 1,
     minSyncIntervalMinutes: 720, // twice a day
-    maxArtifactsPerCourse: 60,
-    maxFileMb: 20,
+    /*
+     * 150, up from 60.
+     *
+     * The heaviest measured course holds 309 artifacts; a typical one holds
+     * under 50. At 60 a student in a file-heavy class indexed a fifth of their
+     * material and got visibly worse answers than the product is capable of,
+     * which saved roughly twelve cents and cost the conversion. 150 covers
+     * every ordinary course completely and clips only the extreme tail, whose
+     * marginal cost is about a penny a month to hold.
+     */
+    maxArtifactsPerCourse: 150,
+    /*
+     * 10 MB, down from 20.
+     *
+     * Chosen from the distribution rather than from intuition: p99 of real
+     * course material is 2.28 MB and the largest file ever ingested is 7.3 MB,
+     * so this never fires on genuine coursework. What it does is halve the
+     * ceiling on deliberate abuse, which is the only thing a per-file limit can
+     * really do once datasets are excluded from extraction anyway.
+     */
+    maxFileMb: 10,
     llmIntegrations: 1,
     crossCourseIntelligence: false,
     learningMemory: false,
@@ -95,7 +165,21 @@ export const PLANS: Record<Tier, PlanLimits> = {
     notesPerMonth: 4,
     noteHistory: 3,
     fusedNotes: false,
-    monthlySpendCapUsd: 1.00,
+    /*
+     * $0.50, down from $1.00.
+     *
+     * This is the number that actually protects the business, which is why it
+     * tightened while the material limits loosened. The heaviest possible free
+     * account costs $0.155 to index, so this still covers a full worst-case
+     * ingest plus roughly seven hundred questions, and every month after the
+     * first is nearly pure querying because unchanged files are never
+     * re-embedded.
+     *
+     * Free produces no revenue, so this figure is simply what one non-paying
+     * student is allowed to cost. At a thousand of them all somehow reaching
+     * the ceiling it is $500, which the $50 global daily cap bounds anyway.
+     */
+    monthlySpendCapUsd: 0.50,
   },
   pro: {
     activeCourses: 12, // a real ceiling, not Infinity: unbounded is unpriceable
@@ -110,7 +194,21 @@ export const PLANS: Record<Tier, PlanLimits> = {
     notesPerMonth: 120,
     noteHistory: Infinity,
     fusedNotes: false,
-    monthlySpendCapUsd: 8.00,
+    /*
+     * $7.00, down from $8.00.
+     *
+     * The old figure was set to match the $7.99 price on the reasoning that the
+     * worst an account can do is cost what it paid. That reasoning forgot
+     * holding: a Pro student at their ceiling also carries about 1.5 GB of
+     * index, and $8.00 of inference plus $0.18 of storage is $8.18 against
+     * $7.99 of revenue. The plan lost money on precisely the students who used
+     * everything they bought.
+     *
+     * Found by making the cost model executable and asserting the margin,
+     * rather than by an invoice. $7.00 leaves real margin at the ceiling and is
+     * still around thirty times what a heavy Pro student actually spends.
+     */
+    monthlySpendCapUsd: 7.00,
   },
   plus: {
     activeCourses: 12,
@@ -214,6 +312,135 @@ export function formatPrice(cents: number): string {
 
 export function limitsFor(tier: Tier): PlanLimits {
   return PLANS[tier] ?? PLANS.free;
+}
+
+/**
+ * What a tier costs to serve, at its own limits.
+ *
+ * Executable rather than a spreadsheet, so "is the free tier profitable" is a
+ * question with an answer that moves when a limit moves. The eval asserts the
+ * relationship that actually matters: a free account must cost less than a
+ * paying one earns, by a margin wide enough that the conversion rate does not
+ * have to be heroic.
+ *
+ * Deliberately worst case. Every figure assumes a student fills their plan to
+ * the ceiling on the heaviest kind of course, which almost nobody does. If the
+ * numbers work here they work in reality.
+ */
+export interface TierCost {
+  /** One-off, at signup: embedding everything they connect. */
+  ingestUsd: number;
+  /** Database megabytes held, at the plan's ceiling. */
+  databaseMb: number;
+  /** The most inference they may spend in a month. */
+  spendCeilingUsd: number;
+  /** Storage plus database, per month, at commodity object-store rates. */
+  holdingUsdPerMonth: number;
+  /** Everything a month at the ceiling can cost, after the first. */
+  worstCaseMonthlyUsd: number;
+}
+
+/**
+ * Roughly Supabase Pro's overage rate, and low enough not to flatter the model.
+ *
+ * Storage is an order of magnitude cheaper again, so it is folded in here
+ * rather than tracked separately: at these volumes it disappears into the
+ * rounding.
+ */
+const DB_USD_PER_GB_MONTH = 0.125;
+
+export function tierCost(tier: Tier): TierCost {
+  const limits = limitsFor(tier);
+
+  // Chunks scale with artifacts, measured at the heaviest observed course:
+  // 3,214 chunks from 309 artifacts, about ten chunks per file.
+  const chunksPerArtifact = MEASURED.chunksHeaviestCourse / 309;
+  const chunks = limits.activeCourses * limits.maxArtifactsPerCourse * chunksPerArtifact;
+
+  const ingestUsd = (chunks / 1000) * MEASURED.embedUsdPerThousandChunks;
+  const databaseMb = (chunks * MEASURED.bytesPerChunk) / 1_048_576;
+  const holdingUsdPerMonth = (databaseMb / 1024) * DB_USD_PER_GB_MONTH;
+
+  return {
+    ingestUsd: round(ingestUsd),
+    databaseMb: round(databaseMb, 1),
+    spendCeilingUsd: limits.monthlySpendCapUsd,
+    holdingUsdPerMonth: round(holdingUsdPerMonth),
+    // The first month also pays the ingest; every month after is querying plus
+    // holding, and the spend ceiling already bounds the querying.
+    worstCaseMonthlyUsd: round(limits.monthlySpendCapUsd + holdingUsdPerMonth),
+  };
+}
+
+/**
+ * What a tier costs when somebody uses it like a student rather than like an
+ * adversary.
+ *
+ * The worst case above is a bound and it is the wrong number to plan with.
+ * Every real figure measured on the live corpus is one to two orders of
+ * magnitude below it: total inference spent across the entire history of the
+ * service, four thousand chunks and nine hundred queries, was 68 cents.
+ *
+ * Both numbers are kept because they answer different questions. The worst case
+ * decides whether a limit is safe. This decides whether the business works.
+ */
+export function realisticCost(tier: Tier): TierCost {
+  const limits = limitsFor(tier);
+  // What people actually connect: one class on free, about five on paid, of
+  // ordinary rather than file-heavy size.
+  const courses = tier === "free" ? 1 : Math.min(5, limits.activeCourses);
+  const chunks = courses * MEASURED.chunksTypicalCourse;
+
+  const ingestUsd = (chunks / 1000) * MEASURED.embedUsdPerThousandChunks;
+  const databaseMb = (chunks * MEASURED.bytesPerChunk) / 1_048_576;
+  const holdingUsdPerMonth = (databaseMb / 1024) * DB_USD_PER_GB_MONTH;
+
+  // Measured: 943 reranked queries cost $0.4518, so roughly $0.0005 each. A
+  // hundred questions a month is a heavy student.
+  const queryingUsdPerMonth = 100 * 0.00048;
+
+  return {
+    ingestUsd: round(ingestUsd),
+    databaseMb: round(databaseMb, 1),
+    spendCeilingUsd: limits.monthlySpendCapUsd,
+    holdingUsdPerMonth: round(holdingUsdPerMonth),
+    worstCaseMonthlyUsd: round(holdingUsdPerMonth + queryingUsdPerMonth),
+  };
+}
+
+/**
+ * Gross margin on a paying student.
+ *
+ * `atCeiling` asks whether the plan survives somebody who uses every last thing
+ * they bought. That must be positive: negative means the price is wrong, not
+ * that a student was greedy, and it is a bug that only shows up on the accounts
+ * you least want to lose money on.
+ */
+export function proMarginUsd(tier: Tier = "pro", atCeiling = true): number {
+  const revenue = SUBSCRIPTION_PLANS.monthly.priceCents / 100;
+  const cost = atCeiling ? tierCost(tier) : realisticCost(tier);
+  return round(revenue - cost.worstCaseMonthlyUsd);
+}
+
+/**
+ * The conversion rate the free tier has to beat to pay for itself.
+ *
+ * Realistic on both sides, because comparing a worst-case free account against
+ * a worst-case paying one answers a question nobody is asking: it assumes every
+ * free user is an abuser and every paying user is too, simultaneously.
+ *
+ * Returned as a fraction. 0.005 means one free account in two hundred has to
+ * subscribe.
+ */
+export function breakEvenConversionRate(): number {
+  const freeMonthly = realisticCost("free").worstCaseMonthlyUsd;
+  const margin = proMarginUsd("pro", false);
+  return margin > 0 ? round(freeMonthly / margin, 5) : 1;
+}
+
+function round(n: number, places = 4): number {
+  const factor = 10 ** places;
+  return Math.round(n * factor) / factor;
 }
 
 /**
