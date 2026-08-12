@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { fail } from "@/lib/errors";
 import { report } from "@/lib/observe";
 import { entitlesPro, planForPriceId, stripe, toStatus } from "@/lib/stripe";
+import { recordStep } from "@/lib/funnel";
 
 export const runtime = "nodejs";
 
@@ -152,6 +153,14 @@ export async function POST(request: NextRequest) {
     // student's subscription" later.
     if (userId) {
       await admin.from("billing_events").update({ user_id: userId }).eq("id", event.id);
+
+      // The end of the funnel. Recorded from the webhook rather than the
+      // checkout redirect, because a student who closes the tab on Stripe's
+      // success page has still paid, and one who reaches that page after a
+      // failed card has not.
+      if (event.type === "customer.subscription.created" || event.type === "checkout.session.completed") {
+        void recordStep("subscription_created", { userId, props: { eventType: event.type } });
+      }
     }
   } catch (error) {
     /*

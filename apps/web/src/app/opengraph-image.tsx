@@ -97,7 +97,7 @@ export default async function Image() {
                 width: 9,
                 height: 9,
                 borderRadius: 999,
-                background: "#061A3B",
+                background: "#5B5BD6",
               }}
             />
             9. Substitution and Income Effects.pdf

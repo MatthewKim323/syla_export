@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { billingConfigured, priceIdFor, stripe } from "@/lib/stripe";
 import { canonicalOrigin } from "@/lib/origin";
+import { recordStep } from "@/lib/funnel";
 
 const CheckoutRequest = z.object({
   plan: z.enum(["monthly", "three_month", "four_month"]),
@@ -79,6 +80,7 @@ export async function POST(request: NextRequest) {
         idempotencyKey: `checkout:${row.id}:${plan}:${Math.floor(Date.now() / 600_000)}`,
       }
     );
+    void recordStep("checkout_started", { userId: row.id as string, props: { plan } });
     return NextResponse.json({ url: session.url });
   } catch (error) {
     console.error("[billing] checkout failed", error);

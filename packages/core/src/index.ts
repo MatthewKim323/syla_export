@@ -16,3 +16,4 @@ export * from "./study";
 export * from "./sources";
 export * from "./dataset";
 export * from "./academic";
+export * from "./funnel";

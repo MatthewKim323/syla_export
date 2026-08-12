@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { hashToken } from "@/lib/tokens";
 import { canonicalOrigin } from "@/lib/origin";
+import { recordStep } from "@/lib/funnel";
 
 /**
  * Mint or revoke an assistant connection.
@@ -71,6 +72,8 @@ export async function POST(request: NextRequest) {
   if (error) {
     return NextResponse.json({ error: "could_not_create_grant" }, { status: 500 });
   }
+
+  void recordStep("assistant_connected", { userId: me.id as string, props: { platform } });
 
   // Canonical, not the host the dashboard happened to be open on. This URL is
   // copied into an assistant and lives there for a term, so handing back a

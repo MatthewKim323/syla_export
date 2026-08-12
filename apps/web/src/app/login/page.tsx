@@ -204,7 +204,7 @@ function LoginForm() {
              *
              * Deliberately not `bg-accent`. On a light ground the brand navy is
              * already a near-black slab and this looks identical; on a dark one
-             * the accent lifts to #86A9E8 (apps/web/AGENTS.md, because navy
+             * the accent lifts to #8F8FF0 (apps/web/AGENTS.md, because indigo
              * vanishes on near-black) and a pale blue button reads soft where
              * this wants to be the most present thing on the screen. Inverted
              * ink is a near-black slab on paper and a white one on dark, which

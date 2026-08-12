@@ -2,10 +2,12 @@ import { notFound } from "next/navigation";
 import { AlertTriangle, Check, CircleSlash, Clock } from "lucide-react";
 import {
   isOperator,
+  loadAcquisition,
   loadOps,
   loadSpend,
   needsAttention,
   type AccountState,
+  type AcquisitionReport,
   type SpendReport,
 } from "@/lib/ops";
 import { timeAgo } from "@/lib/queries";
@@ -180,12 +182,100 @@ function Spend({ spend }: { spend: SpendReport }) {
   );
 }
 
+const pct = (n: number) => `${Math.round(n * 100)}%`;
+
+/**
+ * Where people came from and how far they got.
+ *
+ * The table that decides who gets paid again. Ordered by visitors because that
+ * is the question asked first, but the column that matters is `activated`: a
+ * creator who sends a thousand people who never see the product work has cost
+ * money and produced nothing.
+ *
+ * `connected -> activated` is called out on its own because it is the number
+ * that says whether the problem is marketing or product. If it is bad, buying
+ * more traffic is buying a more expensive way to discover that.
+ */
+function Acquisition({ data }: { data: AcquisitionReport }) {
+  const o = data.overall;
+
+  return (
+    <>
+      <div className="label-mono mb-3 mt-9">Acquisition</div>
+
+      {o.visitors === 0 ? (
+        <p className="text-[13px] leading-relaxed text-ink-faint">
+          No visitors recorded yet. Send someone a link with{" "}
+          <code className="rounded bg-surface-2 px-1.5 py-0.5">?ref=their_code</code> and they
+          will appear here.
+        </p>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <Stat label="Visitors" value={o.visitors} />
+            <Stat label="Signed up" value={o.signups} />
+            <Stat label="Activated" value={o.activated} />
+            <Stat label="Subscribed" value={o.subscribed} />
+          </div>
+
+          <p className="mt-2 text-[12.5px] leading-relaxed text-ink-faint">
+            {data.connectedNeverActivated > 0 ? (
+              <>
+                <span className="text-amber-800">
+                  {data.connectedNeverActivated} connected an assistant and never got an answer.
+                </span>{" "}
+                That gap is an onboarding problem, and more traffic makes it more expensive to
+                find.
+              </>
+            ) : (
+              <>Everyone who connected an assistant has seen it work.</>
+            )}
+          </p>
+
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full min-w-[36rem] text-[13px]">
+              <thead>
+                <tr className="border-b border-line text-left">
+                  {["Source", "Visitors", "Signups", "Synced", "Connected", "Activated", "Paid", "Visitor → paid"].map(
+                    (h) => (
+                      <th key={h} className="label-mono px-2 py-2 font-normal first:pl-0">
+                        {h}
+                      </th>
+                    )
+                  )}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--color-line-soft)]">
+                {data.creators.map((c) => (
+                  <tr key={c.ref}>
+                    <td className="px-2 py-2 pl-0 text-ink">{c.ref}</td>
+                    <td className="px-2 py-2 tabular-nums text-ink-soft">{c.visitors}</td>
+                    <td className="px-2 py-2 tabular-nums text-ink-soft">{c.signups}</td>
+                    <td className="px-2 py-2 tabular-nums text-ink-soft">{c.synced}</td>
+                    <td className="px-2 py-2 tabular-nums text-ink-soft">{c.connected}</td>
+                    {/* The column to read. Everything left of it is setup. */}
+                    <td className="px-2 py-2 tabular-nums font-medium text-ink">{c.activated}</td>
+                    <td className="px-2 py-2 tabular-nums text-ink">{c.subscribed}</td>
+                    <td className="px-2 py-2 tabular-nums text-ink-soft">
+                      {c.visitors ? pct(c.rates.visitorToPaid) : "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
 export default async function OpsPage() {
   // A 404 rather than a redirect or a message. A page that says "you are not
   // allowed here" confirms it exists, and there is no reason to tell anyone.
   if (!(await isOperator())) notFound();
 
-  const [ops, spend] = await Promise.all([loadOps(), loadSpend()]);
+  const [ops, spend, acquisition] = await Promise.all([loadOps(), loadSpend(), loadAcquisition()]);
   const problems = ops.accounts.filter(needsAttention);
   const healthy = ops.accounts.filter((a) => !needsAttention(a));
 
@@ -205,6 +295,8 @@ export default async function OpsPage() {
         <Stat label="Stopped" value={ops.totals.stale} tone="warn" />
         <Stat label="Never synced" value={ops.totals.neverSynced} tone="bad" />
       </div>
+
+      <Acquisition data={acquisition} />
 
       <Spend spend={spend} />
 

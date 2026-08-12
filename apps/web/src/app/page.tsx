@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Lock } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { currentAttribution, currentVisitorId, recordStep } from "@/lib/funnel";
 import { AnswerSurface } from "@/components/landing/AnswerSurface";
 import { BrainConvergence } from "@/components/landing/BrainConvergence";
 import { ChangeTimeline } from "@/components/landing/ChangeTimeline";
@@ -78,6 +79,17 @@ async function isSignedIn(): Promise<boolean> {
 
 export default async function LandingPage() {
   const signedIn = await isSignedIn();
+
+  /*
+   * The denominator for everything else.
+   *
+   * Fired on render rather than from the browser, so it does not depend on
+   * JavaScript running, an ad blocker allowing it, or a third-party script
+   * loading. The dedup index makes this one row per visitor no matter how many
+   * times the page re-renders.
+   */
+  const [visitorId, attribution] = await Promise.all([currentVisitorId(), currentAttribution()]);
+  void recordStep("landing_view", { visitorId, attribution });
 
   return (
     <>

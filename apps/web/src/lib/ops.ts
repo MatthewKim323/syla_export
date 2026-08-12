@@ -1,5 +1,12 @@
 import "server-only";
-import { limitsFor, type Tier } from "@syla/core";
+import {
+  funnelRates,
+  limitsFor,
+  revenuePerVisitor,
+  SUBSCRIPTION_PLANS,
+  type FunnelRates,
+  type Tier,
+} from "@syla/core";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -78,6 +85,36 @@ export interface SpendReport {
   nearingCap: AccountSpend[];
   /** Whether paid inference is currently switched off. */
   paidInferenceDisabled: boolean;
+}
+
+/** One creator's cohort, from arrival to revenue. */
+export interface CreatorRow {
+  ref: string;
+  visitors: number;
+  signups: number;
+  synced: number;
+  connected: number;
+  activated: number;
+  subscribed: number;
+  rates: FunnelRates;
+  /** Null until somebody subscribes: zero would read as failure, not as "too early". */
+  revenuePerVisitorUsd: number | null;
+  firstSeen: string | null;
+  lastSeen: string | null;
+}
+
+export interface AcquisitionReport {
+  creators: CreatorRow[];
+  /** Every visitor, however they arrived. The rates to compare a creator against. */
+  overall: CreatorRow;
+  /**
+   * The gap between doing all the setup and ever seeing it work.
+   *
+   * Named separately because it is the number that decides whether the problem
+   * is marketing or product. If people connect an assistant and never activate,
+   * more traffic just buys a more expensive way to find that out.
+   */
+  connectedNeverActivated: number;
 }
 
 export interface OpsReport {
@@ -171,6 +208,124 @@ export async function loadSpend(now: number = Date.now()): Promise<SpendReport> 
     // 80% rather than 100%, because the point is to look before it bites.
     nearingCap: accounts.filter((a) => a.fraction >= 0.8),
     paidInferenceDisabled: process.env.SYLA_DISABLE_PAID_INFERENCE === "1",
+  };
+}
+
+/**
+ * Which creator actually produced subscribers.
+ *
+ * The question the marketing budget turns on, and the one no data anywhere
+ * could answer before the funnel existed. Views are not an answer.
+ *
+ * Read straight from `funnel_events` rather than the `creator_funnel` view,
+ * because this needs the same counts twice: once per creator and once overall,
+ * and the comparison between them is the point. A creator whose visitors
+ * activate at half the site average has an audience problem; one whose
+ * visitors activate at twice it deserves the rest of the budget.
+ */
+export async function loadAcquisition(): Promise<AcquisitionReport> {
+  const admin = createAdminClient();
+
+  const { data: rows } = await admin
+    .from("funnel_events")
+    .select("visitor_id, user_id, event, ref, occurred_at")
+    .order("occurred_at", { ascending: true });
+
+  /*
+   * Grouped by person, and the person is not the visitor.
+   *
+   * A cookie identifies somebody until they have an account. After that, events
+   * arrive from an extension or a Stripe webhook with no cookie at all and are
+   * filed under a synthetic visitor. Those are the same human under two ids, so
+   * the key has to be the account wherever one exists and the cookie only until
+   * it does. `claimVisitor` backfills `user_id` onto the anonymous rows at
+   * signup, which is what lets one key span both halves.
+   *
+   * Then attribution is resolved once per person from their earliest attributed
+   * event, rather than read off each row. `ref` is only ever set while the
+   * referral is still in hand, so reading it per row files every signup,
+   * activation and subscription under "(direct)" and guarantees that the single
+   * number this page exists to produce reads zero for every creator.
+   *
+   * This mirrors the `creator_funnel` view exactly. Two implementations of the
+   * same question that disagree is worse than either one being wrong.
+   */
+  const personOf = (row: { user_id: unknown; visitor_id: unknown }) =>
+    (row.user_id as string | null) ?? (row.visitor_id as string);
+
+  const firstRef = new Map<string, string>();
+  for (const row of rows ?? []) {
+    const ref = row.ref as string | null;
+    if (!ref) continue;
+    const person = personOf(row);
+    // Rows arrive oldest first, so the first one seen is first touch.
+    if (!firstRef.has(person)) firstRef.set(person, ref);
+  }
+
+  const byRef = new Map<string, Map<string, Set<string>>>();
+  const seen = new Map<string, { first: string; last: string }>();
+  const overall = new Map<string, Set<string>>();
+
+  const bump = (bucket: Map<string, Set<string>>, event: string, person: string) => {
+    let set = bucket.get(event);
+    if (!set) bucket.set(event, (set = new Set()));
+    set.add(person);
+  };
+
+  for (const row of rows ?? []) {
+    const person = personOf(row);
+    const ref = firstRef.get(person) ?? "(direct)";
+    const event = row.event as string;
+
+    if (!byRef.has(ref)) byRef.set(ref, new Map());
+    bump(byRef.get(ref)!, event, person);
+    bump(overall, event, person);
+
+    const at = row.occurred_at as string;
+    const window = seen.get(ref);
+    if (!window) seen.set(ref, { first: at, last: at });
+    else {
+      if (at < window.first) window.first = at;
+      if (at > window.last) window.last = at;
+    }
+  }
+
+  const monthly = SUBSCRIPTION_PLANS.monthly.priceCents;
+
+  const toRow = (
+    ref: string,
+    bucket: Map<string, Set<string>>,
+    window?: { first: string; last: string }
+  ): CreatorRow => {
+    const n = (event: string) => bucket.get(event)?.size ?? 0;
+    const counts = {
+      visitors: n("landing_view"),
+      signups: n("signup_completed"),
+      synced: n("course_synced"),
+      connected: n("assistant_connected"),
+      activated: n("activated"),
+      subscribed: n("subscription_created"),
+    };
+    return {
+      ref,
+      ...counts,
+      rates: funnelRates(counts),
+      revenuePerVisitorUsd: revenuePerVisitor(counts, monthly),
+      firstSeen: window?.first ?? null,
+      lastSeen: window?.last ?? null,
+    };
+  };
+
+  const creators = [...byRef.entries()]
+    .map(([ref, bucket]) => toRow(ref, bucket, seen.get(ref)))
+    .sort((a, b) => b.visitors - a.visitors);
+
+  const overallRow = toRow("all", overall);
+
+  return {
+    creators,
+    overall: overallRow,
+    connectedNeverActivated: Math.max(0, overallRow.connected - overallRow.activated),
   };
 }
 

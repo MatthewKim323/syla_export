@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { generateDeviceToken, hashToken, normalizePairingCode } from "@/lib/tokens";
 import { consume } from "@/lib/rate-limit";
+import { recordStep } from "@/lib/funnel";
 
 /**
  * Trade a pairing code for a device token.
@@ -91,6 +92,11 @@ export async function POST(request: NextRequest) {
     .from("pairing_codes")
     .update({ consumed_at: new Date().toISOString() })
     .eq("code", code);
+
+  // The extension is installed and attached to an account. Recorded against the
+  // account rather than a visitor: this request comes from the extension, which
+  // holds no cookie and is not a browsing session.
+  void recordStep("extension_paired", { userId: pairing.user_id as string });
 
   return NextResponse.json({ deviceId: device.id, token }, { headers: CORS });
 }

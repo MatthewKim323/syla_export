@@ -15,6 +15,7 @@ import { consume } from "@/lib/rate-limit";
 import { creationChanges, diffRecord, htmlToText, recordChanges, type Change } from "@/lib/ingest";
 import { cleanSourcePrefs } from "@/lib/source-prefs";
 import { fail, refuse } from "@/lib/errors";
+import { recordStep } from "@/lib/funnel";
 
 /**
  * Receive one course's worth of Canvas data from the extension.
@@ -543,6 +544,11 @@ export async function POST(request: NextRequest) {
         );
       }
     }
+
+    // Material has landed for a course. The step after installing and before
+    // ever seeing the product work, and the one where a broken Canvas parser
+    // shows up as a cliff in the funnel rather than as silence.
+    void recordStep("course_synced", { userId, props: { artifacts: counts.artifacts } });
 
     const changesDetected = await recordChanges(admin, userId, courseId, changes);
 

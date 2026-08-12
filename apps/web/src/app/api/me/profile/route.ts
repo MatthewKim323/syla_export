@@ -4,6 +4,7 @@ import { AcademicCalendar } from "@syla/core";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { refuse } from "@/lib/errors";
+import { recordStep } from "@/lib/funnel";
 
 const ProfileInput = z.object({
   institution: z.string().trim().min(2).max(120),
@@ -63,6 +64,20 @@ export async function PATCH(request: NextRequest) {
     .from("academic_terms")
     .update({ calendar: parsed.data.academicCalendar })
     .eq("status", "current");
+
+  /*
+   * Resolved rather than assumed. This route updates by `auth_user_id`, which
+   * is the Supabase auth id, while every foreign key in the funnel references
+   * `users.id`. They are different uuids that never collide, which is exactly
+   * the confusion that made device revocation silently 404 for every student
+   * until it was found in an audit.
+   */
+  const { data: row } = await supabase
+    .from("users")
+    .select("id")
+    .eq("auth_user_id", user.id)
+    .maybeSingle();
+  void recordStep("school_confirmed", { userId: (row?.id as string) ?? null });
 
   return NextResponse.json({ ok: true });
 }
