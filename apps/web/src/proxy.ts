@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { attributionFrom } from "@syla/core";
+import { isPublicPath } from "@/lib/public-paths";
 import {
   ATTRIBUTION_COOKIE,
   FUNNEL_COOKIE_OPTIONS,
@@ -79,44 +80,10 @@ export async function proxy(request: NextRequest) {
 
   const { pathname } = request.nextUrl;
 
-  // Every /api route authenticates itself, by session, device token, or grant
-  // token, and returns a real status code. Redirecting an API call to /login
-  // turns a 401 into a 307 and an HTML body, which is useless to the extension
-  // and was silently breaking uploads. Maintaining an allowlist here meant
-  // remembering to update it for every new route; skipping /api wholesale
-  // removes the failure mode instead of patching each instance.
-  const isPublic =
-    // The landing page. It exists to be read by people who have never heard of
-    // Syla, so bouncing it to a sign-in form is the one thing it must not do.
-    pathname === "/" ||
-    pathname.startsWith("/api") ||
-    // OAuth discovery. A client that has never seen Syla reads these before it
-    // has any way to be signed in, so redirecting them to /login makes the
-    // whole flow unreachable: the client gets an HTML login page where it
-    // expected JSON and reports Syla as broken with no usable error.
-    pathname.startsWith("/.well-known") ||
-    // Reached when a connection request could not be trusted. Bouncing that to
-    // /login replaces a clear explanation with a confusing one.
-    pathname.startsWith("/oauth/error") ||
-    // The Chrome Web Store requires the privacy policy to be publicly readable
-    // at the URL declared on the listing. Behind auth it redirects a reviewer
-    // to /login, which reads as no policy at all and fails review.
-    pathname.startsWith("/privacy") ||
-    pathname.startsWith("/terms") ||
-    pathname.startsWith("/refunds") ||
-    // The generated social cards. Next serves these from `/opengraph-image` and
-    // `/twitter-image` with a cache-busting query and *no file extension*, so
-    // the matcher's `.png$` exclusion below does not catch them and they arrive
-    // here like any other route. Behind auth every scraper that fetched a link
-    // to Syla — Discord, iMessage, Slack, X — followed a 307 to the sign-in
-    // page and rendered a card with no image, which is the same failure this
-    // file already documents for the privacy policy.
-    pathname.startsWith("/opengraph-image") ||
-    pathname.startsWith("/twitter-image") ||
-    pathname.startsWith("/login") ||
-    pathname.startsWith("/waitlist") ||
-    pathname.startsWith("/pending") ||
-    pathname.startsWith("/auth");
+  // The list, and why each entry is on it, lives in `lib/public-paths.ts` so it
+  // can be tested without a request. Getting this wrong is invisible to anyone
+  // signed in, which is why it is not inlined here any more.
+  const isPublic = isPublicPath(pathname);
 
   /**
    * Nobody uses the backend until they are on the list.
