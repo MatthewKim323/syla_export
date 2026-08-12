@@ -42,11 +42,11 @@
     "preflight:revocation": "tsx --conditions=react-server --env-file=.env.local preflight/revocation.mts",
     "preflight:ops": "tsx --conditions=react-server --env-file=.env.local preflight/ops.mts",
     "ipeds:sync": "tsx --env-file=.env.local tools/sync-ipeds.mts",
-    "eval:origin": "tsx --conditions=react-server --env-file=.env.local evals/origin.test.mts",
+    "eval:origin": "tsx --conditions=react-server evals/origin.test.mts",
     "eval:rate-limit": "tsx --conditions=react-server --env-file=.env.local evals/rate-limit.integration.mts",
     "eval:spend": "tsx --conditions=react-server --env-file=.env.local evals/spend.integration.mts",
-    "eval:errors": "tsx --conditions=react-server --env-file=.env.local evals/errors.test.mts",
-    "eval:entitlements": "tsx --conditions=react-server --env-file=.env.local evals/entitlements.test.mts",
+    "eval:errors": "tsx --conditions=react-server evals/errors.test.mts",
+    "eval:entitlements": "tsx --conditions=react-server evals/entitlements.test.mts",
     "eval:maintenance": "tsx --conditions=react-server --env-file=.env.local evals/maintenance.integration.mts"
   },
   "dependencies": {
