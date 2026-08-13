@@ -425,7 +425,9 @@ for (const q of questions) {
       : green(" ok ");
   console.log(
     `${mark} ${q.id.padEnd(30)} ${
-      scored ? `nDCG ${s.toFixed(3)}  R ${row.recall.toFixed(2)}  MRR ${row.mrr.toFixed(2)}` : dim("(unscored)".padEnd(30))
+      scored
+        ? `nDCG ${s.toFixed(3)}  R ${row.recall.toFixed(2)}  MRR ${row.mrr.toFixed(2)}  P@3 ${row.p3.toFixed(2)}`
+        : dim("(unscored)".padEnd(43))
     }  ${String(row.latencyMs).padStart(5)}ms`
   );
   for (const d of detail) console.log(`       ${d}`);
