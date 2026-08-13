@@ -29,6 +29,16 @@ const Patch = NotePrefs.partial().extend({
     })
     .partial()
     .optional(),
+
+  /*
+   * Whether Syla may email about a class that stopped syncing.
+   *
+   * A real preference rather than a fact reported by a client, so unlike
+   * `pillEnabled` it belongs here. The same value is writable without a session
+   * through the unsubscribe link, because somebody reading a message in a mail
+   * client cannot be asked to sign in first.
+   */
+  alertsEnabled: z.boolean().optional(),
 });
 
 export async function PATCH(request: NextRequest) {
@@ -60,7 +70,7 @@ export async function PATCH(request: NextRequest) {
   // Merge rather than replace, then re-validate, so an unknown key from an
   // older client cannot survive into storage and a missing one keeps its
   // default instead of becoming undefined.
-  const { panel, ...noteFields } = patch.data;
+  const { panel, alertsEnabled, ...noteFields } = patch.data;
   const update: Record<string, unknown> = {};
 
   if (Object.keys(noteFields).length) {
@@ -71,6 +81,9 @@ export async function PATCH(request: NextRequest) {
     // reports about a Chrome permission, not a preference, and letting the web
     // app write it would let the page claim the pill is on when it is not.
     update.panel_prefs = { ...((row.panel_prefs as object) ?? {}), ...panel };
+  }
+  if (alertsEnabled !== undefined) {
+    update.alerts_enabled = alertsEnabled;
   }
   if (!Object.keys(update).length) {
     return NextResponse.json({ error: "nothing_to_update" }, { status: 400 });

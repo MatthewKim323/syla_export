@@ -58,6 +58,13 @@ export const PUBLIC_PREFIXES = [
    */
   "/opengraph-image",
   "/twitter-image",
+  /*
+   * Reached from a link in an email, by somebody who has just asked us to stop
+   * emailing them. Answering that with a sign-in form would be both rude and
+   * unconvincing, and the whole point of an unsubscribe is that it works from a
+   * client with no session, no JavaScript and no images.
+   */
+  "/unsubscribe",
   // The way in, and the two rooms you wait in before you are let through.
   "/login",
   "/waitlist",

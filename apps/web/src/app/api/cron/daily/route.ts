@@ -6,6 +6,7 @@ import {
   reconcileBilling,
   sweepOrphanedObjects,
 } from "@/lib/maintenance";
+import { dispatchSyncAlerts } from "@/lib/alerts";
 
 /**
  * Daily maintenance.
@@ -59,6 +60,15 @@ async function run(request: NextRequest) {
     const storage = await sweepOrphanedObjects();
     const unindexable = await pruneUnindexable();
 
+    /*
+     * Last, and deliberately so. The jobs above delete things and reconcile
+     * money; this one talks to students. Running it after the others means an
+     * alert about a course is composed from a database that has already had its
+     * expired rows swept, and it means a failure in the noisy new job cannot
+     * stop the quiet important ones from finishing.
+     */
+    const alerts = await dispatchSyncAlerts();
+
     const body = {
       ok: billing.ok && pruned.ok && storage.ok && unindexable.ok,
       durationMs: Date.now() - startedAt,
@@ -66,6 +76,7 @@ async function run(request: NextRequest) {
       pruned,
       storage,
       unindexable,
+      alerts,
     };
 
     // Non-200 when any job failed, so the platform's own cron monitoring shows

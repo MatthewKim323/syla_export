@@ -2,46 +2,18 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ChevronDown, Copy, Loader2 } from "lucide-react";
+import { ChevronDown, Loader2 } from "lucide-react";
 import type { AssistantConnection } from "@/lib/queries";
 
 /**
- * Connect an assistant, and disconnect one.
+ * Disconnect an assistant a student previously approved.
  *
- * The student copies one URL. Everything else, registration, the consent
- * screen, tokens, is discovered by the client from that URL: it fetches the
- * protected-resource metadata named in Syla's 401, follows it to the
- * authorization server, registers itself, and sends them here to approve.
- *
- * There is deliberately no secret in what they copy. The old connection URL
- * carried one, which meant pasting it into a chat, a screenshot, or a support
- * thread handed over a student's entire corpus.
+ * The connect half of this file moved to `ConnectorSetup`, which shows the same
+ * URL alongside per-client instructions. What used to live here is worth
+ * keeping: there is deliberately no secret in the URL a student copies. An
+ * earlier connection URL carried one, which meant pasting it into a chat, a
+ * screenshot, or a support thread handed over their entire corpus.
  */
-export function AssistantConnect({ mcpUrl }: { mcpUrl: string }) {
-  const [copied, setCopied] = useState(false);
-
-  async function copy() {
-    await navigator.clipboard.writeText(mcpUrl);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
-  }
-
-  return (
-    <div className="flex items-center gap-2">
-      <code className="min-w-0 flex-1 truncate rounded-md border border-line bg-sidebar px-3 py-2 font-mono text-[12.5px] text-ink">
-        {mcpUrl}
-      </code>
-      <button
-        onClick={copy}
-        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-accent px-3.5 text-[13px] font-medium text-on-accent transition hover:bg-accent-ink"
-      >
-        {copied ? <Check size={13} /> : <Copy size={13} />}
-        {copied ? "Copied" : "Copy"}
-      </button>
-    </div>
-  );
-}
-
 export function AssistantDisconnect({ connection }: { connection: AssistantConnection }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);

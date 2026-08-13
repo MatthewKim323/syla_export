@@ -43,6 +43,8 @@ export interface Account {
   academicCalendarConfirmedAt: string | null;
   currentPeriodEnd: string | null;
   changesSeenAt: string | null;
+  /** Whether Syla may email when a class stops syncing. Opt-out, so absent means yes. */
+  alertsEnabled: boolean;
   subscription: {
     status: string;
     priceId: string;
@@ -110,7 +112,7 @@ export async function getAccount(): Promise<Account | null> {
   const { data } = await supabase
     .from("users")
     .select(
-      "id, email, institution, institution_unit_id, canvas_base_url, academic_calendar, academic_calendar_confirmed_at, tier, subscription_status, current_period_end, changes_seen_at, access_status, note_prefs, billing_subscription_id, billing_price_id, billing_interval_months, subscription_cancel_at_period_end"
+      "id, email, institution, institution_unit_id, canvas_base_url, academic_calendar, academic_calendar_confirmed_at, tier, subscription_status, current_period_end, changes_seen_at, access_status, note_prefs, alerts_enabled, billing_subscription_id, billing_price_id, billing_interval_months, subscription_cancel_at_period_end"
     )
     .eq("auth_user_id", user.id)
     .single();
@@ -133,6 +135,10 @@ export async function getAccount(): Promise<Account | null> {
     academicCalendar: data.academic_calendar as AcademicCalendar | null,
     academicCalendarConfirmedAt: data.academic_calendar_confirmed_at as string | null,
     currentPeriodEnd: data.current_period_end as string | null,
+    // Defaults to on when the column is absent, matching the migration. A
+    // missing value must not read as "they opted out", or an alert nobody
+    // receives becomes the silent default.
+    alertsEnabled: data.alerts_enabled !== false,
     changesSeenAt: data.changes_seen_at as string | null,
     subscription:
       data.billing_subscription_id && data.billing_price_id && data.billing_interval_months

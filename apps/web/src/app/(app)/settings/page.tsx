@@ -4,6 +4,7 @@ import { getAccount, getCurrentTerm } from "@/lib/queries";
 import { AcademicProfileForm } from "@/components/AcademicProfileForm";
 import { TermConfirmationForm } from "@/components/TermConfirmationForm";
 import { SetPassword } from "@/components/SetPassword";
+import { AlertsSwitch } from "@/components/AlertsSwitch";
 import {
   Chip,
   SettingRow,
@@ -91,6 +92,18 @@ export default async function SettingsPage() {
               Manage
             </Link>
           }
+        />
+        {/*
+          * The only email Syla sends, and the only one it needs to.
+          *
+          * Described by consequence rather than by mechanism: a student does not
+          * care that a background job noticed a timestamp, they care that their
+          * assistant has started answering from an old copy of the class.
+          */}
+        <SettingRow
+          label="Sync alerts"
+          description="Email me when a class stops syncing, so answers do not quietly go out of date."
+          control={<AlertsSwitch initialEnabled={account.alertsEnabled} />}
         />
       </SettingSection>
 

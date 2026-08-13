@@ -19,3 +19,5 @@ export * from "./academic";
 export * from "./funnel";
 export * from "./scopes";
 export * from "./cursor";
+export * from "./clients";
+export * from "./health";

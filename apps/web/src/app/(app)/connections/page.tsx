@@ -16,7 +16,8 @@ import { limitsFor, type Tier } from "@syla/core";
 import { AgentTokens } from "@/components/AgentTokens";
 import { listAgentTokens } from "@/lib/agent-tokens";
 import { getAccount } from "@/lib/queries";
-import { AssistantConnect, AssistantDisconnect } from "@/components/AssistantConnect";
+import { AssistantDisconnect } from "@/components/AssistantDisconnect";
+import { ConnectorSetup } from "@/components/ConnectorSetup";
 import { ConnectionSwitch } from "@/components/ConnectionSwitch";
 import { DisconnectDevice } from "@/components/DisconnectDevice";
 import { PillSettings } from "@/components/PillSettings";
@@ -213,11 +214,21 @@ export default async function ConnectionsPage() {
           </div>
         </SettingRow>
 
+        {/*
+          * Every other assistant.
+          *
+          * ChatGPT keeps the row above because it has a one-click path and it is
+          * what most students already have open. This row is the reason anybody
+          * using Claude, Cursor, or anything else finds out Syla works for them:
+          * the endpoint always served them, and naming only ChatGPT was enough
+          * to imply it did not.
+          */}
         <SettingRow
-          label="Custom connector URL"
+          label="Connect a different assistant"
+          description="One URL, any client that speaks MCP. There is no secret in it and no key to paste."
         >
           <div id="assistant-connection-url">
-            <AssistantConnect mcpUrl={mcpUrl} />
+            <ConnectorSetup mcpUrl={mcpUrl} />
           </div>
         </SettingRow>
       </SettingSection>

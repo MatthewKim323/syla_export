@@ -50,6 +50,9 @@ console.log("\nReadable without an account");
   check("the whole API, which authenticates itself", isPublicPath("/api/mcp"));
   check("including ingest", isPublicPath("/api/artifacts"));
 
+  // Clicked from an archived email months later, by somebody who is not signed
+  // in and has just asked to be left alone.
+  check("the unsubscribe confirmation", isPublicPath("/unsubscribe"));
   check("the way in", isPublicPath("/login"));
   check("and the rooms you wait in", isPublicPath("/waitlist") && isPublicPath("/pending"));
   check("the auth callback", isPublicPath("/auth/callback"));

@@ -82,3 +82,20 @@ function fromEnv(): string | null {
 export function canonicalOrigin(request: NextRequest | Request): string {
   return fromEnv() ?? new URL(request.url).origin;
 }
+
+/**
+ * The site's origin where there is no request to fall back to.
+ *
+ * Background jobs need this. A cron run composing an unsubscribe link has no
+ * incoming request belonging to the student it is mailing, and the link has to
+ * survive being read out of an archived email months later, long after any
+ * particular deployment hostname is gone.
+ *
+ * Returns null rather than guessing when the environment says nothing. A caller
+ * that cannot build a working unsubscribe link must not send the message at
+ * all: an unsubscribe that 404s is worse than none, because it reads as
+ * deliberate.
+ */
+export function siteOrigin(): string | null {
+  return fromEnv();
+}
