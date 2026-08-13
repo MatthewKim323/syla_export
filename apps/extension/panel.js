@@ -82,7 +82,7 @@
         --muted: #5d5d5d;
         --faint: #8f8f8f;
         --shadow: 0 2px 6px rgba(0,0,0,.04), 0 16px 40px -14px rgba(0,0,0,.18);
-        --accent: #061a3b;
+        --accent: #5b5bd6;
 
         /* One curve, three speeds. A single easing across every transition is
            what makes separate elements feel like one object moving. */
@@ -108,7 +108,7 @@
         --shadow: 0 2px 6px rgba(0,0,0,.3), 0 16px 40px -14px rgba(0,0,0,.6);
         /* Navy disappears against a dark ground, so dark mode keeps the lifted
            tone the brand rules reserve for exactly this widget. */
-        --accent: #86a9e8;
+        --accent: #8f8ff0;
       }
 
       /* Corner decides both where it sits and which way the card opens. */
