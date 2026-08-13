@@ -54,10 +54,23 @@ export default async function SettingsPage() {
           label="Plan"
           control={
             <span className="inline-flex items-center gap-2">
+              {/* Tier and cadence are two different facts and this row used to
+                  need both to name either. `users.tier` says what the account
+                  is entitled to; the billing columns only exist once Stripe has
+                  charged somebody. An account granted Pro directly has the
+                  first and not the second, so requiring a subscription to print
+                  "Syla Pro" rendered it as "Free" while the chip beside it,
+                  which reads the tier alone, said Active.
+
+                  That is not an edge case: it is every comped account, which
+                  right now means the founder, every pilot student, and the demo
+                  account app reviewers sign in to. */}
               <SettingValue>
-                {account.tier !== "free" && account.subscription && billingPlan
-                  ? `Syla Pro · ${billingPlan.label}`
-                  : "Free"}
+                {account.tier === "free"
+                  ? "Free"
+                  : billingPlan
+                    ? `Syla Pro · ${billingPlan.label}`
+                    : "Syla Pro"}
               </SettingValue>
               {account.tier !== "free" && <Chip tone="good">Active</Chip>}
               <Link href="/settings/plan" className="text-[13px] text-accent-ink hover:text-accent">

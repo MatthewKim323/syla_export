@@ -8,6 +8,7 @@ import {
   formatPrice,
   subscriptionPlanForInterval,
   type BillingPlan,
+  type Tier,
 } from "@syla/core";
 
 interface SubscriptionView {
@@ -24,7 +25,20 @@ function cadence(months: number): string {
   return months === 1 ? "month" : `${months} months`;
 }
 
-export function Billing({ subscription }: { subscription: SubscriptionView | null }) {
+export function Billing({
+  subscription,
+  tier,
+}: {
+  subscription: SubscriptionView | null;
+  /**
+   * What the account is entitled to, which is not the same question as what
+   * Stripe is charging for. An account can hold Pro with no subscription at
+   * all: comped, granted by an operator, or the demo account app reviewers
+   * sign in to. Branching on `subscription` alone showed all of them a
+   * checkout form for a plan they already have.
+   */
+  tier: Tier;
+}) {
   const [selected, setSelected] = useState<BillingPlan>("three_month");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -55,6 +69,26 @@ export function Billing({ subscription }: { subscription: SubscriptionView | nul
       setError("Could not reach Stripe.");
       setBusy(null);
     }
+  }
+
+  /*
+   * Pro, with nothing for Stripe to manage.
+   *
+   * There is no portal to open and no plan to choose, so this states what the
+   * account has and stops. Saying where the access came from matters more than
+   * it looks: somebody who never paid and sees a billing page with no charge on
+   * it should be told that is correct, not left to wonder what they are being
+   * charged.
+   */
+  if (!subscription && tier !== "free") {
+    return (
+      <div className="border-y border-line py-4">
+        <p className="text-[14px] font-semibold text-ink">Syla Pro</p>
+        <p className="mt-0.5 text-[13px] text-ink-soft">
+          Granted directly, so there is no billing to manage and nothing to cancel.
+        </p>
+      </div>
+    );
   }
 
   if (subscription && subscription.status !== "canceled") {
