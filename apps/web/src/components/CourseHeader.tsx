@@ -22,7 +22,7 @@ const TABS = [
   { segment: "materials", label: "Sources" },
 ] as const;
 
-type CourseSection = (typeof TABS)[number]["segment"] | "lectures";
+type CourseSection = (typeof TABS)[number]["segment"];
 
 export function CourseHeader({
   course,

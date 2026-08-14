@@ -178,68 +178,6 @@ export async function getWorkGroups(courseId: string): Promise<WorkGroups> {
   return groupWork(await getWork(courseId), Date.now());
 }
 
-export interface Lecture {
-  /** Note id when one has been written, otherwise null. */
-  noteId: string | null;
-  status: string | null;
-  title: string;
-  lectureNumber: number | null;
-  lectureDate: string | null;
-  /** The deck this was or would be written from. */
-  artifactId: string;
-  deckTitle: string;
-  pageCount: number | null;
-  sourceUrl: string | null;
-}
-
-/**
- * Every lecture deck for a class, with its note if one exists.
- *
- * Decks without notes are included rather than hidden. The gap between "slide
- * decks" and "notes ready" is the most useful number on this tab: it is exactly
- * what a student could still read, and a list showing only what already exists
- * makes a class with twenty unwritten lectures look like a class with three.
- */
-export async function getLectures(courseId: string): Promise<Lecture[]> {
-  const supabase = await createClient();
-
-  const [{ data: decks }, { data: notes }] = await Promise.all([
-    supabase
-      .from("artifacts")
-      .select("id, title, page_count, source_url, ingested_at")
-      .eq("course_id", courseId)
-      .eq("kind", "slides")
-      .eq("parse_status", "parsed")
-      .order("ingested_at", { ascending: false })
-      .limit(200),
-    supabase
-      .from("lecture_notes")
-      .select("id, artifact_id, doc, lecture_number, lecture_date, status")
-      .eq("course_id", courseId)
-      .neq("status", "failed"),
-  ]);
-
-  const noteByArtifact = new Map(
-    (notes ?? []).map((n) => [n.artifact_id as string, n])
-  );
-
-  return (decks ?? []).map((d) => {
-    const note = noteByArtifact.get(d.id as string);
-    const docTitle = (note?.doc as { title?: string } | null)?.title;
-    return {
-      noteId: (note?.id as string | undefined) ?? null,
-      status: (note?.status as string | undefined) ?? null,
-      title: docTitle ?? (d.title as string),
-      lectureNumber: (note?.lecture_number as number | null) ?? null,
-      lectureDate: (note?.lecture_date as string | null) ?? null,
-      artifactId: d.id as string,
-      deckTitle: d.title as string,
-      pageCount: (d.page_count as number | null) ?? null,
-      sourceUrl: (d.source_url as string | null) ?? null,
-    };
-  });
-}
-
 export interface Announcement {
   id: string;
   title: string;

@@ -14,7 +14,6 @@ import "./globals.css";
  * Global rather than per-route: globals.css already styles `.katex` inside
  * `.eq`, so the two halves of that arrangement belong in the same place.
  */
-import "katex/dist/katex.min.css";
 import { THEME_SCRIPT } from "@/lib/theme";
 
 // Brand fonts, self-hosted by next/font. Hanken Grotesk is the body face.
