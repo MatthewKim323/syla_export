@@ -132,6 +132,14 @@ export interface RetrievalDebug {
   passagesBelowFloor?: number;
   /** Present only when RetrievalOptions.trace is set. Ordered per stage. */
   trace?: Record<string, TracedCandidate[]>;
+  /**
+   * Wall-clock per stage, in milliseconds.
+   *
+   * Always on: seven Date.now() calls cost nothing against a pipeline that
+   * makes network round trips, and "retrieval is slow" without knowing which
+   * stage is slow starts a hunt instead of a fix.
+   */
+  stageMs: Record<string, number>;
 }
 
 export interface RetrievalOutcome {
@@ -191,11 +199,29 @@ function stripBreadcrumb(text: string): string {
   return split > 0 && split < 200 ? text.slice(split + 2) : text;
 }
 
+/**
+ * Stages the eval harness may switch off, read once per request.
+ *
+ * Exists for exactly one purpose: proving each stage earns its place. An
+ * ablation study that cannot turn a stage off measures nothing, and a pipeline
+ * whose stages are never measured individually accumulates stages the way an
+ * attic accumulates boxes. Never set in production; unset, every stage runs.
+ */
+function ablated(): Set<string> {
+  return new Set(
+    (process.env.SYLA_RETRIEVAL_ABLATE ?? "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean)
+  );
+}
+
 export async function retrieve(options: RetrievalOptions): Promise<RetrievalOutcome> {
   const started = Date.now();
   const { userId, query, courseIds = null, limit = 8, trace = false } = options;
   const intent = classifyQuery(query);
   const admin = createAdminClient();
+  const off = ablated();
 
   const debug: RetrievalDebug = {
     intent,
@@ -206,6 +232,7 @@ export async function retrieve(options: RetrievalOptions): Promise<RetrievalOutc
     rerankApplied: false,
     latencyMs: 0,
     stageErrors: {},
+    stageMs: {},
   };
   if (trace) debug.trace = {};
 
@@ -236,7 +263,10 @@ export async function retrieve(options: RetrievalOptions): Promise<RetrievalOutc
 
   // --- keyword: always, and never blocking on embeddings ------------------
   let keyword: Candidate[] = [];
-  try {
+  const tKeyword = Date.now();
+  if (off.has("keyword")) {
+    debug.stageErrors.keyword = "ablated";
+  } else try {
     const { data, error } = await admin.rpc("syla_search_keyword", {
       p_user: userId,
       p_courses: courseIds,
@@ -251,11 +281,17 @@ export async function retrieve(options: RetrievalOptions): Promise<RetrievalOutc
     // Degrade to vector-only rather than failing the request.
     debug.stageErrors.keyword = (e as Error).message;
   }
+  debug.stageMs.keyword = Date.now() - tKeyword;
 
   // --- vector -------------------------------------------------------------
   let vector: Candidate[] = [];
   let queryEmbedding: number[] | null = null;
-  try {
+  const tVector = Date.now();
+  if (off.has("vector")) {
+    // The whole semantic half: no embedding, so the floor and re-score
+    // downstream degrade exactly as they do when the provider is down.
+    debug.stageErrors.vector = "ablated";
+  } else try {
     const embedded = await embedBatch([query]);
     queryEmbedding = embedded.embeddings[0] ?? null;
     if (queryEmbedding) {
@@ -275,6 +311,7 @@ export async function retrieve(options: RetrievalOptions): Promise<RetrievalOutc
     // No embedding provider, or it is down. Keyword results still answer.
     debug.stageErrors.embed = (e as Error).message;
   }
+  debug.stageMs.vector = Date.now() - tVector;
 
   if (!keyword.length && !vector.length) {
     debug.latencyMs = Date.now() - started;
@@ -288,7 +325,8 @@ export async function retrieve(options: RetrievalOptions): Promise<RetrievalOutc
 
   // --- cosine re-score ----------------------------------------------------
   // Gives keyword-only winners a semantic check they never had.
-  if (queryEmbedding && fused.length) {
+  const tRescore = Date.now();
+  if (!off.has("rescore") && queryEmbedding && fused.length) {
     try {
       const embeddings = await fetchEmbeddings(
         admin,
@@ -301,17 +339,22 @@ export async function retrieve(options: RetrievalOptions): Promise<RetrievalOutc
       // Keep fusion order.
     }
   }
+  debug.stageMs.rescore = Date.now() - tRescore;
 
   // --- boosts -------------------------------------------------------------
-  try {
-    fused = applyAuthority(fused, intent.examPrep);
-  } catch {
-    /* ranking degrades, request does not */
+  if (!off.has("authority")) {
+    try {
+      fused = applyAuthority(fused, intent.examPrep);
+    } catch {
+      /* ranking degrades, request does not */
+    }
   }
-  try {
-    fused = applyRecency(fused, intent.recency);
-  } catch {
-    /* ranking degrades, request does not */
+  if (!off.has("recency")) {
+    try {
+      fused = applyRecency(fused, intent.recency);
+    } catch {
+      /* ranking degrades, request does not */
+    }
   }
   fused.sort((a, b) => b.score - a.score);
   mark("boosted", fused);
@@ -325,7 +368,8 @@ export async function retrieve(options: RetrievalOptions): Promise<RetrievalOutc
   // Measured against raw cosine, not the boosted score: authority and recency
   // are meant to reorder plausible candidates, not to make an irrelevant one
   // look confident.
-  if (queryEmbedding) {
+  const tFloor = Date.now();
+  if (!off.has("floor") && queryEmbedding) {
     try {
       const embeddings = await fetchEmbeddings(
         admin,
@@ -350,12 +394,14 @@ export async function retrieve(options: RetrievalOptions): Promise<RetrievalOutc
       // returning nothing because a lookup failed.
     }
   }
+  debug.stageMs.floor = Date.now() - tFloor;
 
   // --- rerank ---------------------------------------------------------------
   // Runs after the boosts and before dedup, so the judge sees candidates in
   // their boosted order and dedup then operates on the final ranking. Optional
   // by construction: any failure leaves the order untouched.
-  try {
+  const tRerank = Date.now();
+  if (!off.has("rerank")) try {
     const outcome = await rerank(query, fused, limit);
     fused = outcome.candidates;
     mark("reranked", fused);
@@ -373,6 +419,7 @@ export async function retrieve(options: RetrievalOptions): Promise<RetrievalOutc
   } catch (e) {
     debug.stageErrors.rerank = (e as Error).message;
   }
+  debug.stageMs.rerank = Date.now() - tRerank;
 
   // --- dedup --------------------------------------------------------------
   // The authority guarantee only fires when authority is actually at stake.
@@ -389,8 +436,9 @@ export async function retrieve(options: RetrievalOptions): Promise<RetrievalOutc
   // --- per-passage relevance ------------------------------------------------
   // Trim the tail. Everything above decided the ordering; this decides whether
   // a passage earns a place in the answer at all.
+  const tPassageFloor = Date.now();
   let finalCandidates = deduped;
-  if (queryEmbedding && deduped.length > 1) {
+  if (!off.has("passage-floor") && queryEmbedding && deduped.length > 1) {
     try {
       const embeddings = await fetchEmbeddings(
         admin,
@@ -416,6 +464,7 @@ export async function retrieve(options: RetrievalOptions): Promise<RetrievalOutc
       // Cannot measure, so do not trim. An imperfect answer beats none.
     }
   }
+  debug.stageMs.passageFloor = Date.now() - tPassageFloor;
 
   debug.latencyMs = Date.now() - started;
   return { passages: finalCandidates.map(toPassage), coverage, debug, queryEmbedding };

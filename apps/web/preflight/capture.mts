@@ -90,6 +90,7 @@ try {
       keywordHits: 1, vectorHits: 1, fusedHits: 1,
       vectorEnabled: true, rerankApplied: true, latencyMs: 10,
       topCosine: 0.9, stageErrors: {},
+    stageMs: {},
     },
   });
   await recordRetrieval({
@@ -102,6 +103,7 @@ try {
       keywordHits: 0, vectorHits: 0, fusedHits: 0,
       vectorEnabled: true, rerankApplied: false, latencyMs: 10,
       topCosine: 0.12, stageErrors: {},
+    stageMs: {},
     },
   });
 
@@ -126,6 +128,7 @@ try {
       keywordHits: 0, vectorHits: 0, fusedHits: 0,
       vectorEnabled: true, rerankApplied: false, latencyMs: 10,
       stageErrors: {},
+    stageMs: {},
     },
   });
   const { count: pasted } = await admin
