@@ -77,6 +77,18 @@ check("assignments can be picked", source.includes('type: "syla:updatePanel"') &
 check("picking one prefills rather than sends", source.includes("prefillComposer") && !/form\.requestSubmit|click\(\)/.test(source));
 check("prefill failure is survivable", /catch\s*{[^}]*context is set/.test(source));
 check("assignment titles are escaped before innerHTML", source.includes("function escape("));
+// Every innerHTML interpolation of server data must pass through escape().
+// The one that did not was the active-work label, which rendered a raw Canvas
+// assignment title into the ChatGPT page's DOM: whoever names an assignment
+// writes HTML into chatgpt.com for every student who syncs that course.
+check(
+  "including the active-work label",
+  /workValue\.innerHTML = `\$\{escape\(/.test(source)
+);
+check(
+  "no unescaped ${...title...} reaches innerHTML",
+  !/innerHTML[^`]*`[^`]*\$\{(?!escape\()[^}]*title/.test(source)
+);
 // The swatch palette is gone: the accent is Syla's, not a preference. What
 // still matters is that a value stored by the older version cannot reach the
 // stylesheet, since that string was written straight into it.

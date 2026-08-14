@@ -477,7 +477,10 @@
     const work = state.assignments.find((a) => a.id === state.activeAssignmentId);
 
     renderCourses();
-    el.workValue.innerHTML = `${work ? work.title : "Nothing"}<span class="chev">&#9662;</span>`;
+    // Escaped like every other interpolation here. An assignment title is
+    // whatever someone typed into Canvas, and this line renders it into the
+    // ChatGPT page's DOM, which is exactly where markup must not survive.
+    el.workValue.innerHTML = `${escape(work ? work.title : "Nothing")}<span class="chev">&#9662;</span>`;
     el.workValue.classList.toggle("set", Boolean(work));
 
     // The collapsed pill says one thing, and the student picks which.
