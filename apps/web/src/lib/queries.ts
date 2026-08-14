@@ -407,16 +407,6 @@ export async function getDevices(): Promise<DeviceRow[]> {
   }));
 }
 
-export async function getGrants() {
-  const supabase = await createClient();
-  const { data } = await supabase
-    .from("mcp_grants")
-    .select("id, platform, created_at, last_used_at")
-    .is("revoked_at", null)
-    .order("created_at", { ascending: false });
-  return data ?? [];
-}
-
 /** Relative time that stays honest about "never". */
 export function timeAgo(iso: string | null): string {
   if (!iso) return "never";

@@ -140,13 +140,17 @@ console.log("\nError responses");
    */
   const LEAK = /(detail|message|reason)\s*:\s*(\(?\s*[a-zA-Z]*[eE]rror\s*(as Error)?\s*\)?\??\.message|\(e as Error\)\.message|String\(e\))/;
 
-  /** Files allowed to do it, with the reason stated at the call site. */
-  const ALLOWED = new Set(["artifacts/upload/route.ts"]);
-
+  /*
+   * No exemptions any more. artifacts/upload/route.ts held the one allowed
+   * interpolation, justified because a parse failure describes the student's
+   * own document. That route was the pre-signed-URL upload path and nothing
+   * called it, so it was removed; the surviving path surfaces the same parse
+   * message through lib/artifact-process.ts as a structured `detail` the
+   * process route returns deliberately, which this lint does not match.
+   */
   const offenders: string[] = [];
   for (const file of routes) {
     const rel = file.slice(apiDir.length + 1);
-    if (ALLOWED.has(rel)) continue;
     const source = readFileSync(file, "utf8");
     for (const [i, line] of source.split("\n").entries()) {
       if (LEAK.test(line)) offenders.push(`${rel}:${i + 1}`);
@@ -157,15 +161,6 @@ console.log("\nError responses");
     `no route hands an exception message to a client (${routes.length} scanned)`,
     offenders.length === 0,
     offenders.join(", ")
-  );
-
-  // The allowance is not a loophole: it is one file, and it has to keep saying
-  // why. If the comment goes, the exemption should go with it.
-  const upload = readFileSync(join(apiDir, "artifacts/upload/route.ts"), "utf8");
-  check(
-    "and the one exemption still explains itself",
-    upload.includes("describes the student's own"),
-    "the justification comment is gone; re-justify or remove the exemption"
   );
 }
 
