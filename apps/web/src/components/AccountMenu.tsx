@@ -16,6 +16,7 @@ import {
   Settings,
   ShieldCheck,
   Sparkles,
+  LifeBuoy,
   Sun,
 } from "lucide-react";
 import type { Tier } from "@syla/core";
@@ -175,6 +176,20 @@ export function AccountMenu({
           <MenuLink href="/settings/data" icon={ShieldCheck} onNavigate={() => setOpen(false)}>
             Privacy & data
           </MenuLink>
+          {/* Support that arrives pre-addressed. The mail opens with the page
+              the student was on and when, which is most of what an
+              investigation needs and none of what a student should have to
+              think to include. */}
+          <a
+            href={`mailto:founder@usesyla.app?subject=${encodeURIComponent("Something went wrong in Syla")}&body=${encodeURIComponent(
+              `What happened:\n\n\n(Keep the lines below; they help find it fast.)\nPage: ${typeof location !== "undefined" ? location.href : ""}\nTime: ${new Date().toISOString()}`
+            )}`}
+            onClick={() => setOpen(false)}
+            className="row flex h-[32px] w-full items-center gap-2.5 px-2.5 text-[13px] text-ink-soft transition hover:text-ink"
+          >
+            <LifeBuoy size={14} className="text-ink-faint" />
+            Report a problem
+          </a>
 
           {/* Appearance defaults to following the operating system, and says so
               rather than showing a switch already flipped one way. The override

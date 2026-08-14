@@ -51,6 +51,9 @@ export const PUBLIC_PREFIXES = [
   // Developer documentation for the agent API. Has to be linkable from a
   // README, a forum answer, or anywhere else that sends somebody here.
   "/docs",
+  // The help page. Half its audience has no account yet and is deciding
+  // whether to trust the thing; a help page behind a login answers nobody.
+  "/help",
   /*
    * Next serves these with a cache-busting query and *no file extension*, so
    * the proxy matcher's `.png$` exclusion does not catch them and they arrive

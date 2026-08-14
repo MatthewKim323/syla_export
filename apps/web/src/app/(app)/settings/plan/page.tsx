@@ -42,7 +42,19 @@ export default async function PlanPage({
           alone sent every account that holds Pro without a Stripe record to the
           checkout form, which asked somebody to buy the thing they already
           have. See the note in ../page.tsx. */}
-      <SettingSection title={account.subscription ? "Current subscription" : "Syla Pro"}>
+      {/* Three states, three titles: a subscription to manage, a plan held
+          without one (comped), or the pitch. The comped case used to repeat
+          "Syla Pro" as both section title and row title, which read as a
+          rendering bug on the page where trust matters most. */}
+      <SettingSection
+        title={
+          account.subscription
+            ? "Current subscription"
+            : account.tier !== "free"
+              ? "Current plan"
+              : "Syla Pro"
+        }
+      >
         {activating ? (
           <ActivatingSubscription />
         ) : (

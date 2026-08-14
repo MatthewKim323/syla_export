@@ -32,6 +32,7 @@ const columns = (cta: SignupCta): { title: string; links: { label: string; href:
   {
     title: "Trust",
     links: [
+      { label: "Help", href: "/help" },
       { label: "Privacy policy", href: "/privacy" },
       { label: "Terms", href: "/terms" },
       { label: "Refund policy", href: "/refunds" },
