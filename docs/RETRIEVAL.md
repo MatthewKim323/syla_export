@@ -6,6 +6,12 @@ academic domain, and what we are adding that gbrain does not have.
 
 Read `docs/PLAN.md` first for the surrounding architecture.
 
+This document is the design. `docs/RETRIEVAL_AUDIT.md` is the measurement: a
+full lab audit of this pipeline against 2026 frontier practice — headline
+metrics, robustness slices, abstention calibration, per-stage latency, and an
+ablation study proving what each stage below is worth. Read it before changing
+anything here; the ablation table is the cost of being wrong about a stage.
+
 ---
 
 ## 0. THE ONE RULE THAT MATTERS MOST

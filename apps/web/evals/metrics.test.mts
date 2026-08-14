@@ -5,7 +5,7 @@
  * launders a regression as a pass. These are hand-computed, not snapshots of
  * whatever the code happened to produce.
  */
-import { collapseByArtifact, dcg, gradeOf, idealGrades, ndcg, precisionAt, recall, reciprocalRank } from "./metrics.ts";
+import { auroc, averagePrecision, collapseByArtifact, dcg, gradeOf, idealGrades, ndcg, precisionAt, recall, reciprocalRank, redundancy, successAt } from "./metrics.ts";
 
 let fail = 0;
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
@@ -69,5 +69,41 @@ check("P@3 with two of three relevant", precisionAt([3, 0, 1], 3), 2 / 3);
 check("no results scores 0", ndcg([], gold, 10), 0);
 check("no judgments scores 0", ndcg([3], [], 10), 0);
 
-console.log(fail ? `\n${fail} FAILED` : "\nall passed");
+// --- averagePrecision, hand-computed ----------------------------------------
+// Two relevant artifacts. Ranking [rel, junk, rel]: AP = (1/1 + 2/3) / 2.
+check("AP hand calculation", averagePrecision([3, 0, 2], gold, 10), (1 + 2 / 3) / 2);
+check("AP of a perfect ranking is 1", averagePrecision([3, 2], gold, 10), 1);
+check("AP of nothing found is 0", averagePrecision([0, 0, 0], gold, 10), 0);
+// Cap: three judged artifacts, k=1, first is relevant -> perfect at that depth.
+const wideGold = [
+  { artifact: "A.pdf", grade: 3 },
+  { artifact: "B.pdf", grade: 2 },
+  { artifact: "C.pdf", grade: 1 },
+];
+check("AP denominator caps at k", averagePrecision([3], wideGold, 1), 1);
+
+// --- successAt --------------------------------------------------------------
+check("success@1 hit", successAt([3, 0], 1), 1);
+check("success@1 miss, success@3 hit", successAt([0, 0, 2], 1), 0);
+check("that same ranking succeeds at 3", successAt([0, 0, 2], 3), 1);
+check("empty ranking never succeeds", successAt([], 5), 0);
+
+// --- auroc ------------------------------------------------------------------
+check("perfectly separated scores 1", auroc([0.9, 0.8], [0.2, 0.1]), 1);
+check("perfectly inverted scores 0", auroc([0.1], [0.9]), 0);
+check("interleaved is a half", auroc([0.6, 0.2], [0.6, 0.2]), 0.5);
+check("empty side is NaN, not a fake verdict", Number.isNaN(auroc([], [0.5])), true);
+
+// --- redundancy -------------------------------------------------------------
+const dupes = [
+  { artifactTitle: "A.pdf", page: 1, kind: "slides" },
+  { artifactTitle: "A.pdf", page: 2, kind: "slides" },
+  { artifactTitle: "B.pdf", page: 1, kind: "slides" },
+  { artifactTitle: "A.pdf", page: 3, kind: "slides" },
+];
+check("redundancy counts repeats past the first", redundancy(dupes, 10), 0.5);
+check("all-distinct list has zero redundancy", redundancy(manyChunksOneArtifact.slice(2), 10), 0);
+check("a single result cannot be redundant", redundancy(dupes.slice(0, 1), 10), 0);
+
+console.log(fail ? `\n${fail} check(s) failed` : "\nall passed");
 process.exit(fail ? 1 : 0);

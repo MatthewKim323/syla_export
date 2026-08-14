@@ -25,6 +25,8 @@ import { dirname, join } from "node:path";
 import { createAdminClient } from "../src/lib/supabase/admin.ts";
 import { retrieve, type TracedCandidate } from "../src/lib/retrieval.ts";
 import {
+  auroc,
+  averagePrecision,
   collapseByArtifact,
   gradeOf,
   mean,
@@ -33,6 +35,8 @@ import {
   precisionAt,
   recall,
   reciprocalRank,
+  redundancy,
+  successAt,
   type GoldEntry,
   type ResultItem,
 } from "./metrics.ts";
@@ -74,10 +78,36 @@ interface Question {
   id: string;
   query: string;
   course?: string;
+  /**
+   * Slice label for reporting: concept, policy, exam-prep, paraphrase, typo,
+   * student-phrasing, isolation, out-of-scope, structured. Aggregates hide
+   * exactly the failures that matter; a mean over sixty questions can hold
+   * steady while every typo query quietly breaks.
+   */
+  category?: string;
+  /**
+   * Inherit judgments from another question.
+   *
+   * A paraphrase asks for the same answer in different words, so it must be
+   * scored against the same gold. Copying the labels by hand would let them
+   * drift apart the first time the parent is re-judged, and drifted labels are
+   * how an eval starts lying.
+   */
+  paraphraseOf?: string;
   expectIntent: "material" | "structured" | "mixed";
   expectExamPrep?: boolean;
   expectAuthority?: "off" | "on" | "strong";
   expectEmpty?: boolean;
+  /**
+   * Every returned passage must belong to the scoped course.
+   *
+   * The isolation guarantee, stated as what it actually promises. A query
+   * semantically at home in a sibling course may still find a weak in-scope
+   * mention and answer with it; what it must never do is answer from the
+   * sibling. Content crossing a scope boundary is the same failure class as a
+   * wrong deadline, and it gates at exactly zero.
+   */
+  expectCourseScope?: boolean;
   relevant: GoldEntry[];
   /**
    * Judgments over an equivalence class, expanded against the corpus at load.
@@ -102,6 +132,10 @@ const value = (name: string) =>
 const UPDATE = flag("update");
 const VERBOSE = flag("verbose");
 const ONLY = value("only");
+/** Skip the baseline gate: ablation runs are exploring, not regressing. */
+const NO_GATE = flag("no-gate");
+/** Write the complete run as JSON, for the ablation harness and the lab report. */
+const REPORT = value("report");
 
 const dim = (s: string) => `\x1b[2m${s}\x1b[0m`;
 const red = (s: string) => `\x1b[31m${s}\x1b[0m`;
@@ -158,6 +192,23 @@ if (ALIAS_RULES.length) {
     for (const g of q.relevant) g.artifact = unalias(g.artifact);
     for (const p of q.relevantPatterns ?? []) p.pattern = unalias(p.pattern);
   }
+}
+
+// Paraphrases inherit their parent's labels before anything downstream looks.
+for (const q of qrels.questions as Question[]) {
+  if (!q.paraphraseOf) continue;
+  const parent = (qrels.questions as Question[]).find((p) => p.id === q.paraphraseOf);
+  if (!parent) {
+    console.error(red(`${q.id}: paraphraseOf "${q.paraphraseOf}" does not exist`));
+    process.exit(2);
+  }
+  q.relevant = structuredClone(parent.relevant);
+  if (parent.relevantPatterns && !q.relevantPatterns) {
+    q.relevantPatterns = structuredClone(parent.relevantPatterns);
+  }
+  if (parent.forbidden && !q.forbidden) q.forbidden = structuredClone(parent.forbidden);
+  q.expectExamPrep ??= parent.expectExamPrep;
+  q.expectAuthority ??= parent.expectAuthority;
 }
 
 const questions: Question[] = qrels.questions.filter((q: Question) => !ONLY || q.id === ONLY);
@@ -255,18 +306,26 @@ if (badLabels.length) {
 // --- run ---------------------------------------------------------------------
 interface Row {
   id: string;
+  category: string;
+  paraphraseOf?: string;
   ndcg: number;
   recall: number;
   mrr: number;
   p3: number;
+  map: number;
+  success1: number;
+  success3: number;
+  redundancy: number;
   intentOk: boolean;
   examPrepOk: boolean;
   authorityOk: boolean;
   emptyOk: boolean;
+  scopeViolations: string[];
   forbiddenViolations: string[];
   returned: number;
   topCosine?: number;
   latencyMs: number;
+  stageMs: Record<string, number>;
   costUsd: number;
   lostAtStage?: string;
   detail: string[];
@@ -349,7 +408,26 @@ for (const q of questions) {
   const cost = outcome.debug.rerankCostUsd ?? 0;
   totalCost += cost;
 
-  const emptyOk = q.expectEmpty ? items.length === 0 : items.length > 0;
+  // Course-scope isolation: compared on the code the citation itself carries,
+  // because that is what the student sees and what would betray a leak.
+  const scopeViolations: string[] = [];
+  if (q.expectCourseScope && q.course) {
+    for (const p of outcome.passages) {
+      const cited = p.citation.course ?? "";
+      if (!cited.startsWith(q.course)) {
+        scopeViolations.push(`"${p.citation.artifact}" cites course "${cited}"`);
+      }
+    }
+  }
+
+  // Isolation questions with no gold take no position on emptiness: refusing
+  // and answering with a weak in-scope mention are both honest. The scope
+  // check above is their whole assertion.
+  const emptyOk = q.expectEmpty
+    ? items.length === 0
+    : q.expectCourseScope && !q.relevant.length
+      ? true
+      : items.length > 0;
 
   // Scored questions only. An expect-empty question has no ranking to judge,
   // and folding a forced 0 or 1 into the mean would drown the signal from the
@@ -358,18 +436,26 @@ for (const q of questions) {
 
   const row: Row = {
     id: q.id,
+    category: q.category ?? "concept",
+    paraphraseOf: q.paraphraseOf,
     ndcg: scored ? ndcg(grades, q.relevant, K) : NaN,
     recall: scored ? recall(items, q.relevant, K) : NaN,
     mrr: scored ? reciprocalRank(grades) : NaN,
     p3: scored ? precisionAt(grades, 3) : NaN,
+    map: scored ? averagePrecision(grades, q.relevant, K) : NaN,
+    success1: scored ? successAt(grades, 1) : NaN,
+    success3: scored ? successAt(grades, 3) : NaN,
+    redundancy: scored ? redundancy(items, K) : NaN,
     intentOk: outcome.debug.intent.intent === q.expectIntent,
     examPrepOk: q.expectExamPrep == null || outcome.debug.intent.examPrep === q.expectExamPrep,
     authorityOk: q.expectAuthority == null || outcome.debug.intent.authority === q.expectAuthority,
     emptyOk,
+    scopeViolations,
     forbiddenViolations,
     returned: items.length,
     topCosine: outcome.debug.topCosine,
     latencyMs: outcome.debug.latencyMs,
+    stageMs: outcome.debug.stageMs,
     costUsd: cost,
     detail,
   };
@@ -418,7 +504,8 @@ for (const q of questions) {
   rows.push(row);
 
   const s = scored ? row.ndcg : NaN;
-  const mark = !row.emptyOk || !row.intentOk || forbiddenViolations.length
+  for (const v of scopeViolations) console.log(`       ${red("scope leak:")} ${v}`);
+  const mark = !row.emptyOk || !row.intentOk || forbiddenViolations.length || scopeViolations.length
     ? red("FAIL")
     : scored && s < 0.5
       ? yellow("weak")
@@ -436,6 +523,50 @@ for (const q of questions) {
 
 // --- aggregate ---------------------------------------------------------------
 const scoredRows = rows.filter((r) => !Number.isNaN(r.ndcg));
+
+/**
+ * Paraphrase-cluster consistency: of the clusters (a parent question plus its
+ * rewordings), the share where every member finds gold in the top 10. This is
+ * the robustness number: a system that answers "what is ridge regression" but
+ * not "explain regression with an L2 penalty" has memorised the professor's
+ * phrasing, not indexed the course.
+ */
+const clusters = new Map<string, Row[]>();
+for (const r of rows) {
+  const key = r.paraphraseOf ?? (rows.some((o) => o.paraphraseOf === r.id) ? r.id : null);
+  if (!key) continue;
+  clusters.set(key, [...(clusters.get(key) ?? []), r]);
+}
+const clusterResults = [...clusters.entries()].map(([id, members]) => ({
+  id,
+  members: members.map((m) => m.id),
+  consistent: members.every((m) => Number.isNaN(m.recall) || m.recall > 0),
+}));
+const paraphraseConsistency = clusterResults.length
+  ? clusterResults.filter((c) => c.consistent).length / clusterResults.length
+  : 1;
+
+/**
+ * Floor calibration. `topCosine` is the score the answer/refuse decision runs
+ * on, so its two populations, questions with an answer in the corpus and
+ * questions without, are what decide whether any floor can work. AUROC is how
+ * separable they are; the recorded min/max show where RELEVANCE_FLOOR sits
+ * against each side.
+ */
+const answerableCos = rows
+  .filter((r) => !Number.isNaN(r.ndcg) && r.topCosine != null)
+  .map((r) => r.topCosine!) ;
+const emptyCos = rows
+  .filter((r) => Number.isNaN(r.ndcg) && r.topCosine != null)
+  .map((r) => r.topCosine!);
+const calibration = {
+  aurocFloor: Number(auroc(answerableCos, emptyCos).toFixed(4)),
+  answerableMinCosine: answerableCos.length ? Number(Math.min(...answerableCos).toFixed(4)) : null,
+  unanswerableMaxCosine: emptyCos.length ? Number(Math.max(...emptyCos).toFixed(4)) : null,
+  answerable: answerableCos.length,
+  unanswerable: emptyCos.length,
+};
+
 const summary = {
   questions: rows.length,
   scored: scoredRows.length,
@@ -443,11 +574,17 @@ const summary = {
   recall10: Number(mean(scoredRows.map((r) => r.recall)).toFixed(4)),
   mrr: Number(mean(scoredRows.map((r) => r.mrr)).toFixed(4)),
   p3: Number(mean(scoredRows.map((r) => r.p3)).toFixed(4)),
+  map10: Number(mean(scoredRows.map((r) => r.map)).toFixed(4)),
+  success1: Number(mean(scoredRows.map((r) => r.success1)).toFixed(4)),
+  success3: Number(mean(scoredRows.map((r) => r.success3)).toFixed(4)),
+  redundancyAt10: Number(mean(scoredRows.map((r) => r.redundancy)).toFixed(4)),
+  paraphraseConsistency: Number(paraphraseConsistency.toFixed(4)),
   intentAccuracy: Number((rows.filter((r) => r.intentOk).length / rows.length).toFixed(4)),
   examPrepAccuracy: Number((rows.filter((r) => r.examPrepOk).length / rows.length).toFixed(4)),
   authorityAccuracy: Number((rows.filter((r) => r.authorityOk).length / rows.length).toFixed(4)),
   emptyCorrectness: Number((rows.filter((r) => r.emptyOk).length / rows.length).toFixed(4)),
   forbiddenViolations: rows.reduce((n, r) => n + r.forbiddenViolations.length, 0),
+  scopeViolations: rows.reduce((n, r) => n + r.scopeViolations.length, 0),
   latencyP50: percentile(rows.map((r) => r.latencyMs), 50),
   latencyP95: percentile(rows.map((r) => r.latencyMs), 95),
   costUsdTotal: Number(totalCost.toFixed(5)),
@@ -459,12 +596,82 @@ for (const [k, v] of Object.entries(summary)) {
   console.log(`  ${k.padEnd(22)} ${typeof v === "number" ? v : v}`);
 }
 
+// --- slices -----------------------------------------------------------------
+// The mean is where regressions hide. Sixty questions can hold a steady
+// average while one category quietly dies, and the category is the diagnosis.
+const byCategory = new Map<string, Row[]>();
+for (const r of rows) byCategory.set(r.category, [...(byCategory.get(r.category) ?? []), r]);
+console.log(`\n${bold("by category")}`);
+for (const [cat, list] of [...byCategory.entries()].sort()) {
+  const catScored = list.filter((r) => !Number.isNaN(r.ndcg));
+  const ok = list.filter(
+    (r) =>
+      r.emptyOk &&
+      r.intentOk &&
+      !r.forbiddenViolations.length &&
+      !r.scopeViolations.length &&
+      (Number.isNaN(r.recall) || r.recall > 0)
+  ).length;
+  console.log(
+    `  ${cat.padEnd(18)} ${String(list.length).padStart(2)} questions  ${ok}/${list.length} clean` +
+      (catScored.length
+        ? `  nDCG ${mean(catScored.map((r) => r.ndcg)).toFixed(3)}  R@10 ${mean(catScored.map((r) => r.recall)).toFixed(3)}`
+        : "")
+  );
+}
+
+if (clusterResults.length) {
+  console.log(`\n${bold("paraphrase clusters")} ${dim(`(${clusterResults.length})`)}`);
+  for (const c of clusterResults.filter((c) => !c.consistent)) {
+    console.log(red(`  inconsistent: ${c.id} [${c.members.join(", ")}]`));
+  }
+  if (clusterResults.every((c) => c.consistent)) console.log(green("  all consistent"));
+}
+
+// Where the milliseconds actually go. p50 per stage across the run, so
+// "retrieval is slow" arrives pre-diagnosed.
+const stageNames = [...new Set(rows.flatMap((r) => Object.keys(r.stageMs ?? {})))];
+if (stageNames.length) {
+  console.log(`\n${bold("stage latency p50/p95 (ms)")}`);
+  for (const stage of stageNames) {
+    const xs = rows.map((r) => r.stageMs?.[stage]).filter((v): v is number => v != null);
+    console.log(
+      `  ${stage.padEnd(14)} ${String(percentile(xs, 50)).padStart(6)} ${String(percentile(xs, 95)).padStart(6)}`
+    );
+  }
+}
+
+console.log(`\n${bold("floor calibration")}`);
+console.log(`  AUROC(topCosine)       ${calibration.aurocFloor}  ${dim(`${calibration.answerable} answerable vs ${calibration.unanswerable} not`)}`);
+console.log(`  answerable min cosine  ${calibration.answerableMinCosine}`);
+console.log(`  unanswerable max       ${calibration.unanswerableMaxCosine}  ${dim("floor is 0.2; separation holds while these straddle it")}`);
+
+if (REPORT) {
+  writeFileSync(
+    REPORT,
+    JSON.stringify(
+      {
+        recordedAt: new Date().toISOString(),
+        ablation: process.env.SYLA_RETRIEVAL_ABLATE ?? null,
+        summary,
+        calibration,
+        clusters: clusterResults,
+        rows: rows.map((r) => ({ ...r, detail: undefined })),
+      },
+      null,
+      2
+    ) + "\n"
+  );
+  console.log(dim(`\nreport written to ${REPORT}`));
+}
+
 const perQuestion = Object.fromEntries(
   rows.map((r) => [r.id, { ndcg: Number.isNaN(r.ndcg) ? null : Number(r.ndcg.toFixed(4)), recall: Number.isNaN(r.recall) ? null : Number(r.recall.toFixed(4)), emptyOk: r.emptyOk, intentOk: r.intentOk }])
 );
 
 // --- baseline comparison -----------------------------------------------------
 const baselinePath = join(HERE, "baseline.json");
+if (NO_GATE && !UPDATE) process.exit(0);
 if (UPDATE) {
   writeFileSync(
     baselinePath,
@@ -497,6 +704,10 @@ const GATED = [
   "recall10",
   "mrr",
   "p3",
+  "map10",
+  "success1",
+  "success3",
+  "paraphraseConsistency",
   "intentAccuracy",
   "examPrepAccuracy",
   "authorityAccuracy",
@@ -509,6 +720,10 @@ console.log(
 for (const k of GATED) {
   const now = summary[k];
   const was = baseline.summary[k];
+  if (was == null) {
+    console.log(dim(`  ${k.padEnd(22)} ${now.toFixed(4)}  (new metric, no baseline)`));
+    continue;
+  }
   const delta = now - was;
   const tolerance = DETERMINISTIC.has(k) ? TOLERANCE_EXACT : TOLERANCE_STOCHASTIC;
   const sign = delta > 0 ? "+" : "";
@@ -525,6 +740,9 @@ for (const k of GATED) {
   }
 }
 
+if (summary.scopeViolations > 0) {
+  regressions.push(`isolation: ${summary.scopeViolations} passage(s) leaked across a course scope`);
+}
 if (summary.forbiddenViolations > baseline.summary.forbiddenViolations) {
   regressions.push(
     `noise: ${baseline.summary.forbiddenViolations} -> ${summary.forbiddenViolations} forbidden results`

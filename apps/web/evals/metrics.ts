@@ -139,6 +139,69 @@ export function precisionAt(grades: number[], k: number): number {
   return top.filter((g) => g > 0).length / top.length;
 }
 
+/**
+ * Average precision over the collapsed ranking.
+ *
+ * The one ranking metric here that cares about *every* relevant artifact's
+ * position, not only the first (MRR) or the discounted top (nDCG). A run that
+ * finds the right lecture first and buries the other half of the answer at
+ * rank 9 keeps its MRR and loses AP, which is exactly the difference a student
+ * assembling a complete answer feels.
+ */
+export function averagePrecision(grades: number[], gold: GoldEntry[], k: number): number {
+  const totalRelevant = new Set(gold.filter((g) => g.grade > 0).map((g) => g.artifact)).size;
+  if (!totalRelevant) return 1;
+  let hits = 0;
+  let sum = 0;
+  for (let i = 0; i < Math.min(grades.length, k); i++) {
+    if (grades[i] > 0) {
+      hits++;
+      sum += hits / (i + 1);
+    }
+  }
+  return sum / Math.min(totalRelevant, k);
+}
+
+/** Whether anything relevant appears in the top k. The pass/fail a student sees. */
+export function successAt(grades: number[], k: number): number {
+  return grades.slice(0, k).some((g) => g > 0) ? 1 : 0;
+}
+
+/**
+ * Area under the ROC curve for a score that separates two populations.
+ *
+ * Used on `topCosine`: answerable questions should score high, out-of-scope
+ * ones low, and the floor is a threshold on exactly this axis. AUROC says how
+ * separable the populations are at all; 1.0 means some threshold is perfect,
+ * 0.5 means the score is a coin flip and no floor can work.
+ *
+ * Computed by rank statistics (Mann-Whitney), with ties counted half.
+ */
+export function auroc(positives: number[], negatives: number[]): number {
+  if (!positives.length || !negatives.length) return NaN;
+  let wins = 0;
+  for (const p of positives) {
+    for (const n of negatives) {
+      if (p > n) wins += 1;
+      else if (p === n) wins += 0.5;
+    }
+  }
+  return wins / (positives.length * negatives.length);
+}
+
+/**
+ * Redundancy of the returned list: the share of passages past the first from
+ * each artifact. Zero means every result is a distinct source; high values
+ * mean the list spent its space repeating one document. Dedup exists to hold
+ * this down, and a metric is how we notice if it stops working.
+ */
+export function redundancy(items: ResultItem[], k: number): number {
+  const top = items.slice(0, k);
+  if (top.length <= 1) return 0;
+  const distinct = new Set(top.map((it) => it.artifactTitle)).size;
+  return (top.length - distinct) / top.length;
+}
+
 export function mean(xs: number[]): number {
   return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0;
 }

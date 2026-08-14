@@ -1,21 +1,27 @@
 {
-  "recordedAt": "2026-08-03T18:45:10.231Z",
+  "recordedAt": "2026-08-13T16:57:14.519Z",
   "summary": {
-    "questions": 35,
-    "scored": 29,
-    "ndcg10": 0.9114,
-    "recall10": 0.8644,
-    "mrr": 1,
-    "p3": 0.6724,
+    "questions": 60,
+    "scored": 45,
+    "ndcg10": 0.8552,
+    "recall10": 0.8659,
+    "mrr": 0.9667,
+    "p3": 0.6593,
+    "map10": 0.8136,
+    "success1": 0.9333,
+    "success3": 1,
+    "redundancyAt10": 0.438,
+    "paraphraseConsistency": 1,
     "intentAccuracy": 1,
     "examPrepAccuracy": 1,
     "authorityAccuracy": 1,
     "emptyCorrectness": 1,
     "forbiddenViolations": 0,
-    "latencyP50": 2530,
-    "latencyP95": 4064,
-    "costUsdTotal": 0.00887,
-    "costUsdPerQuery": 0.000254
+    "scopeViolations": 0,
+    "latencyP50": 3230,
+    "latencyP95": 5766,
+    "costUsdTotal": 0.01346,
+    "costUsdPerQuery": 0.000224
   },
   "perQuestion": {
     "econ-subst-effect": {
@@ -73,8 +79,8 @@
       "intentOk": true
     },
     "econ-present-value": {
-      "ndcg": 0.9173,
-      "recall": 0.5,
+      "ndcg": 1,
+      "recall": 1,
       "emptyOk": true,
       "intentOk": true
     },
@@ -181,14 +187,14 @@
       "intentOk": true
     },
     "econ-exam-prep": {
-      "ndcg": 0.9186,
+      "ndcg": 0.9216,
       "recall": 0.9,
       "emptyOk": true,
       "intentOk": true
     },
     "econ-midterm1-practice": {
-      "ndcg": 0.5759,
-      "recall": 0.5,
+      "ndcg": 0.5732,
+      "recall": 0.4,
       "emptyOk": true,
       "intentOk": true
     },
@@ -223,6 +229,156 @@
       "intentOk": true
     },
     "structured-upcoming": {
+      "ndcg": null,
+      "recall": null,
+      "emptyOk": true,
+      "intentOk": true
+    },
+    "para-subst-effect-1": {
+      "ndcg": 0.131,
+      "recall": 0.5,
+      "emptyOk": true,
+      "intentOk": true
+    },
+    "para-subst-effect-2": {
+      "ndcg": 0.3931,
+      "recall": 0.5,
+      "emptyOk": true,
+      "intentOk": true
+    },
+    "para-giffen-1": {
+      "ndcg": 0.7872,
+      "recall": 0.5,
+      "emptyOk": true,
+      "intentOk": true
+    },
+    "para-ridge-1": {
+      "ndcg": 1,
+      "recall": 1,
+      "emptyOk": true,
+      "intentOk": true
+    },
+    "para-lasso-ridge-1": {
+      "ndcg": 1,
+      "recall": 1,
+      "emptyOk": true,
+      "intentOk": true
+    },
+    "para-lasso-ridge-2": {
+      "ndcg": 1,
+      "recall": 1,
+      "emptyOk": true,
+      "intentOk": true
+    },
+    "para-glm-1": {
+      "ndcg": 1,
+      "recall": 1,
+      "emptyOk": true,
+      "intentOk": true
+    },
+    "para-budget-1": {
+      "ndcg": 0.6934,
+      "recall": 1,
+      "emptyOk": true,
+      "intentOk": true
+    },
+    "para-cv-1": {
+      "ndcg": 0.4286,
+      "recall": 1,
+      "emptyOk": true,
+      "intentOk": true
+    },
+    "para-grade-comp-1": {
+      "ndcg": 0.6653,
+      "recall": 1,
+      "emptyOk": true,
+      "intentOk": true
+    },
+    "typo-ridge": {
+      "ndcg": 1,
+      "recall": 1,
+      "emptyOk": true,
+      "intentOk": true
+    },
+    "typo-subst": {
+      "ndcg": 0.3931,
+      "recall": 0.5,
+      "emptyOk": true,
+      "intentOk": true
+    },
+    "typo-giffen": {
+      "ndcg": 0.7872,
+      "recall": 0.5,
+      "emptyOk": true,
+      "intentOk": true
+    },
+    "phrasing-budget": {
+      "ndcg": 0.6934,
+      "recall": 1,
+      "emptyOk": true,
+      "intentOk": true
+    },
+    "phrasing-mrs": {
+      "ndcg": 1,
+      "recall": 1,
+      "emptyOk": true,
+      "intentOk": true
+    },
+    "phrasing-lasso": {
+      "ndcg": 1,
+      "recall": 1,
+      "emptyOk": true,
+      "intentOk": true
+    },
+    "isolation-ridge-in-econ": {
+      "ndcg": null,
+      "recall": null,
+      "emptyOk": true,
+      "intentOk": true
+    },
+    "isolation-giffen-in-stat": {
+      "ndcg": null,
+      "recall": null,
+      "emptyOk": true,
+      "intentOk": true
+    },
+    "isolation-subst-in-stat": {
+      "ndcg": null,
+      "recall": null,
+      "emptyOk": true,
+      "intentOk": true
+    },
+    "oos-worldcup": {
+      "ndcg": null,
+      "recall": null,
+      "emptyOk": true,
+      "intentOk": true
+    },
+    "oos-poem": {
+      "ndcg": null,
+      "recall": null,
+      "emptyOk": true,
+      "intentOk": true
+    },
+    "oos-photosynthesis": {
+      "ndcg": null,
+      "recall": null,
+      "emptyOk": true,
+      "intentOk": true
+    },
+    "oos-entanglement": {
+      "ndcg": null,
+      "recall": null,
+      "emptyOk": true,
+      "intentOk": true
+    },
+    "structured-submitted": {
+      "ndcg": null,
+      "recall": null,
+      "emptyOk": true,
+      "intentOk": true
+    },
+    "structured-current-grade": {
       "ndcg": null,
       "recall": null,
       "emptyOk": true,

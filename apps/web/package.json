@@ -10,8 +10,8 @@
     "eval": "tsx --conditions=react-server --env-file=.env.local evals/run.mts",
     "eval:router": "tsx evals/router.test.mts",
     "eval:metrics": "tsx evals/metrics.test.mts",
-    "eval:all": "pnpm eval:types && pnpm eval:academic && pnpm eval:metrics && pnpm eval:math && pnpm eval:schedule && pnpm eval:panel && pnpm eval:changes && pnpm eval:workload && pnpm eval:study && pnpm eval:sources && pnpm eval:dataset && pnpm eval:collector && pnpm eval:router && pnpm eval:origin && pnpm eval:errors && pnpm eval:entitlements && pnpm eval:funnel && pnpm eval:economics && pnpm eval:agents-offline && pnpm eval:public-paths && pnpm eval:health && pnpm eval:toolchoice && pnpm eval",
-    "eval:ci": "pnpm eval:types && pnpm eval:academic && pnpm eval:metrics && pnpm eval:math && pnpm eval:schedule && pnpm eval:panel && pnpm eval:changes && pnpm eval:workload && pnpm eval:study && pnpm eval:sources && pnpm eval:dataset && pnpm eval:collector && pnpm eval:router && pnpm eval:origin && pnpm eval:errors && pnpm eval:entitlements && pnpm eval:funnel && pnpm eval:economics && pnpm eval:agents-offline && pnpm eval:public-paths && pnpm eval:health",
+    "eval:all": "pnpm eval:types && pnpm eval:academic && pnpm eval:metrics && pnpm eval:math && pnpm eval:schedule && pnpm eval:panel && pnpm eval:changes && pnpm eval:workload && pnpm eval:study && pnpm eval:sources && pnpm eval:dataset && pnpm eval:collector && pnpm eval:router && pnpm eval:origin && pnpm eval:errors && pnpm eval:entitlements && pnpm eval:funnel && pnpm eval:economics && pnpm eval:agents-offline && pnpm eval:public-paths && pnpm eval:health && pnpm eval:redirects && pnpm eval:ingest-bounds && pnpm eval:toolchoice && pnpm eval",
+    "eval:ci": "pnpm eval:types && pnpm eval:academic && pnpm eval:metrics && pnpm eval:math && pnpm eval:schedule && pnpm eval:panel && pnpm eval:changes && pnpm eval:workload && pnpm eval:study && pnpm eval:sources && pnpm eval:dataset && pnpm eval:collector && pnpm eval:router && pnpm eval:origin && pnpm eval:errors && pnpm eval:entitlements && pnpm eval:funnel && pnpm eval:economics && pnpm eval:agents-offline && pnpm eval:public-paths && pnpm eval:health && pnpm eval:redirects && pnpm eval:ingest-bounds",
     "eval:academic": "tsx evals/academic.test.mts",
     "eval:billing-webhook": "tsx --env-file=.env.local evals/billing-webhook.integration.mts",
     "eval:types": "tsc -p evals/tsconfig.json",
@@ -37,7 +37,6 @@
     "eval:dataset": "tsx evals/dataset.test.mts",
     "preflight:dataset": "tsx --conditions=react-server --env-file=.env.local preflight/dataset.mts",
     "eval:collector": "tsx evals/collector.test.mts",
-    "note": "tsx --conditions=react-server --env-file=.env.local tools/generate-note.mts",
     "preflight:admission": "tsx --conditions=react-server --env-file=.env.local preflight/admission.mts",
     "preflight:revocation": "tsx --conditions=react-server --env-file=.env.local preflight/revocation.mts",
     "preflight:ops": "tsx --conditions=react-server --env-file=.env.local preflight/ops.mts",
@@ -55,8 +54,11 @@
     "eval:agents": "tsx --conditions=react-server --env-file=.env.local evals/agents.integration.mts",
     "eval:agents-offline": "tsx evals/agents.test.mts",
     "eval:public-paths": "tsx evals/public-paths.test.mts",
+    "eval:redirects": "tsx evals/redirects.test.mts",
+    "eval:ingest-bounds": "tsx evals/ingest-bounds.test.mts",
     "eval:health": "tsx evals/health.test.mts",
-    "eval:alerts": "tsx --conditions=react-server --env-file=.env.local evals/alerts.integration.mts"
+    "eval:alerts": "tsx --conditions=react-server --env-file=.env.local evals/alerts.integration.mts",
+    "eval:ablation": "tsx evals/ablation.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.115.0",

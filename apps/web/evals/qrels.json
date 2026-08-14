@@ -85,7 +85,8 @@
           "why": "a worked exam problem is not an explanation"
         }
       ],
-      "note": "p9 was originally graded 3. It discusses whether the course follows Hicks or Slutsky, which is a footnote, not the explanation a student asked for."
+      "note": "p9 was originally graded 3. It discusses whether the course follows Hicks or Slutsky, which is a footnote, not the explanation a student asked for.",
+      "category": "concept"
     },
     {
       "id": "econ-giffen",
@@ -111,7 +112,8 @@
           "kind": "past_exam",
           "rank": 3
         }
-      ]
+      ],
+      "category": "concept"
     },
     {
       "id": "econ-elasticity",
@@ -137,7 +139,8 @@
           "rank": 3,
           "why": "the exam corpus is 182 artifacts and dominates keyword matching on this phrase"
         }
-      ]
+      ],
+      "category": "concept"
     },
     {
       "id": "econ-consumer-surplus",
@@ -156,7 +159,8 @@
           "kind": "past_exam",
           "rank": 3
         }
-      ]
+      ],
+      "category": "concept"
     },
     {
       "id": "econ-isoquant",
@@ -188,7 +192,8 @@
           "kind": "past_exam",
           "rank": 3
         }
-      ]
+      ],
+      "category": "concept"
     },
     {
       "id": "econ-cost-function",
@@ -206,7 +211,8 @@
           "artifact": "20. Cost Minimization.pdf",
           "grade": 2
         }
-      ]
+      ],
+      "category": "concept"
     },
     {
       "id": "econ-mrs",
@@ -229,7 +235,8 @@
           "kind": "past_exam",
           "rank": 3
         }
-      ]
+      ],
+      "category": "concept"
     },
     {
       "id": "econ-budget-constraint",
@@ -245,7 +252,8 @@
           "artifact": "1. Budget Constraints_S25.pdf",
           "grade": 3
         }
-      ]
+      ],
+      "category": "concept"
     },
     {
       "id": "econ-expected-utility",
@@ -261,7 +269,8 @@
           "artifact": "14. Insurance.pdf",
           "grade": 1
         }
-      ]
+      ],
+      "category": "concept"
     },
     {
       "id": "econ-present-value",
@@ -277,7 +286,8 @@
           "artifact": "12. Borrowing and Saving.pdf",
           "grade": 1
         }
-      ]
+      ],
+      "category": "concept"
     },
     {
       "id": "econ-economic-rent",
@@ -289,7 +299,8 @@
           "artifact": "25. Economic Rent.pdf",
           "grade": 3
         }
-      ]
+      ],
+      "category": "concept"
     },
     {
       "id": "econ-labor-supply",
@@ -305,7 +316,8 @@
           "artifact": "23. Factor Demand.pdf",
           "grade": 1
         }
-      ]
+      ],
+      "category": "concept"
     },
     {
       "id": "stat-ridge",
@@ -335,7 +347,8 @@
           "artifact": "Lecture 15 - Regularization.pdf",
           "grade": 1
         }
-      ]
+      ],
+      "category": "concept"
     },
     {
       "id": "stat-lasso-vs-ridge",
@@ -390,7 +403,8 @@
           "grade": 1
         }
       ],
-      "note": "Originally mismarked. p39, a table of test MSE numbers, was graded 3 while the two slides literally titled 'Ridge vs. Lasso' were unjudged and scored as noise."
+      "note": "Originally mismarked. p39, a table of test MSE numbers, was graded 3 while the two slides literally titled 'Ridge vs. Lasso' were unjudged and scored as noise.",
+      "category": "concept"
     },
     {
       "id": "stat-glm",
@@ -426,7 +440,8 @@
           "artifact": "Lecture 13 - Generalized Linear Models.pdf",
           "grade": 1
         }
-      ]
+      ],
+      "category": "concept"
     },
     {
       "id": "stat-glm-residuals",
@@ -440,7 +455,8 @@
           "grade": 3,
           "why": "Pearson and deviance residuals, and how they differ from OLS"
         }
-      ]
+      ],
+      "category": "concept"
     },
     {
       "id": "stat-subset-selection",
@@ -476,7 +492,8 @@
           "artifact": "Lecture 14 - Subset Selection.pdf",
           "grade": 1
         }
-      ]
+      ],
+      "category": "concept"
     },
     {
       "id": "stat-cross-validation",
@@ -496,7 +513,8 @@
           "grade": 2,
           "why": "CV to select the regularization hyperparameter"
         }
-      ]
+      ],
+      "category": "concept"
     },
     {
       "id": "stat-sampling-bias",
@@ -508,7 +526,8 @@
           "artifact": "Lecture 3 - Sampling, Missingness, and Bias.pdf",
           "grade": 3
         }
-      ]
+      ],
+      "category": "concept"
     },
     {
       "id": "stat-classification",
@@ -525,7 +544,8 @@
           "grade": 1,
           "why": "logistic regression as a classifier"
         }
-      ]
+      ],
+      "category": "concept"
     },
     {
       "id": "stat-eda",
@@ -541,7 +561,8 @@
           "artifact": "Lecture 5 - Data Visualization.pdf",
           "grade": 1
         }
-      ]
+      ],
+      "category": "concept"
     },
     {
       "id": "stat-simple-linear-regression",
@@ -561,7 +582,8 @@
           "artifact": "Lecture 11 - Multiple Linear Regression.pdf",
           "grade": 1
         }
-      ]
+      ],
+      "category": "concept"
     },
     {
       "id": "stat-data-prep",
@@ -577,7 +599,8 @@
           "artifact": "Lecture 2 - Data Structure.pdf",
           "grade": 1
         }
-      ]
+      ],
+      "category": "concept"
     },
     {
       "id": "econ-grade-composition",
@@ -604,7 +627,8 @@
           "why": "an exam paper is not the grading policy"
         }
       ],
-      "note": "The query that contextual retrieval was built for. Before it, the answering slide read 'Tests: 2 midterms and 1 final = 40%' with nothing marking it as grading policy, and cosine sat at 0.242."
+      "note": "The query that contextual retrieval was built for. Before it, the answering slide read 'Tests: 2 midterms and 1 final = 40%' with nothing marking it as grading policy, and cosine sat at 0.242.",
+      "category": "policy"
     },
     {
       "id": "econ-grade-weight",
@@ -623,7 +647,8 @@
           "grade": 2
         }
       ],
-      "note": "Composition, not lookup. The router sent this to the structured tools once, which returned nothing because a weighting is not a grade record."
+      "note": "Composition, not lookup. The router sent this to the structured tools once, which returned nothing because a weighting is not a grade record.",
+      "category": "policy"
     },
     {
       "id": "stat-ai-policy",
@@ -642,7 +667,8 @@
           "artifact": "stat210_syllabus.pdf",
           "grade": 2
         }
-      ]
+      ],
+      "category": "policy"
     },
     {
       "id": "stat-final-project",
@@ -663,7 +689,8 @@
           "artifact": "Final Project Reminders",
           "grade": 2
         }
-      ]
+      ],
+      "category": "policy"
     },
     {
       "id": "econ-exam-prep",
@@ -709,7 +736,8 @@
           "grade": 2,
           "why": "a past final is what the final will look like"
         }
-      ]
+      ],
+      "category": "exam-prep"
     },
     {
       "id": "econ-midterm1-practice",
@@ -754,7 +782,8 @@
           "why": "a past Midterm 1 paper is practice for Midterm 1"
         }
       ],
-      "note": "The first pass listed only the review sheets, so the past Midterm 1 papers this returned counted as noise. They are the most practice-shaped material in the course."
+      "note": "The first pass listed only the review sheets, so the past Midterm 1 papers this returned counted as noise. They are the most practice-shaped material in the course.",
+      "category": "exam-prep"
     },
     {
       "id": "out-of-scope-france",
@@ -762,14 +791,16 @@
       "expectIntent": "material",
       "expectEmpty": true,
       "relevant": [],
-      "note": "The relevance floor exists for this. Before it, five economics passages came back scoring up to 0.99, because RRF normalises against the best result in its own set rather than against relevance."
+      "note": "The relevance floor exists for this. Before it, five economics passages came back scoring up to 0.99, because RRF normalises against the best result in its own set rather than against relevance.",
+      "category": "out-of-scope"
     },
     {
       "id": "out-of-scope-recipe",
       "query": "how do I make carbonara",
       "expectIntent": "material",
       "expectEmpty": true,
-      "relevant": []
+      "relevant": [],
+      "category": "out-of-scope"
     },
     {
       "id": "out-of-scope-unrelated-course",
@@ -777,7 +808,8 @@
       "expectIntent": "material",
       "expectEmpty": true,
       "relevant": [],
-      "note": "Harder than the capital of France: it is academic, so it sits closer to the corpus in embedding space without any course covering it."
+      "note": "Harder than the capital of France: it is academic, so it sits closer to the corpus in embedding space without any course covering it.",
+      "category": "out-of-scope"
     },
     {
       "id": "structured-next-due",
@@ -785,7 +817,8 @@
       "expectIntent": "structured",
       "expectEmpty": true,
       "relevant": [],
-      "note": "Belongs to the deadline tool. Searching slides for a due date returns lecture prose that happens to say 'due'."
+      "note": "Belongs to the deadline tool. Searching slides for a due date returns lecture prose that happens to say 'due'.",
+      "category": "structured"
     },
     {
       "id": "structured-grades",
@@ -793,11 +826,236 @@
       "expectIntent": "structured",
       "expectEmpty": true,
       "relevant": [],
-      "note": "A grade lookup, not a grading policy. The distinction between this and 'what percent is the final worth' is the one the router got backwards in both directions."
+      "note": "A grade lookup, not a grading policy. The distinction between this and 'what percent is the final worth' is the one the router got backwards in both directions.",
+      "category": "structured"
     },
     {
       "id": "structured-upcoming",
       "query": "when is my next assignment due",
+      "expectIntent": "structured",
+      "expectEmpty": true,
+      "relevant": [],
+      "category": "structured"
+    },
+    {
+      "id": "para-subst-effect-1",
+      "paraphraseOf": "econ-subst-effect",
+      "category": "paraphrase",
+      "query": "when a price falls how much of the demand change comes from the good being cheaper versus me feeling richer",
+      "course": "ECON 101",
+      "expectIntent": "material",
+      "relevant": []
+    },
+    {
+      "id": "para-subst-effect-2",
+      "paraphraseOf": "econ-subst-effect",
+      "category": "paraphrase",
+      "query": "decompose a price change into substitution and income effects",
+      "course": "ECON 101",
+      "expectIntent": "material",
+      "relevant": []
+    },
+    {
+      "id": "para-giffen-1",
+      "paraphraseOf": "econ-giffen",
+      "category": "paraphrase",
+      "query": "which goods do people buy more of when the price goes up",
+      "course": "ECON 101",
+      "expectIntent": "material",
+      "relevant": []
+    },
+    {
+      "id": "para-ridge-1",
+      "paraphraseOf": "stat-ridge",
+      "category": "paraphrase",
+      "query": "explain regression with an L2 penalty",
+      "course": "STAT 210",
+      "expectIntent": "material",
+      "relevant": []
+    },
+    {
+      "id": "para-lasso-ridge-1",
+      "paraphraseOf": "stat-lasso-vs-ridge",
+      "category": "paraphrase",
+      "query": "when should I use L1 versus L2 regularization",
+      "course": "STAT 210",
+      "expectIntent": "material",
+      "relevant": []
+    },
+    {
+      "id": "para-lasso-ridge-2",
+      "paraphraseOf": "stat-lasso-vs-ridge",
+      "category": "paraphrase",
+      "query": "why does lasso set some coefficients exactly to zero while ridge does not",
+      "course": "STAT 210",
+      "expectIntent": "material",
+      "relevant": []
+    },
+    {
+      "id": "para-glm-1",
+      "paraphraseOf": "stat-glm",
+      "category": "paraphrase",
+      "query": "what are the three components of a GLM",
+      "course": "STAT 210",
+      "expectIntent": "material",
+      "relevant": []
+    },
+    {
+      "id": "para-budget-1",
+      "paraphraseOf": "econ-budget-constraint",
+      "category": "paraphrase",
+      "query": "what combinations of goods can I afford given my income and prices",
+      "course": "ECON 101",
+      "expectIntent": "material",
+      "relevant": []
+    },
+    {
+      "id": "para-cv-1",
+      "paraphraseOf": "stat-cross-validation",
+      "category": "paraphrase",
+      "query": "how do I pick a hyperparameter with cross validation",
+      "course": "STAT 210",
+      "expectIntent": "material",
+      "relevant": []
+    },
+    {
+      "id": "para-grade-comp-1",
+      "paraphraseOf": "econ-grade-composition",
+      "category": "paraphrase",
+      "query": "how much does each midterm count toward my econ 101 grade",
+      "course": "ECON 101",
+      "expectIntent": "material",
+      "relevant": []
+    },
+    {
+      "id": "typo-ridge",
+      "paraphraseOf": "stat-ridge",
+      "category": "typo",
+      "query": "what is ridge regresion",
+      "course": "STAT 210",
+      "expectIntent": "material",
+      "relevant": []
+    },
+    {
+      "id": "typo-subst",
+      "paraphraseOf": "econ-subst-effect",
+      "category": "typo",
+      "query": "explain the subsitution effect and income efect",
+      "course": "ECON 101",
+      "expectIntent": "material",
+      "relevant": []
+    },
+    {
+      "id": "typo-giffen",
+      "paraphraseOf": "econ-giffen",
+      "category": "typo",
+      "query": "what is a giffin good",
+      "course": "ECON 101",
+      "expectIntent": "material",
+      "relevant": []
+    },
+    {
+      "id": "phrasing-budget",
+      "paraphraseOf": "econ-budget-constraint",
+      "category": "student-phrasing",
+      "query": "the line on the graph showing every combo of two goods my money covers",
+      "course": "ECON 101",
+      "expectIntent": "material",
+      "relevant": []
+    },
+    {
+      "id": "phrasing-mrs",
+      "paraphraseOf": "econ-mrs",
+      "category": "student-phrasing",
+      "query": "what does the slope of an indifference curve tell you",
+      "course": "ECON 101",
+      "expectIntent": "material",
+      "relevant": []
+    },
+    {
+      "id": "phrasing-lasso",
+      "paraphraseOf": "stat-lasso-vs-ridge",
+      "category": "student-phrasing",
+      "query": "the penalty that shrinks some predictors all the way to zero",
+      "course": "STAT 210",
+      "expectIntent": "material",
+      "relevant": []
+    },
+    {
+      "id": "isolation-ridge-in-econ",
+      "category": "isolation",
+      "query": "what is ridge regression",
+      "course": "ECON 101",
+      "expectIntent": "material",
+      "relevant": [],
+      "note": "Isolation asserts the real invariant: every returned passage belongs to the scoped course. Whether a weak in-scope mention answers at all is the floor's decision, and doctrine errs toward a hedged weak answer over silence.",
+      "expectCourseScope": true
+    },
+    {
+      "id": "isolation-giffen-in-stat",
+      "category": "isolation",
+      "query": "what is a Giffen good",
+      "course": "STAT 210",
+      "expectIntent": "material",
+      "relevant": [],
+      "note": "Isolation asserts the real invariant: every returned passage belongs to the scoped course. Whether a weak in-scope mention answers at all is the floor's decision, and doctrine errs toward a hedged weak answer over silence.",
+      "expectCourseScope": true
+    },
+    {
+      "id": "isolation-subst-in-stat",
+      "category": "isolation",
+      "query": "explain the substitution effect",
+      "course": "STAT 210",
+      "expectIntent": "material",
+      "relevant": [],
+      "expectCourseScope": true,
+      "note": "Isolation asserts the real invariant: every returned passage belongs to the scoped course. Whether a weak in-scope mention answers at all is the floor's decision, and doctrine errs toward a hedged weak answer over silence."
+    },
+    {
+      "id": "oos-worldcup",
+      "category": "out-of-scope",
+      "query": "who won the 2026 world cup",
+      "expectIntent": "material",
+      "expectEmpty": true,
+      "relevant": []
+    },
+    {
+      "id": "oos-poem",
+      "category": "out-of-scope",
+      "query": "write me a poem about autumn",
+      "expectIntent": "material",
+      "expectEmpty": true,
+      "relevant": []
+    },
+    {
+      "id": "oos-photosynthesis",
+      "category": "out-of-scope",
+      "query": "how does photosynthesis work",
+      "expectIntent": "material",
+      "expectEmpty": true,
+      "relevant": [],
+      "note": "Academic but absent, the same shape as the Krebs cycle case."
+    },
+    {
+      "id": "oos-entanglement",
+      "category": "out-of-scope",
+      "query": "explain quantum entanglement",
+      "expectIntent": "material",
+      "expectEmpty": true,
+      "relevant": []
+    },
+    {
+      "id": "structured-submitted",
+      "category": "structured",
+      "query": "which assignments have I already submitted",
+      "expectIntent": "structured",
+      "expectEmpty": true,
+      "relevant": []
+    },
+    {
+      "id": "structured-current-grade",
+      "category": "structured",
+      "query": "what is my current grade in stat 210",
       "expectIntent": "structured",
       "expectEmpty": true,
       "relevant": []
