@@ -33,3 +33,23 @@ export async function signupsOpen(): Promise<boolean> {
     return false;
   }
 }
+
+/**
+ * The one call to action a stranger should see, given the state of the door.
+ *
+ * Computed in one place because it appears in five: the nav, the hero, the
+ * pricing band, the closing band, and the footer. When the door opened, four
+ * of those kept sending every visitor to the waitlist to "request access" to
+ * a product they could have signed into on the spot, which is a funnel that
+ * ends in an email nobody is going to send.
+ */
+export interface SignupCta {
+  href: "/login" | "/waitlist";
+  label: string;
+}
+
+export async function signupCta(): Promise<SignupCta> {
+  return (await signupsOpen())
+    ? { href: "/login", label: "Get started" }
+    : { href: "/waitlist", label: "Request access" };
+}

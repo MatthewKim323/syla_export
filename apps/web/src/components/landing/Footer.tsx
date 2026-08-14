@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Wordmark } from "@/components/ui";
 import { Shell } from "./Frame";
+import type { SignupCta } from "@/lib/signups";
 
 /**
  * The footer.
@@ -15,13 +16,16 @@ import { Shell } from "./Frame";
  * The assistant connection is actually made, so it is where the disclaimer belongs.
  */
 
-const COLUMNS: { title: string; links: { label: string; href: string }[] }[] = [
+const columns = (cta: SignupCta): { title: string; links: { label: string; href: string }[] }[] => [
   {
     title: "Product",
     links: [
       { label: "How it works", href: "#how" },
       { label: "What it costs", href: "#pricing" },
-      { label: "Request access", href: "/waitlist" },
+      // Follows the door: "Request access" while signups are closed, sign-in
+      // when they are open. A footer that sends people to wait for an invite
+      // nobody needs is the quiet version of a dead link.
+      ...(cta.href === "/login" ? [] : [{ label: cta.label, href: cta.href }]),
       { label: "Sign in", href: "/login" },
     ],
   },
@@ -41,7 +45,8 @@ const COLUMNS: { title: string; links: { label: string; href: string }[] }[] = [
   },
 ];
 
-export function Footer() {
+export function Footer({ cta }: { cta: SignupCta }) {
+  const COLUMNS = columns(cta);
   return (
     <footer className="border-t border-[var(--color-line-soft)] pb-14 pt-16">
       <Shell>

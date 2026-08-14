@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Wordmark } from "@/components/ui";
 import { NavScroll } from "./NavScroll";
+import type { SignupCta } from "@/lib/signups";
 
 /**
  * The landing page's header.
@@ -55,7 +56,7 @@ const LINKS: { label: string; href: string }[] = [
 /** Privacy lives in the footer too, so the phone row carries the other two. */
 const MOBILE_LINKS = LINKS.filter((l) => l.label !== "Privacy");
 
-export function Nav({ signedIn }: { signedIn: boolean }) {
+export function Nav({ signedIn, cta }: { signedIn: boolean; cta: SignupCta }) {
   return (
     <header className="fixed inset-x-0 top-0 z-50 pt-2">
       <NavScroll />
@@ -90,10 +91,10 @@ export function Nav({ signedIn }: { signedIn: boolean }) {
                 </Link>
               )}
               <Link
-                href={signedIn ? "/home" : "/waitlist"}
+                href={signedIn ? "/home" : cta.href}
                 className="inline-flex h-10 items-center rounded-full bg-accent px-4 text-[14px] font-medium text-on-accent transition hover:bg-accent-ink"
               >
-                {signedIn ? "Open Syla" : "Request access"}
+                {signedIn ? "Open Syla" : cta.label}
               </Link>
             </div>
           </div>

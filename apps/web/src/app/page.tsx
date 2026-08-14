@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Lock } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { currentAttribution, currentVisitorId, recordStep } from "@/lib/funnel";
+import { signupCta } from "@/lib/signups";
 import { AnswerSurface } from "@/components/landing/AnswerSurface";
 import { BrainConvergence } from "@/components/landing/BrainConvergence";
 import { ChangeTimeline } from "@/components/landing/ChangeTimeline";
@@ -78,7 +79,7 @@ async function isSignedIn(): Promise<boolean> {
 }
 
 export default async function LandingPage() {
-  const signedIn = await isSignedIn();
+  const [signedIn, cta] = await Promise.all([isSignedIn(), signupCta()]);
 
   /*
    * The denominator for everything else.
@@ -94,7 +95,7 @@ export default async function LandingPage() {
   return (
     <>
       <Motion />
-      <Nav signedIn={signedIn} />
+      <Nav signedIn={signedIn} cta={cta} />
 
       <main>
         {/* ── hero ──────────────────────────────────────────────────────────
@@ -133,7 +134,7 @@ export default async function LandingPage() {
                 </p>
 
                 <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
-                  <Cta href="/waitlist">Request access</Cta>
+                  <Cta href={cta.href}>{cta.label}</Cta>
                   <Link
                     href="/login"
                     className="text-[13.5px] text-accent-ink transition hover:text-accent"
@@ -317,7 +318,7 @@ export default async function LandingPage() {
               <h2 className="display text-[30px] leading-tight text-ink">What it costs</h2>
               <p className="label-fig">One free class. Upgrade anytime.</p>
             </div>
-            <Pricing />
+            <Pricing cta={cta} />
           </Reveal>
         </Band>
 
@@ -330,7 +331,7 @@ export default async function LandingPage() {
               </p>
             </Beat>
             <div className="mt-10 flex flex-wrap items-center justify-center gap-x-5 gap-y-3">
-              <Cta href="/waitlist">Request access</Cta>
+              <Cta href={cta.href}>{cta.label}</Cta>
               <Link
                 href="/privacy"
                 className="text-[13.5px] text-ink-faint transition hover:text-ink"
@@ -342,7 +343,7 @@ export default async function LandingPage() {
         </Band>
       </main>
 
-      <Footer />
+      <Footer cta={cta} />
     </>
   );
 }
