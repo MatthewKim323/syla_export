@@ -24,9 +24,12 @@
 -- allows the resumed batches to interleave slightly out of distance order,
 -- which costs nothing here because the outer query re-sorts by score anyway.
 --
--- Set per-function rather than per-session: a pooled connection must never
--- inherit a scan mode set by an unrelated request, the same reasoning as the
--- statement_timeout below it.
+-- Applied with set_config(..., is_local := true) inside a plpgsql body rather
+-- than a CREATE FUNCTION ... SET clause: attaching a custom extension GUC to
+-- proconfig requires a parameter ACL that Supabase's postgres role does not
+-- hold, while setting the same GUC at runtime is unrestricted. is_local scopes
+-- it to the surrounding transaction, so a pooled connection can never inherit
+-- it — the same isolation the statement_timeout below already has.
 
 create or replace function syla_search_vector(
   p_user       uuid,
@@ -50,11 +53,14 @@ returns table (
   math_score   real,
   score        double precision
 )
-language sql
+language plpgsql
 stable
 set statement_timeout = '8s'
-set hnsw.iterative_scan = 'relaxed_order'
 as $$
+begin
+  perform set_config('hnsw.iterative_scan', 'relaxed_order', true);
+
+  return query
   with candidates as (
     select
       c.id, c.artifact_id, c.course_id, c.text, c.page, c.section,
@@ -76,6 +82,7 @@ as $$
   join courses  co on co.id = cand.course_id
   order by cand.raw_score desc
   limit p_limit offset p_offset;
+end;
 $$;
 
 revoke all on function syla_search_vector from public, anon;
