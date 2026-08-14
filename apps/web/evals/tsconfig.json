@@ -15,6 +15,6 @@
     "moduleResolution": "bundler",
     "types": ["node"]
   },
-  "include": ["**/*.ts", "**/*.mts", "../tools/**/*.mts", "../preflight/**/*.mts", "../src/**/*.ts"],
+  "include": ["**/*.ts", "**/*.mts", "../tools/**/*.mts", "../loadtest/**/*.mts", "../preflight/**/*.mts", "../src/**/*.ts"],
   "exclude": []
 }

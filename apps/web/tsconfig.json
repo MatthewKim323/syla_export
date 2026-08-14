@@ -37,6 +37,7 @@
     "**/*.mts"
   ],
   "exclude": [
+    "loadtest",
     "node_modules",
     "evals",
     "tools",

@@ -59,7 +59,8 @@
     "eval:health": "tsx evals/health.test.mts",
     "eval:alerts": "tsx --conditions=react-server --env-file=.env.local evals/alerts.integration.mts",
     "eval:ablation": "tsx evals/ablation.mts",
-    "eval:expand": "tsx --conditions=react-server evals/expand.test.mts"
+    "eval:expand": "tsx --conditions=react-server evals/expand.test.mts",
+    "loadtest": "tsx --conditions=react-server --env-file=.env.local loadtest/run.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.115.0",
