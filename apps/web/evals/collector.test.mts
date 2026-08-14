@@ -44,11 +44,14 @@ interface Route {
   body?: unknown;
   /** Total items to serve across pages, to exercise Link-header pagination. */
   paginate?: unknown[];
+  /** Fail the first N hits with `status`, then serve `body`. */
+  failFirst?: number;
 }
 
 /** Stand up a Canvas that behaves however the test needs it to. */
 function fakeCanvas(routes: Route[]) {
   const seen: string[] = [];
+  const hits = new Map<string, number>();
 
   const impl = async (url: string) => {
     const path = String(url);
@@ -57,11 +60,17 @@ function fakeCanvas(routes: Route[]) {
     for (const r of routes) {
       if (!path.includes(r.match)) continue;
 
-      if (r.status && r.status >= 400) {
+      const n = (hits.get(r.match) ?? 0) + 1;
+      hits.set(r.match, n);
+
+      // A Canvas that throttles and then relents: fail the first N hits with
+      // the given status, then serve the body. How retry behaviour is tested.
+      const failing = r.failFirst != null ? n <= r.failFirst : Boolean(r.status && r.status >= 400);
+      if (failing) {
         return {
           ok: false,
-          status: r.status,
-          headers: { get: () => null },
+          status: r.status ?? 429,
+          headers: { get: (h: string) => (h === "Retry-After" ? "1" : null) },
           json: async () => ({}),
         };
       }
@@ -118,7 +127,11 @@ async function runCollector(routes: Route[], selected = ["101"]) {
   const canvas = fakeCanvas(routes);
   const g = globalThis as Record<string, unknown>;
 
-  g.location = { origin: "https://school.instructure.com" };
+  // The collector auto-runs when injected into a page; the harness evaluates
+  // it and then calls collect() explicitly, which double-collected everything
+  // and made request counts lie. A chrome-extension: protocol suppresses the
+  // auto-run, exactly as it does in the real service worker import.
+  g.location = { origin: "https://school.instructure.com", protocol: "chrome-extension:" };
   g.fetch = ((url: string) => canvas.impl(url)) as unknown;
   g.__SYLA_SELECTED_COURSES = selected;
 
@@ -244,6 +257,64 @@ if (callable) {
   const viaModules = (blocked.result?.payloads as { warnings?: string[]; files?: unknown[] }[])?.[0];
   check("a 403 on files is recovered through modules", (viaModules?.files?.length ?? 0) === 1, `${viaModules?.files?.length}`);
   check("and the student is told why", (viaModules?.warnings ?? []).some((w) => w.includes("Files tab restricted")), "");
+
+  // --- a Canvas that throttles, then relents -------------------------------
+  // One 429 must cost a retry, not the endpoint. Before backoff existed, a
+  // single throttled response marked assignments as failed for the whole sync.
+  const throttled = await runCollector([
+    { match: "/api/v1/courses?", body: [COURSE] },
+    { match: "/users/self", body: { id: 1, name: "Student" } },
+    {
+      match: "/courses/101/assignments",
+      failFirst: 1,
+      status: 429,
+      body: [{ id: 1, name: "PS1", due_at: null, submission_types: [] }],
+    },
+  ]);
+  const throttledPayload = (throttled.result?.payloads as { assignments?: unknown[]; warnings?: string[] }[])?.[0];
+  check(
+    "a single 429 is retried and the assignments still arrive",
+    (throttledPayload?.assignments?.length ?? 0) === 1,
+    `${throttledPayload?.assignments?.length ?? 0} collected`
+  );
+  check(
+    "and no warning is raised for a hiccup that healed",
+    !(throttledPayload?.warnings ?? []).some((w) => w.includes("assignments")),
+    (throttledPayload?.warnings ?? []).join("; ")
+  );
+
+  // --- a Canvas that throttles and never relents ---------------------------
+  const jammed = await runCollector([
+    { match: "/api/v1/courses?", body: [COURSE] },
+    { match: "/users/self", body: { id: 1, name: "Student" } },
+    { match: "/courses/101/assignments", status: 429 },
+  ]);
+  const jammedHits = jammed.seen.filter((u) => u.includes("/assignments")).length;
+  const jammedPayload = (jammed.result?.payloads as { warnings?: string[] }[])?.[0];
+  check("a persistent 429 gives up after bounded retries", jammedHits === 4, `${jammedHits} attempts`);
+  check(
+    "and says so in the warnings",
+    (jammedPayload?.warnings ?? []).some((w) => w.includes("HTTP 429")),
+    (jammedPayload?.warnings ?? []).join("; ")
+  );
+
+  // --- a session that dies mid-sync ----------------------------------------
+  // The one failure the student can fix themselves gets words they can act
+  // on, not a status code. 401 is deliberately not retried: a dead session
+  // does not come back because we asked again.
+  const expired = await runCollector([
+    { match: "/api/v1/courses?", body: [COURSE] },
+    { match: "/users/self", body: { id: 1, name: "Student" } },
+    { match: "/courses/101/assignments", status: 401 },
+  ]);
+  const expiredHits = expired.seen.filter((u) => u.includes("/assignments")).length;
+  const expiredPayload = (expired.result?.payloads as { warnings?: string[] }[])?.[0];
+  check("a mid-sync 401 is not retried", expiredHits === 1, `${expiredHits} attempts`);
+  check(
+    "and tells the student to sign in to Canvas again",
+    (expiredPayload?.warnings ?? []).some((w) => w.includes("signed you out mid-sync")),
+    (expiredPayload?.warnings ?? []).join("; ")
+  );
 } else {
   console.log("note  collector entry point not callable in isolation; source contracts only");
 }

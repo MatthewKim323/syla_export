@@ -43,6 +43,12 @@
     return null;
   }
 
+  // Throttles and hiccups are retried; refusals are not. Canvas fronts vary
+  // by school and a single 429 or gateway blip killing a whole endpoint's
+  // collection turns one slow second into "assignments missing" for the term.
+  const RETRYABLE = new Set([429, 502, 503, 504]);
+  const MAX_RETRIES = 3;
+
   /** Follows Canvas's RFC 5988 Link pagination. A first page is not a course. */
   async function getAll(path, { cap = MAX_PAGES, onCap } = {}) {
     let url = path.startsWith("http") ? path : `${ORIGIN}${path}`;
@@ -50,10 +56,23 @@
     let pages = 0;
 
     while (url && pages < cap) {
-      const res = await fetch(url, {
-        credentials: "include",
-        headers: { Accept: "application/json+canvas-string-ids, application/json" },
-      });
+      let res;
+      for (let attempt = 0; ; attempt++) {
+        res = await fetch(url, {
+          credentials: "include",
+          headers: { Accept: "application/json+canvas-string-ids, application/json" },
+        });
+        if (res.ok || !RETRYABLE.has(res.status) || attempt >= MAX_RETRIES) break;
+        // Honor Retry-After when Canvas names a delay, otherwise back off
+        // exponentially with jitter. Capped so a hostile header cannot park
+        // the sync for minutes.
+        const named = Number(res.headers.get("Retry-After"));
+        const wait =
+          Number.isFinite(named) && named > 0
+            ? Math.min(named * 1000, 15_000)
+            : 600 * 2 ** attempt + Math.floor(Math.random() * 250);
+        await sleep(wait);
+      }
       if (!res.ok) {
         throw Object.assign(new Error(`HTTP ${res.status} on ${url}`), { status: res.status });
       }
@@ -86,7 +105,13 @@
     try {
       return await getAll(path, opts);
     } catch (e) {
-      warnings.push(`${label}: ${e.status ? `HTTP ${e.status}` : e.message}`);
+      // A session that died mid-sync is the one failure the student can fix
+      // themselves, so it gets words they can act on instead of a status code.
+      warnings.push(
+        e.status === 401
+          ? `${label}: Canvas signed you out mid-sync. Open Canvas, sign in, then sync again.`
+          : `${label}: ${e.status ? `HTTP ${e.status}` : e.message}`
+      );
       return null;
     }
   }
