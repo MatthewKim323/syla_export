@@ -1,6 +1,30 @@
 import { z } from "zod";
 
 /**
+ * Abuse ceilings on ingested data.
+ *
+ * These are not product limits: product limits (courses per plan, artifacts
+ * per course, file bytes) live in plans.ts and are enforced where the cost is
+ * incurred. These exist because the ingest endpoint accepts JSON from anything
+ * holding a device token, which is to say from curl, and a schema with no
+ * bounds is an invitation to write a gigabyte of "announcement" into Postgres.
+ *
+ * Each ceiling is set an order of magnitude above anything a real Canvas
+ * course has produced (the heaviest observed course: 309 files, ~50
+ * assignments), so a legitimate sync can never hit one. Hitting one is not a
+ * plan problem, it is a hostile payload, and the whole request is refused.
+ */
+const SHORT = 512; // titles, names, codes, terms
+const URL_MAX = 2048;
+const ID_MAX = 128;
+const HTML_MAX = 500_000; // one Canvas page or assignment body
+const short = z.string().max(SHORT);
+const urlish = z.string().max(URL_MAX);
+const sourceId = z.string().max(ID_MAX);
+const html = z.string().max(HTML_MAX);
+const stamp = z.string().max(64);
+
+/**
  * Syla's internal academic model.
  *
  * These are the shapes the rest of the system speaks. Every source connector
@@ -27,44 +51,49 @@ export const ArtifactKind = z.enum([
 export type ArtifactKind = z.infer<typeof ArtifactKind>;
 
 export const SylaCourse = z.object({
-  canvasCourseId: z.string(),
-  code: z.string().nullable(),
-  name: z.string(),
-  professor: z.string().nullable(),
-  term: z.string().nullable(),
-  termSourceId: z.string().nullable().default(null),
-  termStartsAt: z.string().nullable().default(null),
-  termEndsAt: z.string().nullable().default(null),
-  canvasUrl: z.string().nullable(),
+  canvasCourseId: sourceId,
+  code: short.nullable(),
+  name: short,
+  professor: short.nullable(),
+  term: short.nullable(),
+  termSourceId: sourceId.nullable().default(null),
+  termStartsAt: stamp.nullable().default(null),
+  termEndsAt: stamp.nullable().default(null),
+  canvasUrl: urlish.nullable(),
 });
 export type SylaCourse = z.infer<typeof SylaCourse>;
 
 export const SylaAssignment = z.object({
-  canvasId: z.string(),
-  title: z.string(),
-  descriptionHtml: z.string().nullable(),
-  dueAt: z.string().nullable(),
-  unlockAt: z.string().nullable(),
-  lockAt: z.string().nullable(),
+  canvasId: sourceId,
+  title: short,
+  descriptionHtml: html.nullable(),
+  dueAt: stamp.nullable(),
+  unlockAt: stamp.nullable(),
+  lockAt: stamp.nullable(),
   pointsPossible: z.number().nullable(),
-  submissionTypes: z.array(z.string()),
-  htmlUrl: z.string().nullable(),
-  workflowState: z.string().nullable(),
-  submittedAt: z.string().nullable(),
+  submissionTypes: z.array(short).max(20),
+  htmlUrl: urlish.nullable(),
+  workflowState: short.nullable(),
+  submittedAt: stamp.nullable(),
   score: z.number().nullable(),
-  grade: z.string().nullable(),
-  rubric: z.unknown().nullable(),
-  updatedAtSource: z.string().nullable(),
+  grade: short.nullable(),
+  // Stored as JSON. Bounded by serialized size, because unknown shape means
+  // unknown depth, and depth is where a small payload becomes a large row.
+  rubric: z
+    .unknown()
+    .nullable()
+    .refine((v) => JSON.stringify(v ?? null).length <= 200_000, "rubric too large"),
+  updatedAtSource: stamp.nullable(),
 });
 export type SylaAssignment = z.infer<typeof SylaAssignment>;
 
 export const SylaAnnouncement = z.object({
-  canvasId: z.string(),
-  title: z.string(),
-  bodyHtml: z.string().nullable(),
-  author: z.string().nullable(),
-  postedAt: z.string().nullable(),
-  htmlUrl: z.string().nullable(),
+  canvasId: sourceId,
+  title: short,
+  bodyHtml: html.nullable(),
+  author: short.nullable(),
+  postedAt: stamp.nullable(),
+  htmlUrl: urlish.nullable(),
 });
 export type SylaAnnouncement = z.infer<typeof SylaAnnouncement>;
 
@@ -76,38 +105,38 @@ export type SylaAnnouncement = z.infer<typeof SylaAnnouncement>;
  * already connected should cost close to nothing.
  */
 export const SylaFileRef = z.object({
-  canvasId: z.string(),
-  title: z.string(),
+  canvasId: sourceId,
+  title: short,
   kind: ArtifactKind,
-  sourceUrl: z.string(),
-  mime: z.string().nullable(),
+  sourceUrl: urlish,
+  mime: short.nullable(),
   byteSize: z.number().nullable(),
-  contentHash: z.string().nullable(),
-  updatedAtSource: z.string().nullable(),
+  contentHash: z.string().max(128).nullable(),
+  updatedAtSource: stamp.nullable(),
 });
 export type SylaFileRef = z.infer<typeof SylaFileRef>;
 
 export const SylaPage = z.object({
-  canvasId: z.string(),
-  title: z.string(),
-  bodyHtml: z.string().nullable(),
-  htmlUrl: z.string().nullable(),
-  updatedAtSource: z.string().nullable(),
+  canvasId: sourceId,
+  title: short,
+  bodyHtml: html.nullable(),
+  htmlUrl: urlish.nullable(),
+  updatedAtSource: stamp.nullable(),
 });
 export type SylaPage = z.infer<typeof SylaPage>;
 
 /** What the extension POSTs to /api/ingest after crawling one course. */
 export const IngestPayload = z.object({
   schemaVersion: z.literal(1),
-  canvasBaseUrl: z.string(),
-  collectedAt: z.string(),
+  canvasBaseUrl: urlish,
+  collectedAt: stamp,
   course: SylaCourse,
-  assignments: z.array(SylaAssignment).default([]),
-  announcements: z.array(SylaAnnouncement).default([]),
-  files: z.array(SylaFileRef).default([]),
-  pages: z.array(SylaPage).default([]),
+  assignments: z.array(SylaAssignment).max(1_000).default([]),
+  announcements: z.array(SylaAnnouncement).max(1_000).default([]),
+  files: z.array(SylaFileRef).max(3_000).default([]),
+  pages: z.array(SylaPage).max(1_000).default([]),
   /** Non-fatal problems worth surfacing in the dashboard rather than swallowing. */
-  warnings: z.array(z.string()).default([]),
+  warnings: z.array(z.string().max(1_000)).max(50).default([]),
   /**
    * Why this sync is happening.
    *
