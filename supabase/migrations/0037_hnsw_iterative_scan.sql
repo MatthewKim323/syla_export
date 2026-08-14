@@ -30,6 +30,15 @@
 -- hold, while setting the same GUC at runtime is unrestricted. is_local scopes
 -- it to the surrounding transaction, so a pooled connection can never inherit
 -- it — the same isolation the statement_timeout below already has.
+--
+-- plan_cache_mode is the price of plpgsql, and it is not optional. A
+-- language sql function inlines into its caller and is planned fresh against
+-- the index every time; plpgsql caches plans, and from the sixth execution on
+-- a pooled connection Postgres may switch to a generic plan that abandons the
+-- HNSW index for a sequential scan. Measured: isolated calls fast and full of
+-- rows, sustained runs timing out at 8s with an empty vector stage, failures
+-- landing on whichever questions drew a warmed connection. force_custom_plan
+-- re-plans per call, which costs milliseconds and keeps the index.
 
 create or replace function syla_search_vector(
   p_user       uuid,
@@ -56,6 +65,7 @@ returns table (
 language plpgsql
 stable
 set statement_timeout = '8s'
+set plan_cache_mode = 'force_custom_plan'
 as $$
 begin
   perform set_config('hnsw.iterative_scan', 'relaxed_order', true);

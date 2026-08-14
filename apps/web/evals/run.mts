@@ -23,7 +23,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { createAdminClient } from "../src/lib/supabase/admin.ts";
-import { retrieve, type TracedCandidate } from "../src/lib/retrieval.ts";
+import { RELEVANCE_FLOOR, retrieve, type TracedCandidate } from "../src/lib/retrieval.ts";
 import {
   auroc,
   averagePrecision,
@@ -644,7 +644,7 @@ if (stageNames.length) {
 console.log(`\n${bold("floor calibration")}`);
 console.log(`  AUROC(topCosine)       ${calibration.aurocFloor}  ${dim(`${calibration.answerable} answerable vs ${calibration.unanswerable} not`)}`);
 console.log(`  answerable min cosine  ${calibration.answerableMinCosine}`);
-console.log(`  unanswerable max       ${calibration.unanswerableMaxCosine}  ${dim("floor is 0.2; separation holds while these straddle it")}`);
+console.log(`  unanswerable max       ${calibration.unanswerableMaxCosine}  ${dim(`floor is ${RELEVANCE_FLOOR}; separation holds while these straddle it`)}`);
 
 if (REPORT) {
   writeFileSync(

@@ -337,6 +337,42 @@ rewrites). The committed baseline records this run.
 
 ---
 
+### 5.7 The 0037 saga: applying the starvation fix (same night)
+
+Applying §4.1's migration to the live database was its own experiment, and it
+earned its subsection because every step was measured.
+
+**Attempt one refused.** Attaching `hnsw.iterative_scan` to the function's
+`SET` clause requires a parameter ACL on custom extension GUCs that
+Supabase's `postgres` role does not hold. Runtime `set_config` is
+unrestricted, so the function became plpgsql with a transaction-local
+`set_config` — same isolation as its `statement_timeout`.
+
+**Attempt two worked, then broke under load.** Isolated calls returned 50
+vector hits where the starved scan returned 0, and single questions scored
+perfectly. Full runs then failed chaotically: empty vector stages, 8-second
+timeouts, different questions each run. The cause was the language change
+itself: `language sql` functions inline and plan fresh against the HNSW index
+every call; plpgsql caches plans, and from the sixth execution on a pooled
+connection Postgres switched to a generic plan that abandoned the index for
+a sequential scan. `plan_cache_mode = force_custom_plan` (a standard GUC, no
+ACL) re-plans per call for milliseconds. A 15-call hammer test on warmed
+connections: every call full, ~170ms warm.
+
+**The healthy scan moved the floor.** With the graph walked properly,
+"explain quantum entanglement" reaches an in-corpus chunk at cosine 0.2096 —
+over the old 0.20 floor — while the weakest genuine answerable (the
+misspelled Giffen question) holds at 0.3094. RELEVANCE_FLOOR moved to 0.26,
+the midpoint of the measured gap, 0.05 margin to each edge. The final gate:
+**no regressions**, refusals back to exact-1.0, and nDCG/MAP slightly above
+the pre-migration baseline — the starvation fix was worth ranking quality,
+not just correctness.
+
+The migration file carries all three lessons so the next database applies
+the final form directly.
+
+---
+
 ## 6. VERDICT BY DIMENSION
 
 | frontier practice | Syla | evidence |
@@ -367,8 +403,9 @@ the seams, and all three are fixed with the fixes pinned by tests.
 In descending expected value, each one measurable with the instrument this
 audit built:
 
-1. **Apply migration 0037** (one command; §4.1). The vector channel is
-   partially blind for scoped queries until it lands.
+1. ~~Apply migration 0037~~ **Done** (§5.7): applied, plan-cache hardened,
+   proven with a 15-call hammer test, floor recalibrated on the healthier
+   score distribution.
 2. ~~Query expansion~~ **Done, same day**: confidence-gated multi-query
    expansion shipped and swept (§5.6). Paraphrase R@10 0.85 → 0.90.
 3. **A dedicated reranker trial**: swap gpt-4.1-nano for a cross-encoder API

@@ -51,12 +51,23 @@ import { recordUsage } from "@/lib/usage";
  *   0.507  "what percent is the midterm worth"    good
  *
  * The first guess of 0.28 sat above a question that Syla could actually answer,
- * and silently returned nothing. 0.20 clears the irrelevant case by a wide
- * margin while letting weak-but-real matches through, which is the right side
- * to err on: the model still receives coverage and can hedge, whereas a
- * suppressed answer is invisible to everyone.
+ * and silently returned nothing. 0.20 then cleared everything cleanly for as
+ * long as the vector scan was starving on course filters (0037): the nearest
+ * chunks it failed to reach were exactly the ones that score an out-of-scope
+ * question honestly.
+ *
+ * Re-measured after 0037, when the healthy scan moved the populations:
+ *
+ *   0.2096  "explain quantum entanglement"     best in-corpus chunk, unanswerable
+ *   0.3094  "what is a giffin good"            weakest genuinely answerable (typo)
+ *   0.4220  grading-policy family               next answerable above it
+ *
+ * 0.26 is the midpoint of the measured gap, with 0.05 of margin to the
+ * strongest refusal and 0.05 to the weakest answer. The eval's calibration
+ * section re-measures both edges on every run, so the next time the corpus
+ * moves them, the number moves on data rather than on a bug report.
  */
-export const RELEVANCE_FLOOR = 0.2;
+export const RELEVANCE_FLOOR = 0.26;
 
 /**
  * Minimum true cosine for an individual passage to be returned.
