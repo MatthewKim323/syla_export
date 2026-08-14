@@ -57,13 +57,13 @@ function subscription(status: "active" | "canceled") {
   };
 }
 
-async function deliver(type: string, object: unknown, eventId: string) {
+async function deliver(type: string, object: unknown, eventId: string, createdEpoch?: number) {
   eventIds.push(eventId);
   const payload = JSON.stringify({
     id: eventId,
     object: "event",
     api_version: null,
-    created: Math.floor(Date.now() / 1000),
+    created: createdEpoch ?? Math.floor(Date.now() / 1000),
     data: { object },
     livemode: false,
     pending_webhooks: 1,
@@ -168,6 +168,37 @@ try {
   console.log("ok   invalid signatures are rejected");
   console.log("ok   webhook replay protection");
   console.log("ok   cancellation removes Pro entitlement");
+
+  /*
+   * Out-of-order delivery. Stripe guarantees at-least-once, not in-order: an
+   * old "active" update can land after the cancellation it predates, and
+   * before the ordering guard it won: the account read as Pro on the strength
+   * of a stale event. Requires migration 0038; probed rather than assumed so
+   * this suite still passes usefully on a database that predates it.
+   */
+  const { error: columnProbe } = await admin
+    .from("users")
+    .select("billing_state_as_of")
+    .eq("id", userId!)
+    .maybeSingle();
+  if (columnProbe) {
+    console.log("SKIP out-of-order delivery (migration 0038 not applied here)");
+  } else {
+    const stale = await deliver(
+      "customer.subscription.updated",
+      subscription("active"),
+      `evt_syla_stale_${nonce}`,
+      Math.floor(Date.now() / 1000) - 600
+    );
+    if (stale.received !== true) throw new Error("stale event was not acknowledged");
+    const afterStale = await account();
+    if (afterStale.tier !== "free" || afterStale.subscription_status !== "canceled") {
+      throw new Error(
+        `a stale event moved state backwards: ${JSON.stringify(afterStale)}`
+      );
+    }
+    console.log("ok   a late old event cannot resurrect a canceled subscription");
+  }
 } finally {
   if (eventIds.length > 0) await admin.from("billing_events").delete().in("id", eventIds);
   if (userId) await admin.from("users").delete().eq("id", userId);

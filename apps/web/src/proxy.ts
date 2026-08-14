@@ -36,6 +36,9 @@ const OPEN_EXACT = [
   // listing this as a prefix also opened /api/me/export and /api/me/memory,
   // which is how the first version of this let a pending account export.
   "/api/me",
+  // Browser-sent violation reports. A pending account's browser reports CSP
+  // violations like anyone else's, and a 403 here just loses the report.
+  "/api/csp-report",
 ];
 
 const OPEN_PREFIX = [

@@ -8,7 +8,22 @@ import { recordStep } from "@/lib/funnel";
 
 export const runtime = "nodejs";
 
-async function applySubscription(subscription: Stripe.Subscription): Promise<string> {
+/**
+ * Apply a subscription snapshot, refusing to move state backwards in time.
+ *
+ * Stripe delivers at least once and in no particular order: a cancellation
+ * and the older active update it superseded can arrive reversed, and writing
+ * whichever lands last leaves an account active on the strength of a stale
+ * event. `asOfEpoch` is the Stripe-clock moment the snapshot describes —
+ * event.created for subscription events, the retrieval moment for objects
+ * fetched fresh — and the update predicate only matches rows whose recorded
+ * moment is not newer. A stale event matches nothing, is recognised as stale
+ * rather than as a missing account, and returns without writing.
+ */
+async function applySubscription(
+  subscription: Stripe.Subscription,
+  asOfEpoch: number
+): Promise<string> {
   const item = subscription.items.data[0];
   if (!item || subscription.items.data.length !== 1) {
     throw new Error(`subscription ${subscription.id} must contain exactly one price`);
@@ -44,15 +59,59 @@ async function applySubscription(subscription: Stripe.Subscription): Promise<str
     current_period_end: item.current_period_end
       ? new Date(item.current_period_end * 1000).toISOString()
       : null,
+    billing_state_as_of: new Date(asOfEpoch * 1000).toISOString(),
   };
 
-  const query = admin.from("users").update(patch);
-  const { data, error } = sylaUserId
+  const asOf = patch.billing_state_as_of;
+  const query = admin
+    .from("users")
+    .update(patch)
+    // Equal is allowed: redelivery of the same event is already absorbed by
+    // the billing_events claim, and two distinct events in the same second
+    // order arbitrarily either way.
+    .or(`billing_state_as_of.is.null,billing_state_as_of.lte.${asOf}`);
+  let { data, error } = sylaUserId
     ? await query.eq("id", sylaUserId).select("id")
     : await query.eq("billing_customer_id", customerId).select("id");
+
+  /*
+   * Deploy-order tolerance: until migration 0038 adds the column, the guarded
+   * update fails with undefined_column, and a webhook that 500s on every
+   * delivery until someone runs SQL is a worse failure than the ordering race
+   * this guard closes. Fall back to the unguarded write, say so once per
+   * event, and the guard arms itself the moment the column exists.
+   */
+  if (error && /billing_state_as_of/.test(error.message)) {
+    report(
+      new Error("billing_state_as_of missing; apply migration 0038 to arm the ordering guard"),
+      { code: "billing_ordering_column_missing" },
+      "warning"
+    );
+    const { billing_state_as_of: _dropped, ...legacyPatch } = patch;
+    void _dropped;
+    const legacy = admin.from("users").update(legacyPatch);
+    ({ data, error } = sylaUserId
+      ? await legacy.eq("id", sylaUserId).select("id")
+      : await legacy.eq("billing_customer_id", customerId).select("id"));
+  }
   if (error) throw new Error(`could not apply subscription: ${error.message}`);
   const userId = data?.[0]?.id as string | undefined;
   if (!userId) {
+    // Nothing matched: either the account does not exist, which Stripe should
+    // retry, or it holds newer state than this event describes, which Stripe
+    // must not retry. The probe tells them apart.
+    const probe = sylaUserId
+      ? admin.from("users").select("id").eq("id", sylaUserId)
+      : admin.from("users").select("id").eq("billing_customer_id", customerId);
+    const { data: existing } = await probe.maybeSingle();
+    if (existing?.id) {
+      report(
+        new Error(`stale billing event skipped for subscription ${subscription.id}`),
+        { code: "billing_event_stale", extra: { asOf } },
+        "warning"
+      );
+      return existing.id as string;
+    }
     throw new Error(
       `no account matched subscription ${subscription.id} for customer ${customerId}`
     );
@@ -60,12 +119,14 @@ async function applySubscription(subscription: Stripe.Subscription): Promise<str
   return userId;
 }
 
-async function applyInvoice(invoice: Stripe.Invoice): Promise<string | null> {
+async function applyInvoice(invoice: Stripe.Invoice, asOfEpoch: number): Promise<string | null> {
   const reference = invoice.parent?.subscription_details?.subscription;
   if (!reference) return null;
+  // A freshly retrieved subscription describes now, not the event's moment.
   const subscription =
     typeof reference === "string" ? await stripe().subscriptions.retrieve(reference) : reference;
-  return applySubscription(subscription);
+  const asOf = typeof reference === "string" ? Math.floor(Date.now() / 1000) : asOfEpoch;
+  return applySubscription(subscription, asOf);
 }
 
 export async function POST(request: NextRequest) {
@@ -126,7 +187,7 @@ export async function POST(request: NextRequest) {
       case "customer.subscription.created":
       case "customer.subscription.updated":
       case "customer.subscription.deleted":
-        userId = await applySubscription(event.data.object as Stripe.Subscription);
+        userId = await applySubscription(event.data.object as Stripe.Subscription, event.created);
         break;
       case "checkout.session.completed": {
         const session = event.data.object as Stripe.Checkout.Session;
@@ -136,13 +197,16 @@ export async function POST(request: NextRequest) {
             typeof reference === "string"
               ? await stripe().subscriptions.retrieve(reference)
               : reference;
-          userId = await applySubscription(subscription);
+          // Retrieved fresh: the snapshot describes now, not the event moment.
+          const asOf =
+            typeof reference === "string" ? Math.floor(Date.now() / 1000) : event.created;
+          userId = await applySubscription(subscription, asOf);
         }
         break;
       }
       case "invoice.paid":
       case "invoice.payment_failed":
-        userId = await applyInvoice(event.data.object as Stripe.Invoice);
+        userId = await applyInvoice(event.data.object as Stripe.Invoice, event.created);
         break;
       default:
         break;

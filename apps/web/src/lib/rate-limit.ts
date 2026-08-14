@@ -150,6 +150,18 @@ export const LIMITS = {
    * which is how a limit ends up tuned in one place and forgotten in another.
    */
   oauthRegister: { limit: 20, windowMs: 60 * 60 * 1000, durable: true },
+  /**
+   * Per account. School autocomplete against the IPEDS snapshot.
+   *
+   * Database reads only, no paid inference, but it was the one session-authed
+   * search with no bucket at all. Local rather than durable for the same
+   * reason as deviceState: a Postgres round trip to ration Postgres round
+   * trips protects nothing. A person types a school name once or twice;
+   * sixty a minute is a script.
+   */
+  institutions: { limit: 60, windowMs: 60_000, durable: false },
+  /** Per IP. Browser-sent CSP violation reports: informative, unauthenticated, bounded. */
+  cspReport: { limit: 30, windowMs: 60_000, durable: false },
 } as const satisfies Record<string, LimitSpec>;
 
 export type LimitName = keyof typeof LIMITS;

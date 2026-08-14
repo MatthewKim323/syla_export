@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import type { AcademicCalendar } from "@syla/core";
 import type { InstitutionSearchResult } from "@/lib/institutions";
+import { consume } from "@/lib/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -25,6 +26,15 @@ export async function GET(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "not_authenticated" }, { status: 401 });
+
+  // Metered per account: a person types their school once or twice.
+  const gate = await consume("institutions", user.id);
+  if (!gate.allowed) {
+    return NextResponse.json(
+      { error: "rate_limited", retryAfterSeconds: gate.retryAfterSeconds },
+      { status: 429, headers: { "Retry-After": String(gate.retryAfterSeconds) } }
+    );
+  }
 
   const parsed = SearchInput.safeParse(request.nextUrl.searchParams.get("q"));
   if (!parsed.success) return NextResponse.json({ results: [] });
