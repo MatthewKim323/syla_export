@@ -1,13 +1,24 @@
 import { redirect } from "next/navigation";
 import { Sidebar } from "@/components/Sidebar";
 import { Palette } from "@/components/Palette";
-import { getAccount, getAppShell } from "@/lib/queries";
+import { getAccount, getAppShell, getSessionAdmission } from "@/lib/queries";
 import { isOperator } from "@/lib/ops";
 import { subscriptionPlanForInterval } from "@syla/core";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const account = await getAccount();
-  if (!account) redirect("/login");
+  if (!account) {
+    /*
+     * Null has two meanings and they deserve different doors. No session at
+     * all belongs at /login. A session whose account RLS hides from itself —
+     * pending or denied, by design since 0031 — belongs at /pending, where
+     * their standing is explained. Sending both to /login put every
+     * waitlisted signup in a loop: sign in, bounce to a signed-out screen,
+     * sign in again, wondering what broke.
+     */
+    const admission = await getSessionAdmission();
+    redirect(admission ? "/pending" : "/login");
+  }
   // Signed in but not admitted. Authentication is not entitlement, and every
   // account that reaches the product can spend money on embeddings and storage.
   if (account.accessStatus !== "approved") redirect("/pending");

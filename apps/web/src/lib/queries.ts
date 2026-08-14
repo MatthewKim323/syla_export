@@ -100,6 +100,46 @@ export interface DeviceRow {
   createdAt: string;
 }
 
+/**
+ * Who is signed in and where they stand, visible even to the unadmitted.
+ *
+ * The users RLS policy (0031) deliberately hides a pending or denied account
+ * from itself, which transitively closes every user-scoped table. Correct as
+ * a data boundary, and it produced a product trap: getAccount() returns null
+ * for exactly the people the /pending page exists for, so they bounced to a
+ * signed-out login screen in a loop, and "You are on the list" was dead code
+ * for its entire audience. Found by dogfooding sign-in with the door closed.
+ *
+ * This reads through the admin client, the same posture proxy.ts already
+ * takes for API admission: the server may know your status even when the
+ * database will not show you your row. It returns identity and standing,
+ * and nothing else an unadmitted account could misuse.
+ */
+export interface SessionAdmission {
+  email: string;
+  status: "pending" | "approved" | "denied";
+}
+
+export async function getSessionAdmission(): Promise<SessionAdmission | null> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  const { createAdminClient } = await import("@/lib/supabase/admin");
+  const { data } = await createAdminClient()
+    .from("users")
+    .select("email, access_status")
+    .eq("auth_user_id", user.id)
+    .maybeSingle();
+  if (!data) return null;
+  return {
+    email: data.email as string,
+    status: data.access_status as SessionAdmission["status"],
+  };
+}
+
 export async function getAccount(): Promise<Account | null> {
   const supabase = await createClient();
   const {

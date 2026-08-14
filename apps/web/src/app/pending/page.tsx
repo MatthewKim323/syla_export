@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { Clock, Sparkles } from "lucide-react";
-import { getAccount } from "@/lib/queries";
+import { getSessionAdmission } from "@/lib/queries";
 import { SignOutLink } from "@/components/SignOutLink";
 
 export const dynamic = "force-dynamic";
@@ -13,11 +13,18 @@ export const dynamic = "force-dynamic";
  * generic error assumes the product is broken.
  */
 export default async function PendingPage() {
-  const account = await getAccount();
-  if (!account) redirect("/login");
-  if (account.accessStatus === "approved") redirect("/home");
+  /*
+   * Read through the admission path, not getAccount(): RLS deliberately hides
+   * a pending account from itself (0031), so the account read returns null
+   * for exactly the audience this page exists for. That null used to bounce
+   * them to /login, which made this whole page unreachable by anyone who
+   * needed it.
+   */
+  const admission = await getSessionAdmission();
+  if (!admission) redirect("/login");
+  if (admission.status === "approved") redirect("/home");
 
-  const denied = account.accessStatus === "denied";
+  const denied = admission.status === "denied";
 
   return (
     <div className="grid min-h-dvh place-items-center px-6">
@@ -39,11 +46,11 @@ export default async function PendingPage() {
           <p className="mt-1.5 text-[14px] leading-relaxed text-ink-soft">
             {denied ? (
               <>
-                Syla is not open for <span className="text-ink">{account.email}</span> right now.
+                Syla is not open for <span className="text-ink">{admission.email}</span> right now.
               </>
             ) : (
               <>
-                <span className="text-ink">{account.email}</span> is signed in, but Syla is in a
+                <span className="text-ink">{admission.email}</span> is signed in, but Syla is in a
                 small private beta while we get retrieval right on real courses. We will email you
                 the moment a spot opens.
               </>
