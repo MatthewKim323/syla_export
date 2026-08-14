@@ -4,6 +4,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { safeNextPath } from "@/lib/safe-next";
 
 /**
  * Implicit-flow landing.
@@ -24,7 +25,9 @@ export default function AuthCompletePage() {
 }
 
 function Complete() {
-  const next = useSearchParams().get("next") ?? "/home";
+  // Sanitized before it ever reaches location.replace: raw, this was an open
+  // redirect that a sign-in link could aim at any site.
+  const next = safeNextPath(useSearchParams().get("next")) ?? "/home";
   const [error, setError] = useState<string | null>(null);
   // React runs effects twice in development. Without this guard the second pass
   // finds a fragment the first pass already consumed and reports a false error.

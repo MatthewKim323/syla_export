@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Loader2, MailCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { safeNextPath } from "@/lib/safe-next";
 import { Wordmark } from "@/components/ui";
 
 /**
@@ -80,7 +81,10 @@ export function LoginForm({ open }: { open: boolean }) {
   const [emailOpen, setEmailOpen] = useState(false);
   const [mode, setMode] = useState<EmailMode>("link");
   const router = useRouter();
-  const next = useSearchParams().get("next");
+  // Sanitized at the single point it is read. Raw, router.push(next) after a
+  // password sign-in navigated wherever the query string said, which makes the
+  // real login page the front half of a phishing link.
+  const next = safeNextPath(useSearchParams().get("next"));
 
   /**
    * Where Supabase sends the browser back to. Both providers land on the same
