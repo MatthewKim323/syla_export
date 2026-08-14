@@ -55,7 +55,11 @@ const STRUCTURED = [
   /\b(my )?(score|grade) on\b/i,
   /\bdid i (pass|fail)\b/i,
   /\bam i passing\b/i,
-  /\b(did i|have i)\s+(submit|turn in|hand in)/i,
+  // The adverb is optional and load-bearing: "which assignments have I
+  // *already* submitted" routed to material until the eval's structured slice
+  // caught it, and a submission-status answer from lecture prose is the exact
+  // failure class this router exists to prevent.
+  /\b(did i|have i)\s+(already\s+|not\s+|ever\s+)?(submit|turn(ed)?\s?in|hand(ed)?\s?in)/i,
   /\bhow many points\b/i,
   /\b(overdue|late|missing)\s+(work|assignment)/i,
 ];

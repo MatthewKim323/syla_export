@@ -20,6 +20,11 @@ const CASES: [string, string][] = [
   ["what did I get on problem set 4", "structured"],
   ["what is my current grade", "structured"],
   ["did I submit assignment 2", "structured"],
+  // The adverb variants. "have I already submitted" routed to material until
+  // the retrieval eval's structured slice caught it.
+  ["which assignments have I already submitted", "structured"],
+  ["have I ever turned in the lab report", "structured"],
+  ["did I not hand in problem set 3", "structured"],
   ["am I passing econ 101", "structured"],
   // definitions: must reach the material index
   ["what is price elasticity of demand", "material"],
