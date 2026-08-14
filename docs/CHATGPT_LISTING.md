@@ -46,8 +46,8 @@ That chain is tested by `preflight` and must stay green.
 > Syla is the academic context layer for the AI you already use.
 >
 > Connect your Canvas courses once through the Syla extension. Syla builds a
-> searchable index of each class — lectures, readings, assignments,
-> announcements, syllabus — and makes it available to ChatGPT when you ask.
+> searchable index of each class (lectures, readings, assignments,
+> announcements, syllabus) and makes it available to ChatGPT when you ask.
 >
 > Ask what a concept means and get your professor's own slides, cited by file
 > and page. Ask what is due and get the answer from Canvas records, never

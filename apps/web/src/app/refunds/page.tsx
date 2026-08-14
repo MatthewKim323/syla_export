@@ -2,7 +2,7 @@ import Link from "next/link";
 import { LegalPage, LegalSection } from "@/components/LegalPage";
 
 export const metadata = {
-  title: "Refund Policy | Syla",
+  title: "Refund Policy · Syla",
   description: "When and how Syla subscription charges can be refunded.",
 };
 

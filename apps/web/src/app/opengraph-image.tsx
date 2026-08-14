@@ -19,7 +19,7 @@ import { ImageResponse } from "next/og";
  * paper ground, the navy, and the wordmark instead.
  */
 
-export const alt = "Syla — your classes, inside ChatGPT";
+export const alt = "Syla · your classes, inside ChatGPT";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 

@@ -48,7 +48,7 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL
 
 export const metadata: Metadata = {
   metadataBase: siteUrl,
-  title: "Syla — your classes, inside ChatGPT",
+  title: "Syla · your classes, inside ChatGPT",
   description:
     "Syla connects your real academic life to the AI you already use. Connect your classes once, then talk to ChatGPT like it already understands your term.",
   // Generated from icon/logo_transparent.png with the source art's soft glow
@@ -67,13 +67,13 @@ export const metadata: Metadata = {
   // words on it. The file convention supplies both the OG and Twitter images.
   openGraph: {
     type: "website",
-    title: "Syla — your classes, inside ChatGPT",
+    title: "Syla · your classes, inside ChatGPT",
     description:
       "Connect your classes once, then talk to ChatGPT like it already understands your term.",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Syla — your classes, inside ChatGPT",
+    title: "Syla · your classes, inside ChatGPT",
     description:
       "Connect your classes once, then talk to ChatGPT like it already understands your term.",
   },

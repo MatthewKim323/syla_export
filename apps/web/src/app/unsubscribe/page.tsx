@@ -3,7 +3,7 @@ import { Wordmark } from "@/components/ui";
 import { ResumeAlerts } from "./ResumeAlerts";
 
 export const metadata = {
-  title: "Email preferences — Syla",
+  title: "Email preferences · Syla",
   description: "Sync alerts turned off.",
 };
 

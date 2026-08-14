@@ -15,7 +15,6 @@ import {
   Plug,
   Settings,
   ShieldCheck,
-  Sparkles,
   LifeBuoy,
   Sun,
 } from "lucide-react";
@@ -156,7 +155,7 @@ export function AccountMenu({
               onClick={() => setOpen(false)}
               className="mb-1 flex h-[34px] w-full items-center justify-center gap-1.5 rounded-[10px] bg-accent text-[13px] font-medium text-on-accent transition hover:bg-accent-ink"
             >
-              <Sparkles size={13} /> Choose a plan
+              Choose a plan
             </Link>
           )}
 

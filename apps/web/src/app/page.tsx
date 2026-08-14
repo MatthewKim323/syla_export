@@ -51,7 +51,7 @@ import { SemesterChart } from "@/components/landing/SemesterChart";
  */
 
 export const metadata = {
-  title: "Syla — your classes, inside ChatGPT",
+  title: "Syla · your classes, inside ChatGPT",
   description:
     "Connect your Canvas courses once. ChatGPT answers from your actual lecture slides, with the file and page it came from.",
 };

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { LegalPage, LegalSection } from "@/components/LegalPage";
 
 export const metadata = {
-  title: "Terms of Service | Syla",
+  title: "Terms of Service · Syla",
   description: "The terms for using Syla.",
 };
 

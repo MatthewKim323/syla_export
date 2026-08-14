@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Check, Sparkles } from "lucide-react";
+import { Check } from "lucide-react";
 import type { SignupCta } from "@/lib/signups";
 import {
   PLANS,
@@ -198,8 +198,7 @@ export function Pricing({ cta }: { cta: SignupCta }) {
           />
 
           <div className="mt-7 border-t border-line-soft pt-6">
-            <p className="mb-4 flex items-center gap-2 text-[13px] font-medium text-ink">
-              <Sparkles size={13} className="text-accent" />
+            <p className="mb-4 text-[13px] font-medium text-ink">
               Everything in Free, and:
             </p>
             <Features items={PRO_FEATURES} />

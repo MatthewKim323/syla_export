@@ -3,7 +3,7 @@ import { Wordmark } from "@/components/ui";
 import { SCOPES, SCOPE_LABELS } from "@syla/core";
 
 export const metadata = {
-  title: "Build on Syla — Agent API",
+  title: "Build on Syla · Agent API",
   description:
     "Give your own scripts and AI agents read access to your coursework over MCP. Endpoint, tokens, scopes, tools and limits.",
 };

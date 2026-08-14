@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertTriangle, CalendarClock, FileText, Megaphone, Sparkles } from "lucide-react";
+import { AlertTriangle, CalendarClock, ClipboardList, FileText, Megaphone } from "lucide-react";
 import type { ChangeDigest, ChangeEvent } from "@syla/core";
 
 /**
@@ -14,7 +14,7 @@ import type { ChangeDigest, ChangeEvent } from "@syla/core";
 const ICON: Record<string, React.ComponentType<{ size?: number; className?: string }>> = {
   deadline_moved: CalendarClock,
   deadline_set: CalendarClock,
-  new_assignment: Sparkles,
+  new_assignment: ClipboardList,
   new_announcement: Megaphone,
   new_material: FileText,
   rubric_changed: AlertTriangle,
