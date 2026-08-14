@@ -17,7 +17,7 @@ import { limitsFor, type Tier } from "@syla/core";
  * wrong in, since it is a business metric and not a bill.
  */
 
-export type Operation = "embed" | "contextualize" | "rerank";
+export type Operation = "embed" | "contextualize" | "rerank" | "expand";
 
 export async function recordUsage(
   admin: SupabaseClient,

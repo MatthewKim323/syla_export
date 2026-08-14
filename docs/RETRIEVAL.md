@@ -56,12 +56,16 @@ For material intent, the stages in execution order:
 1.  resolve scope          course_id / semester / all, from the tool call
 2.  classify query         intent axes: recency, authority, detail
 3.  keyword search         weighted tsvector, always runs, never skipped
-4.  embed query            (+ optional multi-query expansion, max 3)
-5.  vector search          HNSW cosine, two-stage CTE
+4.  embed query            keyword and vector run concurrently
+5.  vector search          HNSW cosine, two-stage CTE, iterative scan (0037)
 6.  RRF fusion             k = 60
 7.  cosine re-score        0.7 * normalized_rrf + 0.3 * true_cosine
 8.  authority boost        by artifact kind
 9.  recency boost          per-kind hyperbolic decay
+9b. expand (weak only)   best cosine in [0.20, 0.55): a small model rewrites
+                         the question into the professor's vocabulary, extra
+                         vector passes fuse in, re-scored against the ORIGINAL
+                         query embedding. The strong majority never pays.
 10. rerank                 cross-encoder over top ~40   [the piece gbrain lacks]
 11. dedup                  4 layers, ending with the syllabus guarantee
 12. assemble citations     every passage carries a resolvable source

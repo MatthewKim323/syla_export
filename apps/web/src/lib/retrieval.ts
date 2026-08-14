@@ -17,6 +17,7 @@ import {
 } from "@syla/core";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { embedBatch } from "@/lib/embed";
+import { EXPANSION_TRIGGER, expandQuery } from "@/lib/expand";
 import { rerank } from "@/lib/rerank";
 import { recordUsage } from "@/lib/usage";
 
@@ -130,6 +131,10 @@ export interface RetrievalDebug {
   stageErrors: Record<string, string>;
   /** How many passages ranked well enough to survive dedup but not to be shown. */
   passagesBelowFloor?: number;
+  /** Multi-query expansion: fired only in the weak-cosine zone. */
+  expansionApplied?: boolean;
+  expansionQueries?: number;
+  expansionCostUsd?: number;
   /** Present only when RetrievalOptions.trace is set. Ordered per stage. */
   trace?: Record<string, TracedCandidate[]>;
   /**
@@ -249,6 +254,31 @@ export async function retrieve(options: RetrievalOptions): Promise<RetrievalOutc
     }));
   };
 
+  /**
+   * Chunk embeddings fetched once per request, whoever asks.
+   *
+   * Three stages read embeddings — the re-score, the relevance floor, and the
+   * per-passage floor — and each was paying its own round trip for rows the
+   * previous stage had already pulled. The floor reads a subset of what the
+   * re-score fetched; the per-passage floor mostly re-reads the same again.
+   * Measured before: three fetches, ~850ms of p50 between them. The memo
+   * fetches only ids it has not seen, so the second and third reads are free.
+   */
+  const embeddingMemo = new Map<string, number[]>();
+  const embeddingsFor = async (chunkIds: string[]): Promise<Map<string, number[]>> => {
+    const missing = chunkIds.filter((id) => !embeddingMemo.has(id));
+    if (missing.length) {
+      const fetched = await fetchEmbeddings(admin, userId, missing);
+      for (const [id, vec] of fetched) embeddingMemo.set(id, vec);
+    }
+    const out = new Map<string, number[]>();
+    for (const id of chunkIds) {
+      const vec = embeddingMemo.get(id);
+      if (vec) out.set(id, vec);
+    }
+    return out;
+  };
+
   const coverage = await getCoverage(userId, courseIds);
 
   // A purely structured question never touches the index. The MCP tool boundary
@@ -261,57 +291,72 @@ export async function retrieve(options: RetrievalOptions): Promise<RetrievalOutc
 
   const innerLimit = Math.max(limit * 5, 40);
 
-  // --- keyword: always, and never blocking on embeddings ------------------
+  // --- keyword and vector, concurrently ------------------------------------
+  // Independent by construction: keyword never touches embeddings, vector never
+  // reads tsvectors. Running them in sequence billed the student both round
+  // trips end to end; concurrent, the slower one sets the pace. Each branch
+  // keeps its own failure isolation, so one going down still degrades to the
+  // other exactly as before.
   let keyword: Candidate[] = [];
-  const tKeyword = Date.now();
-  if (off.has("keyword")) {
-    debug.stageErrors.keyword = "ablated";
-  } else try {
-    const { data, error } = await admin.rpc("syla_search_keyword", {
-      p_user: userId,
-      p_courses: courseIds,
-      p_query: query,
-      p_limit: innerLimit,
-    });
-    if (error) debug.stageErrors.keyword = error.message;
-    keyword = ((data ?? []) as Row[]).map(toCandidate);
-    debug.keywordHits = keyword.length;
-    mark("keyword", keyword);
-  } catch (e) {
-    // Degrade to vector-only rather than failing the request.
-    debug.stageErrors.keyword = (e as Error).message;
-  }
-  debug.stageMs.keyword = Date.now() - tKeyword;
-
-  // --- vector -------------------------------------------------------------
   let vector: Candidate[] = [];
   let queryEmbedding: number[] | null = null;
-  const tVector = Date.now();
-  if (off.has("vector")) {
-    // The whole semantic half: no embedding, so the floor and re-score
-    // downstream degrade exactly as they do when the provider is down.
-    debug.stageErrors.vector = "ablated";
-  } else try {
-    const embedded = await embedBatch([query]);
-    queryEmbedding = embedded.embeddings[0] ?? null;
-    if (queryEmbedding) {
-      const { data, error } = await admin.rpc("syla_search_vector", {
+
+  const keywordSearch = async () => {
+    const t0 = Date.now();
+    if (off.has("keyword")) {
+      debug.stageErrors.keyword = "ablated";
+    } else try {
+      const { data, error } = await admin.rpc("syla_search_keyword", {
         p_user: userId,
         p_courses: courseIds,
-        p_embedding: `[${queryEmbedding.join(",")}]`,
+        p_query: query,
         p_limit: innerLimit,
       });
-      if (error) debug.stageErrors.vector = error.message;
-      vector = ((data ?? []) as Row[]).map(toCandidate);
-      debug.vectorHits = vector.length;
-      debug.vectorEnabled = true;
-      mark("vector", vector);
+      if (error) debug.stageErrors.keyword = error.message;
+      keyword = ((data ?? []) as Row[]).map(toCandidate);
+      debug.keywordHits = keyword.length;
+    } catch (e) {
+      // Degrade to vector-only rather than failing the request.
+      debug.stageErrors.keyword = (e as Error).message;
     }
-  } catch (e) {
-    // No embedding provider, or it is down. Keyword results still answer.
-    debug.stageErrors.embed = (e as Error).message;
-  }
-  debug.stageMs.vector = Date.now() - tVector;
+    debug.stageMs.keyword = Date.now() - t0;
+  };
+
+  const vectorSearch = async () => {
+    const t0 = Date.now();
+    if (off.has("vector")) {
+      // The whole semantic half: no embedding, so the floor and re-score
+      // downstream degrade exactly as they do when the provider is down.
+      debug.stageErrors.vector = "ablated";
+    } else try {
+      const embedded = await embedBatch([query]);
+      queryEmbedding = embedded.embeddings[0] ?? null;
+      if (queryEmbedding) {
+        const { data, error } = await admin.rpc("syla_search_vector", {
+          p_user: userId,
+          p_courses: courseIds,
+          p_embedding: `[${queryEmbedding.join(",")}]`,
+          p_limit: innerLimit,
+        });
+        if (error) debug.stageErrors.vector = error.message;
+        vector = ((data ?? []) as Row[]).map(toCandidate);
+        debug.vectorHits = vector.length;
+        debug.vectorEnabled = true;
+      }
+    } catch (e) {
+      // No embedding provider, or it is down. Keyword results still answer.
+      debug.stageErrors.embed = (e as Error).message;
+    }
+    debug.stageMs.vector = Date.now() - t0;
+  };
+
+  await Promise.all([keywordSearch(), vectorSearch()]);
+  // Marked after both settle, so the trace keeps its stable stage order.
+  mark("keyword", keyword);
+  mark("vector", vector);
+
+  // Closure-assigned above, so narrowing needs a local the compiler can trust.
+  const qe: number[] | null = queryEmbedding;
 
   if (!keyword.length && !vector.length) {
     debug.latencyMs = Date.now() - started;
@@ -326,14 +371,10 @@ export async function retrieve(options: RetrievalOptions): Promise<RetrievalOutc
   // --- cosine re-score ----------------------------------------------------
   // Gives keyword-only winners a semantic check they never had.
   const tRescore = Date.now();
-  if (!off.has("rescore") && queryEmbedding && fused.length) {
+  if (!off.has("rescore") && qe && fused.length) {
     try {
-      const embeddings = await fetchEmbeddings(
-        admin,
-        userId,
-        fused.slice(0, innerLimit).map((c) => c.chunkId)
-      );
-      fused = cosineReScore(fused, queryEmbedding, embeddings);
+      const embeddings = await embeddingsFor(fused.slice(0, innerLimit).map((c) => c.chunkId));
+      fused = cosineReScore(fused, qe, embeddings);
       mark("rescored", fused);
     } catch {
       // Keep fusion order.
@@ -369,17 +410,13 @@ export async function retrieve(options: RetrievalOptions): Promise<RetrievalOutc
   // are meant to reorder plausible candidates, not to make an irrelevant one
   // look confident.
   const tFloor = Date.now();
-  if (!off.has("floor") && queryEmbedding) {
+  if (!off.has("floor") && qe) {
     try {
-      const embeddings = await fetchEmbeddings(
-        admin,
-        userId,
-        fused.slice(0, 5).map((c) => c.chunkId)
-      );
+      const embeddings = await embeddingsFor(fused.slice(0, 5).map((c) => c.chunkId));
       const best = Math.max(
         ...fused.slice(0, 5).map((c) => {
           const e = embeddings.get(c.chunkId);
-          return e ? cosineSimilarity(queryEmbedding, e) : 0;
+          return e ? cosineSimilarity(qe, e) : 0;
         }),
         0
       );
@@ -395,6 +432,86 @@ export async function retrieve(options: RetrievalOptions): Promise<RetrievalOutc
     }
   }
   debug.stageMs.floor = Date.now() - tFloor;
+
+  // --- multi-query expansion ------------------------------------------------
+  // Only the weak zone pays for this. A first pass that already retrieves
+  // strongly (best cosine above the trigger) gains nothing from a second
+  // phrasing, and most questions are that; the soft tail — typos, casual
+  // phrasing, vocabulary that never appears on a slide — is where a rewrite
+  // in the professor's words finds what the student's words missed.
+  const tExpand = Date.now();
+  if (
+    !off.has("expand") &&
+    qe &&
+    debug.topCosine != null &&
+    debug.topCosine >= RELEVANCE_FLOOR &&
+    debug.topCosine < EXPANSION_TRIGGER
+  ) {
+    try {
+      const expansion = await expandQuery(query);
+      debug.expansionQueries = expansion.queries.length;
+      debug.expansionCostUsd = Number(expansion.costUsd.toFixed(6));
+      if (expansion.costUsd > 0) {
+        void recordUsage(admin, {
+          userId,
+          operation: "expand",
+          model: "gpt-4.1-nano",
+          costUsd: expansion.costUsd,
+        });
+      }
+
+      if (expansion.queries.length) {
+        const embedded = await embedBatch(expansion.queries);
+        const searches = embedded.embeddings.map(async (vec) => {
+          if (!vec) return [] as Candidate[];
+          const { data, error } = await admin.rpc("syla_search_vector", {
+            p_user: userId,
+            p_courses: courseIds,
+            p_embedding: `[${vec.join(",")}]`,
+            p_limit: innerLimit,
+          });
+          if (error) throw new Error(error.message);
+          return ((data ?? []) as Row[]).map(toCandidate);
+        });
+        const expansionLists = (await Promise.all(searches)).filter((l) => l.length);
+
+        if (expansionLists.length) {
+          // Re-fuse from the original lists plus the rewrites' lists, then
+          // re-score against the ORIGINAL question's embedding: relevance is
+          // to what the student asked, not to our paraphrase of it.
+          fused = rrfFusion(
+            [vector, keyword, ...expansionLists].filter((l) => l.length)
+          );
+          try {
+            const embeddings = await embeddingsFor(
+              fused.slice(0, innerLimit).map((c) => c.chunkId)
+            );
+            fused = cosineReScore(fused, qe, embeddings);
+          } catch {
+            // Fusion order stands.
+          }
+          if (!off.has("authority")) {
+            try {
+              fused = applyAuthority(fused, intent.examPrep);
+            } catch { /* ranking degrades, request does not */ }
+          }
+          if (!off.has("recency")) {
+            try {
+              fused = applyRecency(fused, intent.recency);
+            } catch { /* ranking degrades, request does not */ }
+          }
+          fused.sort((a, b) => b.score - a.score);
+          debug.expansionApplied = true;
+          debug.fusedHits = fused.length;
+          mark("expanded", fused);
+        }
+      }
+    } catch (e) {
+      // An upgrade, never a dependency: the first-pass ranking stands.
+      debug.stageErrors.expand = (e as Error).message;
+    }
+  }
+  debug.stageMs.expand = Date.now() - tExpand;
 
   // --- rerank ---------------------------------------------------------------
   // Runs after the boosts and before dedup, so the judge sees candidates in
@@ -438,16 +555,12 @@ export async function retrieve(options: RetrievalOptions): Promise<RetrievalOutc
   // a passage earns a place in the answer at all.
   const tPassageFloor = Date.now();
   let finalCandidates = deduped;
-  if (!off.has("passage-floor") && queryEmbedding && deduped.length > 1) {
+  if (!off.has("passage-floor") && qe && deduped.length > 1) {
     try {
-      const embeddings = await fetchEmbeddings(
-        admin,
-        userId,
-        deduped.map((c) => c.chunkId)
-      );
+      const embeddings = await embeddingsFor(deduped.map((c) => c.chunkId));
       const scored = deduped.map((c) => {
         const e = embeddings.get(c.chunkId);
-        return { candidate: c, cosine: e ? cosineSimilarity(queryEmbedding, e) : 0 };
+        return { candidate: c, cosine: e ? cosineSimilarity(qe, e) : 0 };
       });
       const kept = scored.filter((s) => s.cosine >= PASSAGE_FLOOR);
 

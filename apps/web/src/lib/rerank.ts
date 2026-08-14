@@ -21,7 +21,12 @@ import type { Candidate } from "@syla/core";
  */
 
 const RERANK_MODEL = "gpt-4.1-nano";
-const MAX_CANDIDATES = 30;
+/**
+ * How many candidates the judge reads. Overridable so the eval harness can
+ * sweep it: the pool is most of the prompt, the prompt is most of the
+ * latency, and the tail of a boosted ranking rarely wins anyway.
+ */
+const MAX_CANDIDATES = Number(process.env.SYLA_RERANK_POOL ?? 30);
 
 /**
  * How much of the final score comes from the judge rather than from retrieval.

@@ -41,6 +41,7 @@ const CONFIGS: Config[] = [
   { name: "no-rescore", ablate: "rescore", expects: "keyword-first winners keep rank without a semantic check" },
   { name: "no-boosts", ablate: "authority,recency", expects: "policy questions lose the syllabus; noise rises" },
   { name: "no-floor", ablate: "floor,passage-floor", expects: "out-of-scope questions return confident junk" },
+  { name: "no-expand", ablate: "expand", expects: "the weak-cosine tail loses its second phrasing" },
 ];
 
 const only = (process.env.ABLATION_CONFIGS ?? "")

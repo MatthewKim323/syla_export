@@ -290,6 +290,51 @@ coverage beats a false refusal, and the passage-level floor (0.40) trims what
 the answer-level floor admits. The 0.015-wide gap between populations is the
 number to watch as the corpus grows — it is recorded in every eval run.
 
+### 5.6 Optimization pass (same day, after the audit)
+
+The audit's own instruments were turned around and used to tune the pipeline.
+Three changes shipped, one was measured and refused.
+
+**Shipped: request-scoped embedding memo.** Three stages each paid a round
+trip for chunk embeddings the previous stage had already fetched. One memo:
+the floor and per-passage floor stages went from ~250ms and ~350ms p50 to
+**0ms**.
+
+**Shipped: keyword ∥ vector.** The two searches are independent by
+construction and ran in sequence anyway. Concurrent, the slower one sets the
+pace: ~250ms off p50.
+
+**Shipped: confidence-gated multi-query expansion** (`lib/expand.ts`), the
+stage the design doc reserved from the start. A small model rewrites the
+question into the professor's vocabulary — but only when first-pass best
+cosine lands in [floor, trigger), so the strong majority never pays. The
+trigger was swept, not guessed:
+
+| trigger | nDCG@10 | R@10 | paraphrase R@10 | p50ms | $/q |
+|---|---:|---:|---:|---:|---:|
+| 0.45 | 0.843 | 0.857 | 0.850 | 2974 | $0.000235 |
+| **0.55** | **0.860** | **0.877** | **0.900** | 2868 | $0.000235 |
+| 0.60 | 0.859 | 0.877 | 0.900 | 3344 | $0.000274 |
+
+0.45 caught only the recall-starved tail keyword already carried. 0.55
+reaches the confidently-mediocre middle, where a rewrite has room to work.
+0.60 is past the knee: same quality, paying for rewrites of questions the
+first pass already answered. Sanitization of model rewrites is a pure
+function held by `eval:expand` offline, and `no-expand` joined the ablation
+configurations.
+
+**Refused: a smaller reranker pool.** Pool 18 saves 560ms p50 and 35% of
+query cost, and three runs put its nDCG at 0.8395 ± 0.005 against pool 30's
+~0.855 — a real ranking cost, not noise. The pool stays at 30 and the
+latency seam remains what §7.3 says it is: a dedicated reranker, not a
+starved judge. `SYLA_RERANK_POOL` stays as the sweep instrument.
+
+**Net, against the morning's baseline:** nDCG@10 0.855 → **0.861**, R@10
+0.866 → **0.877**, MRR 0.967 → **0.978**, MAP 0.814 → **0.828**, Success@1
+0.933 → **0.956**, paraphrase slice R@10 0.85 → **0.90**, p50 3.2s →
+**2.9s**, p95 5.8s → 5.9s, cost $0.00023 → $0.00024 (+7%, the weak tail's
+rewrites). The committed baseline records this run.
+
 ---
 
 ## 6. VERDICT BY DIMENSION
@@ -324,9 +369,8 @@ audit built:
 
 1. **Apply migration 0037** (one command; §4.1). The vector channel is
    partially blind for scoped queries until it lands.
-2. **Query expansion (multi-query)** for the paraphrase/phrasing slices: the
-   design doc reserves up to 3 expansions; currently unimplemented. The
-   student-phrasing slice is the one place recall dips below 1.0 first.
+2. ~~Query expansion~~ **Done, same day**: confidence-gated multi-query
+   expansion shipped and swept (§5.6). Paraphrase R@10 0.85 → 0.90.
 3. **A dedicated reranker trial**: swap gpt-4.1-nano for a cross-encoder API
    behind the same `rerank()` seam, re-run §5.3, keep whichever wins on this
    corpus at acceptable cost. The leaderboard gap suggests +2–4 nDCG is
