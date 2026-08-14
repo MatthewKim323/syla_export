@@ -24,7 +24,15 @@ import "server-only";
 export const WIDGET_URI = "ui://widget/syla-search.html";
 export const WIDGET_MIME = "text/html+skybridge";
 
+/*
+ * The app icon, inlined inside the component. The widget may not fetch from
+ * any outbound domain, so the mark travels inside the resource as a 2KB data
+ * URI — the same icon-32 the toolbar and the store listing show, instead of a
+ * letter S in a tinted square standing in for a logo that exists.
+ */
 const COMPONENT = String.raw`
+const MARK_SRC = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAACXBIWXMAAAsTAAALEwEAmpwYAAAFtElEQVRYhcVXa0yTZxTuH6oTMZmZaAviDC4aL0ND3KTlOmWijE3RKorlpnIX6JXeSy/QFqhcCqWlSNdKoVxENNpOhIkuWyZOQONmosm2LAtm/5T522fpB3JRUKiGvcmTL9/3nu89z3vOec95D4k0bfiuDvP3odDVZAp9mEylPSdT6Xg/oD0nU+hDPhSayqODNNsgB4QzyFT62PtTOifGyAFhh2dT/mIRlL/Ei0kSvqvD/Bdp56/iGWkNfRWJ8Pk8f1oy8VwaGI6tn8dDJFUhMZWNJQET8wHhCyLhQ6EpSWQKbWS+ij3YEBqPlIwcZGbnoK6hAbfv/IKztRZsj0qaVf6NoNCHSGQq7d/5KF69aQ+SUvMgkcshEIuRmZWLugYTfh68g/6BAVy8dBl5XDmoW/YuhMgY6W0sV6yPRkJSDrTlelTqq6BUqyEpUYDF4sLe4sDwyAhc13rR3XMJHZ2dqKlrQDzjNFasi5yXFUhzTXj8TItLga6iBjZ7C8yNTaiqMaC8XA99VTWEEjmyC8W4eNmFvv4b6LjQDavNDnNjIwz1RgikCoRGMybjY8EE8lgS9PX346rrO9js52G2nIOlyYp6owkZ2exJUwd8uh8soRrtXV1oc3bAaGokrCWVl0AgEiOJmekdgazcfKhKy9DZ1YVWZztq6+vBFysQEsGYVT4k8ggKeRIUi8QoKGKBxeJALJGBVyzwlkAe8goKUVjEgUZXjsQTOZNzHwRGEM9laz1+njp6SwPo2EZLgFCigMFoglqjRRGb5x2BgkIuRGIpRBIpxLISsHliRO9nYrknuCbOe0RyKQ4JWuEXvGc86ie+r/xkNw4yc6FUawg3eEWgWChBiUIFhVINbUUFzlbVoNZgIJJP6BfHxgmkaKAZeAGu7SE+Y8iwlLDI1Brrtu9HUmqOdwTiDqRBIlcQEV9tqIPR3EQEodVuR0ubE7sT0rD9gBDSC39D3DMKhespTlb2YUNE+sxc4u0pIFPpCNwah8wzfDRbbWhr70CbsxMOZwfcvX04fUaMLXFFEDkegmv7FULHY8i6RyFy/o5EbjP8t379bnmAPA2hMUehN5jgcl/DFZcb9+4/QC5Xic2x+Si2PQDLMgie9T74538jIHA+RkHDj4g8LoPf+t3eEVi5IWbGu9/HUTiSzobLfR2jT/5Bkbgcy4MicaioHmzTT+BZ74HXPAyedRjsxkFwGm+Da7mNY+x67whweELEfpMG36CZgUXdvA8GSwvY0opJHwfTToApdaC4eQjcc3fBtQyCVf89TpZ2IYVb5x0BgUgCXXklhFIVdsUmz5jz5IFVG2PHCQSGT37btjcfmdpLKDT+gCxtD9KV7UjmVHtHgC+UoFSrg66iElKpDPEHj2NdyL7X5KZXvJXBUTjCzEaetBYnlU5kqLuRzD7rHQFesQh8oQiFbE9KlcNkNqO9sxP5fBX8N43v/iU+DI7BgeM5UJVpUabRQC6XgiMswSlhHZhcLy1wlJkNtUZD1ICm5m/R3nkBPZevjFe+rotIZBZhxfoo7Iw5DJ5AgnJ9FQx1RpiJXOFAS2srrFYrkrOKvT+GO6IYRF5varbC0dqGrp4eXHW5cePmLQyNjKC61ggOhw+FWg1VmQaV+moYG8xE+dbpDdi1l/nuecA3KBLxjCw0NjXD5XbD3duLgZu38PDRI7Q5ncjNLyCqnidley4sWp0e8Uez4BcUNbFG+FsJjM01OT3AKJu/BFuoxvXr/RgaHsYff/0Jm92O9PRTEInEkJUocCwjn5Cb7f858Iw03gW9WXD6Qjuik2CxOjD6ZJRwS2paBpLTs7FxZ8JCFE9dSn0oNNW8hIkzP1X30/Jl0FbWIIT+FZatHb8fLBQ+FLri/2tMKPSnJErkRxOtWdjhRW/N1tATX+kPCRLPFmPnrymfHGvoqzztEplKu/umhmXh8KxFu0v4/KXZJ8Z/6MiUUxVQKLoAAAAASUVORK5CYII=";
+
 const SET_GLOBALS = "openai:set_globals";
 
 const $ = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x) e.textContent = x; return e; };
@@ -66,7 +74,12 @@ function render(payload) {
   const card = $("div", "syla");
 
   const head = $("div", "head");
-  head.append($("span", "mark", "S"), $("span", "brand", "Syla"));
+  const mark = $("img", "mark");
+  mark.src = MARK_SRC;
+  mark.alt = "";
+  mark.width = 20;
+  mark.height = 20;
+  head.append(mark, $("span", "brand", "Syla"));
   if (results.length) {
     head.append($("span", "count", results.length + " source" + (results.length === 1 ? "" : "s")));
   }
@@ -190,12 +203,7 @@ body {
   overflow: auto;
 }
 .head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
-.mark {
-  width: 20px; height: 20px; border-radius: 6px;
-  background: var(--syla-accent); color: #fff;
-  display: grid; place-items: center;
-  font-size: 11px; font-weight: 700;
-}
+.mark { width: 20px; height: 20px; border-radius: 6px; display: block; }
 .brand { font-size: 13px; font-weight: 600; letter-spacing: -0.01em; }
 .count {
   margin-left: auto;

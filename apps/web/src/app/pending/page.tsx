@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation";
-import { Clock, Sparkles } from "lucide-react";
+import { Clock } from "lucide-react";
+import Link from "next/link";
+import { Wordmark } from "@/components/ui";
 import { getSessionAdmission } from "@/lib/queries";
 import { SignOutLink } from "@/components/SignOutLink";
 
@@ -29,12 +31,9 @@ export default async function PendingPage() {
   return (
     <div className="grid min-h-dvh place-items-center px-6">
       <div className="w-full max-w-sm">
-        <div className="mb-7 flex items-center gap-2.5">
-          <span className="grid h-8 w-8 place-items-center rounded-xl bg-accent text-on-accent">
-            <Sparkles size={16} />
-          </span>
-          <span className="text-[17px] font-semibold tracking-[-0.01em]">Syla</span>
-        </div>
+        <Link href="/" aria-label="Syla home" className="mb-7 block w-fit">
+          <Wordmark height={26} />
+        </Link>
 
         <div className="glass-strong rounded-2xl p-6">
           <div className="grid h-9 w-9 place-items-center rounded-xl bg-accent-soft text-accent-ink">

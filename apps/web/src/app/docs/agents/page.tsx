@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Sparkles } from "lucide-react";
+import { Wordmark } from "@/components/ui";
 import { SCOPES, SCOPE_LABELS } from "@syla/core";
 
 export const metadata = {
@@ -95,11 +95,8 @@ export default function AgentDocsPage() {
   return (
     <div className="min-h-dvh">
       <main className="mx-auto max-w-2xl px-6 pb-24 pt-12">
-        <Link href="/" className="flex items-center gap-2.5">
-          <span className="grid h-8 w-8 place-items-center rounded-xl bg-accent text-on-accent">
-            <Sparkles size={16} />
-          </span>
-          <span className="text-[17px] font-semibold tracking-[-0.01em]">Syla</span>
+        <Link href="/" aria-label="Syla home">
+          <Wordmark height={26} />
         </Link>
 
         <div className="label-mono mb-3 mt-8">For developers</div>

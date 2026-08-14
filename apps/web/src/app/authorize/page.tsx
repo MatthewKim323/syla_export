@@ -2,7 +2,9 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { BookOpen, Check, Loader2, ShieldCheck, Sparkles, X } from "lucide-react";
+import { BookOpen, Check, Loader2, ShieldCheck, X } from "lucide-react";
+import Link from "next/link";
+import { Wordmark } from "@/components/ui";
 import type { PlanLimits, Tier } from "@syla/core";
 
 interface Me {
@@ -169,12 +171,9 @@ function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="grid min-h-dvh place-items-center px-6">
       <div className="w-full max-w-sm">
-        <div className="mb-7 flex items-center gap-2.5">
-          <span className="grid h-8 w-8 place-items-center rounded-xl bg-accent text-on-accent">
-            <Sparkles size={16} />
-          </span>
-          <span className="text-[17px] font-semibold tracking-[-0.01em]">Syla</span>
-        </div>
+        <Link href="/" aria-label="Syla home" className="mb-7 block w-fit">
+          <Wordmark height={26} />
+        </Link>
         <div className="glass-strong rounded-2xl p-6">{children}</div>
       </div>
     </div>

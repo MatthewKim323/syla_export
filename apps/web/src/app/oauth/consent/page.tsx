@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation";
-import { Check, ShieldCheck, Sparkles, X } from "lucide-react";
+import { Check, ShieldCheck, X } from "lucide-react";
+import Link from "next/link";
+import { Wordmark } from "@/components/ui";
 import { getClient, redirectUriAllowed } from "@/lib/oauth";
 import { getAccount } from "@/lib/queries";
 
@@ -47,12 +49,9 @@ export default async function ConsentPage({
   return (
     <div className="min-h-dvh">
       <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-6 py-12">
-        <div className="flex items-center gap-2.5">
-          <span className="grid h-8 w-8 place-items-center rounded-xl bg-accent text-on-accent">
-            <Sparkles size={16} />
-          </span>
-          <span className="text-[17px] font-semibold tracking-[-0.01em]">Syla</span>
-        </div>
+        <Link href="/" aria-label="Syla home" className="block w-fit">
+          <Wordmark height={26} />
+        </Link>
 
         <h1 className="mt-7 text-[26px] font-medium leading-tight tracking-[-0.02em]">
           Connect {appName} to your classes?

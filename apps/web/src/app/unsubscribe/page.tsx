@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Sparkles } from "lucide-react";
+import { Wordmark } from "@/components/ui";
 import { ResumeAlerts } from "./ResumeAlerts";
 
 export const metadata = {
@@ -46,11 +46,8 @@ export default async function UnsubscribePage({
   return (
     <div className="min-h-dvh">
       <main className="mx-auto max-w-lg px-6 pb-24 pt-16">
-        <Link href="/" className="flex items-center gap-2.5">
-          <span className="grid h-8 w-8 place-items-center rounded-xl bg-accent text-on-accent">
-            <Sparkles size={16} />
-          </span>
-          <span className="text-[17px] font-semibold tracking-[-0.01em]">Syla</span>
+        <Link href="/" aria-label="Syla home">
+          <Wordmark height={26} />
         </Link>
 
         <h1 className="mt-10 text-[26px] font-medium leading-tight tracking-[-0.02em]">
