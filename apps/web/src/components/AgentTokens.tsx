@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, Copy, Loader2, Plus, Terminal } from "lucide-react";
 import { SCOPES, SCOPE_LABELS, type Scope } from "@syla/core";
@@ -212,7 +213,10 @@ export function AgentTokens({ tokens, canCreate }: { tokens: AgentToken[]; canCr
 
       {!canCreate && (
         <p className="mt-2 text-[12.5px] leading-relaxed text-ink-quiet">
-          Agent tokens are part of Syla Pro.
+          Agent tokens are part of Syla Pro.{" "}
+          <Link href="/settings/plan" className="text-accent-ink transition hover:text-accent">
+            Upgrade
+          </Link>
         </p>
       )}
     </div>

@@ -127,7 +127,7 @@ const STYLES = String.raw`
   --syla-soft: #47546b;
   --syla-mute: #5f6c82;
   --syla-accent: #5b5bd6;
-  --syla-rail: #e2e9f4;
+  --syla-rail: #ededfa;
   --syla-shadow: 0 1px 2px rgba(13, 30, 62, 0.04), 0 16px 38px -28px rgba(13, 30, 62, 0.24);
   --syla-max-h: none;
   --syla-pad-x: 0px;
@@ -142,7 +142,7 @@ const STYLES = String.raw`
     --syla-soft: #a9b1c0;
     --syla-mute: #8b93a3;
     --syla-accent: #8f8ff0;
-    --syla-rail: #26344d;
+    --syla-rail: #232340;
     --syla-shadow: none;
   }
 }
@@ -155,7 +155,7 @@ const STYLES = String.raw`
   --syla-soft: #47546b;
   --syla-mute: #5f6c82;
   --syla-accent: #5b5bd6;
-  --syla-rail: #e2e9f4;
+  --syla-rail: #ededfa;
   --syla-shadow: 0 1px 2px rgba(13, 30, 62, 0.04), 0 16px 38px -28px rgba(13, 30, 62, 0.24);
 }
 :root[data-theme="dark"] {
@@ -165,7 +165,7 @@ const STYLES = String.raw`
   --syla-soft: #a9b1c0;
   --syla-mute: #8b93a3;
   --syla-accent: #8f8ff0;
-  --syla-rail: #26344d;
+  --syla-rail: #232340;
   --syla-shadow: none;
 }
 

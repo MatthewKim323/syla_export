@@ -105,10 +105,13 @@ function Authorize() {
             <span className="label-mono">Plan</span>
             <span
               className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                me.tier === "pro" ? "bg-accent text-on-accent" : "bg-accent-soft text-accent-ink"
+                me.tier === "free" ? "bg-accent-soft text-accent-ink" : "bg-accent text-on-accent"
               }`}
             >
-              {me.tier === "pro" ? "Pro" : "Free"}
+              {/* Every tier by name. Branching on "pro" alone printed "Free"
+                  on a Plus account, which is the wrong thing to tell somebody
+                  on the screen where they decide to trust the extension. */}
+              {me.tier === "pro" ? "Pro" : me.tier === "plus" ? "Plus" : "Free"}
             </span>
           </div>
           <div className="mt-2.5 flex items-center gap-1.5 text-[13px] text-ink-soft">

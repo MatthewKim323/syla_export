@@ -46,7 +46,3 @@ on a light indigo is unreadable.
 The six course hues in `packages/core/src/palette.ts` are deliberately not
 brand colours. They are a categorical palette whose whole job is telling
 courses apart, and pulling them toward the accent would make them identical.
-
-The six course hues in `packages/core/src/palette.ts` are deliberately not
-brand colours. They are a categorical palette whose whole job is telling
-courses apart, and pulling them toward navy would make them identical.
