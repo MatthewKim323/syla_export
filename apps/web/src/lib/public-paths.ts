@@ -61,6 +61,10 @@ export const PUBLIC_PREFIXES = [
    */
   "/opengraph-image",
   "/twitter-image",
+  // Crawl surface. A robots.txt that 307s to a sign-in form tells search
+  // engines the site is broken, in the one file whose whole audience is bots.
+  "/robots.txt",
+  "/sitemap.xml",
   /*
    * Reached from a link in an email, by somebody who has just asked us to stop
    * emailing them. Answering that with a sign-in form would be both rude and

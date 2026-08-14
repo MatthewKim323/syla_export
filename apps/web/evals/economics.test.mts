@@ -192,7 +192,6 @@ console.log("\nUnit economics");
     "maxFileMb",
     "llmIntegrations",
     "changeHistoryDays",
-    "notesPerMonth",
     "monthlyQueryCapUsd",
     "indexingCapUsdPerCourse",
   ];

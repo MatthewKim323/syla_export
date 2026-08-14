@@ -32,6 +32,8 @@ console.log("\nReadable without an account");
   check("refunds", isPublicPath("/refunds"));
   check("the agent documentation", isPublicPath("/docs/agents"));
   check("the help page, read by people deciding whether to trust Syla", isPublicPath("/help"));
+  check("robots.txt, whose whole audience is bots", isPublicPath("/robots.txt"));
+  check("and the sitemap it points at", isPublicPath("/sitemap.xml"));
   check("and anything else under /docs", isPublicPath("/docs/whatever-ships-next"));
 
   // Read by a client that has never seen Syla, before it can possibly be signed

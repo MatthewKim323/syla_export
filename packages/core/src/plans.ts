@@ -82,26 +82,6 @@ export interface PlanLimits {
    */
   contextualRetrieval: boolean;
   /**
-   * Lecture notes generated per month.
-   *
-   * A spend ceiling, not the product lever. Generation is the one path in the
-   * product where a single click spends real inference money, so every tier
-   * needs a bound, including paid ones. The free tier's actual limit is
-   * `noteHistory` below.
-   */
-  notesPerMonth: number;
-  /**
-   * Notes a student can still open, newest first.
-   *
-   * This is the free tier's real wall, and it is deliberately a cap on history
-   * rather than on generation. Metering generation makes the product feel
-   * broken every time it refuses; capping history lets a free student feel it
-   * work every single week and only lose the archive. Infinity on paid tiers.
-   */
-  noteHistory: number;
-  /** Fusing a lecture recording's transcript with the slides. */
-  fusedNotes: boolean;
-  /**
    * The most this account may spend on inference in a calendar month, in USD.
    *
    * Not a product limit and never shown on the pricing page. Every other number
@@ -193,9 +173,6 @@ export const PLANS: Record<Tier, PlanLimits> = {
     learningMemory: false,
     changeHistoryDays: 14,
     contextualRetrieval: false,
-    notesPerMonth: 4,
-    noteHistory: 3,
-    fusedNotes: false,
     /*
      * $0.50, down from $1.00.
      *
@@ -239,9 +216,6 @@ export const PLANS: Record<Tier, PlanLimits> = {
     learningMemory: true,
     changeHistoryDays: 365,
     contextualRetrieval: true,
-    notesPerMonth: 120,
-    noteHistory: Infinity,
-    fusedNotes: false,
     /*
      * $7.00, down from $8.00.
      *
@@ -278,9 +252,6 @@ export const PLANS: Record<Tier, PlanLimits> = {
     learningMemory: true,
     changeHistoryDays: 365,
     contextualRetrieval: true,
-    notesPerMonth: 200,
-    noteHistory: Infinity,
-    fusedNotes: true,
     monthlySpendCapUsd: 15.00,
     indexingCapUsdPerCourse: 0.60,
     monthlyQueryCapUsd: 1.50,

@@ -1,19 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Hanken_Grotesk, Inter, Newsreader } from "next/font/google";
 import "./globals.css";
-/**
- * KaTeX's own stylesheet.
- *
- * `components/note/Math.tsx` renders equations to KaTeX's HTML on the server,
- * and that HTML is a tree of spans positioned entirely by these rules, without
- * them a fraction renders as its numerator and denominator side by side and an
- * exponent renders inline, which is to say every formula in every lecture note
- * came out wrong. It went unnoticed because nothing generated a note until the
- * engine landed, so the reader had never been pointed at real output.
- *
- * Global rather than per-route: globals.css already styles `.katex` inside
- * `.eq`, so the two halves of that arrangement belong in the same place.
- */
 import { THEME_SCRIPT } from "@/lib/theme";
 
 // Brand fonts, self-hosted by next/font. Hanken Grotesk is the body face.

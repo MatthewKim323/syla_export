@@ -52,6 +52,8 @@ than failing the whole run.
 
 ## Status
 
-This is the validation harness, not the shipping collector. Ingest upload,
-content hashing, background sync via `chrome.alarms`, and course selection all
-land after the probe confirms the approach.
+This is the shipping collector. Course selection, paginated collection with
+retry and backoff, content-hashed file upload, background sync via
+`chrome.alarms`, the ChatGPT panel, and sign-out revocation all ship in the
+store package built by `build.sh`. The probe described above survives as the
+first thing the popup can run against an unfamiliar Canvas.

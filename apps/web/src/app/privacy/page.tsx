@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Sparkles } from "lucide-react";
 
 export const metadata = {
-  title: "Privacy Policy — Syla",
+  title: "Privacy Policy · Syla",
   description: "What Syla collects, why, and what it never does.",
 };
 
@@ -16,7 +16,7 @@ export const metadata = {
  * the extension's own consent screen.
  */
 
-const UPDATED = "1 August 2026";
+const UPDATED = "15 August 2026";
 
 function Section({ title, id, children }: { title: string; id?: string; children: React.ReactNode }) {
   return (
@@ -129,8 +129,12 @@ export default function PrivacyPage() {
             history, and it receives nothing unless a request is made.
           </p>
           <p>
-            Assistant connections are individually revocable from your Syla settings, and revoking
-            one takes effect immediately.
+            The same applies to any tool or script you connect with an agent token you created:
+            it reads through the same tools, under the scopes you chose, and nothing more.
+          </p>
+          <p>
+            Assistant and agent connections are individually revocable from your Syla settings,
+            and revoking one takes effect immediately.
           </p>
         </Section>
 
@@ -147,8 +151,8 @@ export default function PrivacyPage() {
             judgement about you, and nothing here is ever shown to your school or your instructor.
           </p>
           <p>
-            You can read the whole of it on your connections page, in the same words an assistant
-            receives, and erase all of it there with one button. It is kept for 90 days. On the free
+            You can read the whole of it under Settings, on the Privacy &amp; data page, in the
+            same words an assistant receives, and erase all of it there with one button. It is kept for 90 days. On the free
             plan it is not recorded at all.
           </p>
           <p>
@@ -157,6 +161,20 @@ export default function PrivacyPage() {
             the ones its author invented. These records hold the question, the files and page
             numbers returned, and how confident the match was. They never hold the text of your
             materials, and they are covered by the same erase button and deleted after 60 days.
+          </p>
+        </Section>
+
+        <Section title="Cookies">
+          <p>
+            Syla sets first-party cookies only. A session cookie keeps you signed in. Two small
+            cookies support understanding how people find Syla: a random visitor identifier, and,
+            if you arrived through a creator&apos;s link, which link that was. They identify a
+            browser to Syla only, are never shared with anyone, and are not used to track you
+            across other sites. There are no third-party analytics or advertising cookies.
+          </p>
+          <p>
+            Like almost every web service, Syla&apos;s servers briefly process IP addresses to
+            rate-limit abuse and keep the service available. They are not used to build profiles.
           </p>
         </Section>
 
