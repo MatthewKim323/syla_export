@@ -326,7 +326,7 @@ async function sylaProfileDatasets({ origin, token, label, needHeads, on }) {
   return profiled;
 }
 
-async function sylaUploadFiles({ tabId, origin, token, label, needFiles, on }) {
+async function sylaUploadFiles({ tabId, origin, token, label, needFiles, pageBudget, on }) {
   let parsed = 0;
   let chunks = 0;
   let failed = 0;
@@ -358,6 +358,24 @@ async function sylaUploadFiles({ tabId, origin, token, label, needFiles, on }) {
       if (body.status === "parsed") {
         parsed += 1;
         chunks += body.chunks ?? 0;
+        // The bytes are still in hand and the parse just succeeded, so this
+        // is the cheapest moment the page renders will ever have: no second
+        // download, ever. Best-effort; a render failure is a missing
+        // enrichment, not a failed sync, and the backlog pass will retry it.
+        if (globalThis.sylaRenderArtifact && body.pageCount >= 1) {
+          try {
+            await sylaRenderArtifact({
+              token,
+              artifactId: file.artifactId,
+              bytes: download.bytes,
+              from: 1,
+              budget: pageBudget,
+              on,
+            });
+          } catch {
+            /* the backlog pass owns retries */
+          }
+        }
       } else if (body.status === "unchanged") {
         parsed += 1;
       } else {
@@ -436,7 +454,12 @@ async function sylaRunSync({ token, selected, tabId, origin, trigger = "manual",
 
   const payloads = result.payloads ?? [];
   summary.total = payloads.length;
-  if (!payloads.length) return summary;
+
+  // One page-render budget for the whole run, shared by the fresh-file path
+  // and the backlog pass, so a single sync's work stays bounded no matter how
+  // large the corpus behind it is. Resumability makes the cap free: whatever
+  // does not fit renders on the next wake.
+  const pageBudget = { left: typeof SYLA_PAGES_PER_SYNC === "number" ? SYLA_PAGES_PER_SYNC : 0 };
 
   // One request per course rather than one big batch: a course that fails to
   // ingest should not take down the ones that worked, and the student sees
@@ -460,7 +483,15 @@ async function sylaRunSync({ token, selected, tabId, origin, trigger = "manual",
       if (res.ok) {
         summary.synced += 1;
         if (body.needFiles?.length) {
-          await sylaUploadFiles({ tabId, origin, token, label, needFiles: body.needFiles, on });
+          await sylaUploadFiles({
+            tabId,
+            origin,
+            token,
+            label,
+            needFiles: body.needFiles,
+            pageBudget,
+            on,
+          });
         }
         // Only with a granted origin. The head read streams and cancels, which
         // the injected-script path cannot do: it has to return a serialisable
@@ -488,6 +519,18 @@ async function sylaRunSync({ token, selected, tabId, origin, trigger = "manual",
   const indexed = await sylaIndexPending({ token, on });
   summary.embedded = indexed.embedded;
   summary.cost = indexed.cost;
+
+  // Backfill page renders for everything that predates this feature or died
+  // mid-document, from Syla's own stored copies. After indexing on purpose:
+  // searchable text is the product, page images enrich it.
+  if (globalThis.sylaRenderBacklog && pageBudget.left > 0) {
+    try {
+      const pages = await sylaRenderBacklog({ token, budget: pageBudget, on });
+      summary.pagesRendered = pages.rendered;
+    } catch {
+      /* enrichment only; the next run resumes from the server's counter */
+    }
+  }
 
   return summary;
 }

@@ -508,6 +508,12 @@
     <div class="disclosure">Selected Canvas courses only. No passwords.</div>
 
     <script src="config.js"></script>
+    <!-- pdf.js before pages.js before sync.js, mirroring the worker's order.
+         Both pdf.js halves load into this window, which is its documented
+         no-worker setup; page renders then work from the popup path too. -->
+    <script src="vendor/pdf.min.js"></script>
+    <script src="vendor/pdf.worker.min.js"></script>
+    <script src="pages.js"></script>
     <script src="sync.js"></script>
     <script src="popup.js"></script>
   </body>

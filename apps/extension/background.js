@@ -25,7 +25,19 @@
  * failing silently at 3am.
  */
 
-importScripts("config.js", "schedule.js", "collector.js", "sync.js");
+// pdf.js (both halves, same context: its documented no-worker setup) must be
+// loaded before pages.js, and everything before sync.js. importScripts only
+// works during worker startup in MV3, so lazy-loading is not an option; the
+// ~1.5MB parse per wake is the cost of rendering pages at all.
+importScripts(
+  "config.js",
+  "schedule.js",
+  "collector.js",
+  "vendor/pdf.min.js",
+  "vendor/pdf.worker.min.js",
+  "pages.js",
+  "sync.js"
+);
 
 const CLAIM_ALARM = "syla-claim-pending";
 const SYNC_ALARM = "syla-background-sync";

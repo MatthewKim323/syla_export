@@ -26,6 +26,9 @@ trap 'rm -rf "$STAGE"' EXIT
 cp manifest.json "$STAGE/"
 cp ./*.js ./*.html "$STAGE/"
 cp -r icons "$STAGE/"
+# Vendored pdf.js for page rendering. The reference checker below fails the
+# build if the copies and the importScripts calls ever drift apart.
+cp -r vendor "$STAGE/"
 
 fail() { echo "  BLOCKED: $1" >&2; exit 1; }
 
