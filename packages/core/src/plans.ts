@@ -51,12 +51,13 @@ export const MEASURED = {
   /** 99th percentile stored file, in bytes. Nothing observed exceeded 7.3 MB. */
   p99FileBytes: 2_390_000,
   /*
-   * Page renders, measured 15 August 2026 off the live backfill: 533 stored
-   * PNGs averaged 152 KB at 1600px width, and the corpus renders 14.1 pages
-   * per parsed PDF (4,468 pages / 316 files, page counts capped at 150).
-   * Typical course 749 render pages; heaviest 3,426.
+   * Page renders, measured 15 August 2026 off the complete live backfill:
+   * 4,468 stored PNGs, 781 MB, average 179 KB at 1600px width (p50 162,
+   * p95 387, max 599 against the 600 KB cap), zero render failures across
+   * 316 documents. The corpus renders 14.1 pages per parsed PDF; typical
+   * course 749 render pages, heaviest 3,426.
    */
-  bytesPerRenderedPage: 152_000,
+  bytesPerRenderedPage: 179_000,
   renderPagesPerArtifact: 14.1,
   renderPagesTypicalCourse: 749,
   /** Stored original bytes per artifact: 151 MB of PDFs across 320. */

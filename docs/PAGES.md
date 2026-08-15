@@ -61,7 +61,34 @@ MAX_INDEXABLE_PAGES=150 that bounds indexing; per-page upload capped at
 artifactWrite bucket; view_page re-checks ownership by user_id like every
 tool.
 
-## 4. FAILURE HONESTY
+## 4. MEASURED, NOT PROJECTED
+
+The full backfill ran against the live corpus on 15 August 2026, with the
+same pdf.js version the extension vendors:
+
+| what | measured |
+|---|---|
+| documents rendered | 316 of 316, zero failures |
+| pages stored | 4,468 (100% of eligible) |
+| total storage | 781 MB, $0.016/month at object-store rates |
+| page size | avg 179 KB, p50 162, p95 387, max 599 (cap 600) |
+| render time | p50 ~114ms/page; upload dominates at p50 ~382ms |
+| shrink loops taken | 7 pages of 4,468 needed downscaling to fit |
+
+Serving, through the real view_page handler against stored pages: 9/9 valid
+MCP image blocks, zero malformed, and all three refusal paths (unrendered
+document, foreign id, page out of range) answer with the honest state.
+Visual accuracy on a 5-page sample across three courses: every render
+matched its indexed text's page exactly, including the figures the text
+layer cannot carry (an indifference-curve diagram, a joint confidence
+ellipse, worked equation derivations).
+
+Economics, folded into the executable cost model in plans.ts: rendering
+every page of every lecture moved a realistic Pro student's monthly cost by
+about two cents. The margin verdict is unchanged: $0.073/month realistic
+cost against $7.99.
+
+## 5. FAILURE HONESTY
 
 Rendering failure is never sync failure: pages are an enrichment pass after
 ingest succeeds, warnings not errors. A student whose browser cannot render
