@@ -451,7 +451,7 @@ export async function POST(request: NextRequest) {
           // it just never enters the extraction and embedding pipeline.
           // Tier-aware, so we do not list a file as needed and then reject its
           // bytes at upload. The extension would have paid for the download.
-          const extractable = shouldExtractContent(f.mime, f.byteSize, maxFileBytes(tier));
+          const extractable = shouldExtractContent(f.mime, f.byteSize, maxFileBytes(tier), f.title);
           return {
             user_id: userId,
             course_id: courseId,

@@ -529,6 +529,33 @@ const INGESTIBLE_MIME_PATTERNS = [
 ];
 
 /**
+ * Course files that are text whatever Canvas claims they are.
+ *
+ * Canvas serves .Rmd, .R, .ipynb and their relatives as
+ * application/octet-stream, so a mime allowlist alone refused exactly the
+ * files a statistics or CS course lives in: the PSTAT labs that prompted this
+ * were titled "Lab 1-4", present in the course, and invisible to search
+ * because the mime said "binary". A filename is the honest signal here.
+ *
+ * Deliberately absent: csv, tsv, json, xlsx and every other data shape. The
+ * dataset exclusion is a retrieval-quality rule (measured: 98% of bytes, none
+ * of the teaching), and a lab about a dataset is teaching while the dataset
+ * itself is not.
+ */
+export const TEXTUAL_FILE_PATTERN =
+  /\.(rmd|qmd|md|markdown|r|py|ipynb|tex|sql|txt|text)$/i;
+
+/**
+ * Ceiling for filename-admitted text, tighter than the plan's file ceiling.
+ *
+ * A 13KB lab is teaching material; a 20MB "notes.txt" is a log or a dump. Real
+ * course text files sit under a few hundred KB, so 2MB admits everything
+ * observed with an order of magnitude to spare while keeping exports and
+ * dumps out of the index.
+ */
+export const TEXTUAL_MAX_BYTES = 2 * 1024 * 1024;
+
+/**
  * Nothing gets extracted above this, on any plan.
  *
  * A document this large is a scanned textbook or a corrupted export, not a
@@ -610,11 +637,19 @@ export function maxFileBytes(tier: Tier): number {
 export function shouldExtractContent(
   mime: string | null,
   byteSize: number | null,
-  maxBytes: number = ABSOLUTE_MAX_FILE_BYTES
+  maxBytes: number = ABSOLUTE_MAX_FILE_BYTES,
+  title?: string | null
 ): boolean {
-  if (!mime) return false;
-  if (!INGESTIBLE_MIME_PATTERNS.some((p) => p.test(mime))) return false;
   if (byteSize && byteSize > maxBytes) return false;
 
-  return true;
+  if (mime && INGESTIBLE_MIME_PATTERNS.some((p) => p.test(mime))) return true;
+
+  // Canvas lies about the mime for code and markup files; the filename does
+  // not. Admitted under its own tighter ceiling because "text by name" covers
+  // logs and dumps that "document by mime" never could.
+  if (title && TEXTUAL_FILE_PATTERN.test(title.trim())) {
+    return !byteSize || byteSize <= TEXTUAL_MAX_BYTES;
+  }
+
+  return false;
 }

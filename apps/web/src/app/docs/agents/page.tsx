@@ -84,7 +84,7 @@ const ACADEMIC_TOOLS: [string, string][] = [
   ["list_courses", "Connected courses: code, professor, term, how much is indexed, last sync."],
   ["get_course_overview", "One course's state, what is due next, whether the picture is stale."],
   ["get_upcoming_assignments", "Assignments and due dates, from structured Canvas records."],
-  ["get_assignment", "One assignment in full: instructions, rubric, and attached file ids."],
+  ["get_assignment", "One assignment in full: instructions, rubric, and the files most likely to be it, ranked."],
   ["get_recent_announcements", "What the professor announced, newest first."],
   ["get_active_work", "The class and assignment the student selected in the Syla panel."],
   ["analyze_workload", "Deadline collisions across courses, heavy weeks, the next free stretch."],

@@ -60,7 +60,7 @@ export async function processArtifact(
 
   let parsed;
   try {
-    parsed = await parseArtifact(bytes, artifact.mime);
+    parsed = await parseArtifact(bytes, artifact.mime, artifact.title);
   } catch (e) {
     await admin
       .from("artifacts")

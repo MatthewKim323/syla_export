@@ -8,7 +8,12 @@
  *
  *   pnpm --filter web eval:ingest-bounds
  */
-import { IngestPayload } from "@syla/core";
+import {
+  IngestPayload,
+  TEXTUAL_MAX_BYTES,
+  extractNotebookText,
+  shouldExtractContent,
+} from "@syla/core";
 
 let failures = 0;
 const check = (what: string, ok: boolean, detail = "") => {
@@ -102,6 +107,57 @@ console.log("\nWhat curl can build");
     warnings: Array.from({ length: 51 }, (_, i) => `w${i}`),
   });
   check("a warnings flood is refused", !warningsFlood.success);
+}
+
+console.log("\nWhat counts as course text");
+{
+  // Canvas serves code and markup files as octet-stream; the filename is the
+  // honest signal. This is the rule that made "Lab 1-4" findable at all.
+  check(
+    "an .Rmd lab is extractable despite a binary mime",
+    shouldExtractContent("application/octet-stream", 13_200, undefined, "lab1_PSTAT126_Summer26.Rmd")
+  );
+  check(
+    "so are notebooks, scripts, and TeX",
+    ["hw2.ipynb", "lecture_code.R", "notes.tex", "queries.sql", "README.md"].every((t) =>
+      shouldExtractContent(null, 50_000, undefined, t)
+    )
+  );
+  check(
+    "a csv is still refused: datasets are catalogued, never indexed",
+    !shouldExtractContent("application/octet-stream", 50_000, undefined, "survey_data.csv")
+  );
+  check(
+    "and a mime the allowlist already trusts still works without a title",
+    shouldExtractContent("application/pdf", 50_000)
+  );
+  check(
+    "text admitted by name has its own tighter ceiling",
+    !shouldExtractContent(null, TEXTUAL_MAX_BYTES + 1, undefined, "dump.txt")
+  );
+  check(
+    "case does not matter",
+    shouldExtractContent(null, 1_000, undefined, "LAB4.RMD")
+  );
+}
+
+console.log("\nNotebooks reduce to their cells");
+{
+  const nb = JSON.stringify({
+    cells: [
+      { cell_type: "markdown", source: ["# Lab 2\n", "Fit the model."] },
+      { cell_type: "code", source: ["fit <- lm(y ~ x)\n", "summary(fit)"] },
+      { cell_type: "code", source: [], outputs: [{ data: { "text/plain": "HUGE DATAFRAME DUMP" } }] },
+      { cell_type: "raw", source: ["renderer directive"] },
+    ],
+  });
+  const text = extractNotebookText(nb);
+  check("markdown cells survive", text.includes("# Lab 2"));
+  check("code cells survive, fenced", text.includes("```") && text.includes("lm(y ~ x)"));
+  check("outputs are dropped", !text.includes("HUGE DATAFRAME DUMP"));
+  check("raw cells are dropped", !text.includes("renderer directive"));
+  check("malformed JSON degrades to the raw text", extractNotebookText("not json at all") === "not json at all");
+  check("an empty notebook degrades rather than vanishing", extractNotebookText("{}") === "{}");
 }
 
 console.log(failures ? `\n${failures} check(s) failed\n` : "\nAll checks passed\n");

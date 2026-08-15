@@ -824,7 +824,7 @@ export const TOOLS: ToolDefinition[] = [
     name: "get_assignment",
     title: "Get one assignment in full",
     description:
-      "Everything about a single assignment: the full instructions, the rubric, what to submit, when it is due, and every file attached to it. Use this before helping a student actually work on something, because get_upcoming_assignments returns only titles and dates. The attached files come back with ids that fetch can read.",
+      "Everything about a single assignment: the full instructions, the rubric, what to submit, when it is due, and the course files most likely to be it. Use this before helping a student actually work on something, because get_upcoming_assignments returns only titles and dates. Homework, labs, and problem sets should be read WHOLE: take the top likelyAttachment id from courseMaterials and read the entire document with fetch, rather than searching for fragments of it.",
     inputSchema: {
       type: "object",
       properties: {
@@ -871,14 +871,39 @@ export const TOOLS: ToolDefinition[] = [
        * relation, so the honest thing is to return the course's material and
        * say so rather than to invent a link that might be wrong.
        */
-      const { data: attachments } = await admin
+      const { data: attachmentRows } = await admin
         .from("artifacts")
         .select("id, title, kind, page_count, parse_status")
         .eq("user_id", userId)
         .eq("course_id", assignment.course_id)
         .in("kind", ["assignment", "reading", "other"])
         .order("ingested_at", { ascending: false })
-        .limit(12);
+        .limit(24);
+
+      /*
+       * Rank the course's files by how much they look like THIS assignment,
+       * so the model's first fetch is the homework itself rather than a guess
+       * across a dozen handles. "Homework 1" should put hw1.Rmd first: shared
+       * words score, shared numbers score double, because the number is what
+       * separates Homework 1 from Homework 2.
+       */
+      const tokensOf = (s: string) =>
+        s.toLowerCase().replace(/[^a-z0-9]+/g, " ").split(" ").filter((t) => t.length > 1);
+      const numbersOf = (s: string) => s.match(/\d+/g) ?? [];
+      const wanted = new Set(tokensOf(assignment.title as string));
+      const wantedNums = new Set(numbersOf(assignment.title as string));
+      const scored = (attachmentRows ?? []).map((a) => {
+        const title = a.title as string;
+        let score = 0;
+        for (const t of tokensOf(title)) if (wanted.has(t)) score += 1;
+        for (const n of numbersOf(title)) if (wantedNums.has(n)) score += 2;
+        // Common aliases: hw <-> homework, ps <-> problem set, lab.
+        const alias = /\b(hw|homework)\b/i.test(assignment.title as string) && /hw|homework/i.test(title);
+        if (alias) score += 1;
+        return { a, score };
+      });
+      scored.sort((x, y) => y.score - x.score);
+      const attachments = scored.slice(0, 12).map(({ a, score }) => ({ ...a, likely: score >= 2 }));
 
       const rubric = Array.isArray(assignment.rubric_json)
         ? (assignment.rubric_json as { description?: string; points?: number; long_description?: string }[])
@@ -912,6 +937,9 @@ export const TOOLS: ToolDefinition[] = [
         courseMaterials: (attachments ?? []).map((a) => ({
           id: a.id,
           title: a.title,
+          // True when the file's name matches this assignment's: read this
+          // one whole with fetch before anything else.
+          likelyAttachment: a.likely,
           kind: a.kind,
           pages: a.page_count,
           readable: a.parse_status === "parsed",

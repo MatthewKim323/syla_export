@@ -83,6 +83,24 @@ request.
 
 ---
 
+## 1b. WHAT GETS INDEXED
+
+PDFs and Office documents by mime, and course text by filename: .Rmd, .qmd,
+.md, .R, .py, .ipynb (reduced to its cells, outputs dropped), .tex, .sql,
+plain text. Canvas serves the second group as application/octet-stream, so a
+mime allowlist alone refused exactly the files a lab course lives in — the
+rule that made "Lab 1-4" findable is `TEXTUAL_FILE_PATTERN` in
+packages/core/src/plans.ts, with its own 2MB ceiling so a dump admitted by
+name cannot bury a course.
+
+Datasets stay out of the index on the measured retrieval-quality rule, and
+assignment-family documents are meant to be read WHOLE: `get_assignment`
+ranks the course file most likely to be the homework first, and `fetch`
+returns entire documents, so a model helping with Homework 1 reads hw1.Rmd
+end to end instead of retrieving fragments of it.
+
+---
+
 ## 2. CHUNKING
 
 Target 300 words, 50-word overlap, recursive delimiter splitting at paragraph →

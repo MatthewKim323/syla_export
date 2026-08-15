@@ -1,5 +1,5 @@
 import "server-only";
-import { reconstructPage, type GlyphItem } from "@syla/core";
+import { reconstructPage, type GlyphItem , TEXTUAL_FILE_PATTERN, extractNotebookText } from "@syla/core";
 import type { SourcePage } from "@syla/core";
 
 /**
@@ -111,11 +111,28 @@ export function parsePlainText(content: string): ParseResult {
 
 export async function parseArtifact(
   bytes: Uint8Array,
-  mime: string | null
+  mime: string | null,
+  title?: string | null
 ): Promise<ParseResult> {
   if (mime === "application/pdf") return parsePdf(bytes);
   if (mime?.startsWith("text/")) {
     return parsePlainText(new TextDecoder().decode(bytes));
   }
+
+  /*
+   * Text by name. Canvas serves .Rmd, .R, .ipynb and their relatives as
+   * application/octet-stream, and the mime-only dispatch above threw
+   * "unsupported" at exactly the files a lab course lives in. The filename is
+   * the honest signal, the same rule ingestion admits them under. Notebooks
+   * are reduced to their cells first: outputs are kernel noise, not teaching.
+   */
+  if (title && TEXTUAL_FILE_PATTERN.test(title.trim())) {
+    const text = new TextDecoder().decode(bytes);
+    if (/\.ipynb$/i.test(title.trim())) {
+      return parsePlainText(extractNotebookText(text));
+    }
+    return parsePlainText(text);
+  }
+
   throw new Error(`unsupported mime: ${mime ?? "unknown"}`);
 }

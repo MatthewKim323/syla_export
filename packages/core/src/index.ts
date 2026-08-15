@@ -21,3 +21,4 @@ export * from "./scopes";
 export * from "./cursor";
 export * from "./clients";
 export * from "./health";
+export * from "./notebook";
