@@ -76,6 +76,12 @@ check("it does not report the same reason all day", worker.includes("changed && 
 check("the first check comes soon after startup, not a period later", /SYNC_ALARM, \{[\s\S]{0,80}delayInMinutes/.test(worker));
 check("turning it on syncs now rather than in half an hour", worker.includes('"syla:syncNow"') && /force \? null : nextSyncAt/.test(worker));
 
+// The fleet's wake triggers. Alarms are a clock and clocks get missed; a
+// Canvas visit is the one moment an expired session is guaranteed fresh.
+check("the worker syncs on Canvas visits, debounced", /tabs\.onUpdated\.addListener/.test(worker) && worker.includes("VISIT_DEBOUNCE_MS"));
+check("the visit is a wake-up, not an override", /if \(!autoSync \|\| !canvasOrigin/.test(worker));
+check("alarms self-heal on any worker wake", /alarms\.get\(SYNC_ALARM\)/.test(worker));
+
 const popup2 = readFileSync(join(here, "../../extension/popup.js"), "utf8");
 check("the popup asks for that sync", popup2.includes("syla:syncNow"));
 check("pressing Sync now shows a spinner in the button", popup2.includes('class="spinner"'));

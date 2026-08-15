@@ -496,6 +496,44 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
 });
 
 /*
+ * Sync when the student opens Canvas, not only when an alarm fires.
+ *
+ * The alarm is a clock; this is an event, and events are what MV3 is built
+ * from. A student opening Canvas is the single best moment to sync: their
+ * session is fresh by construction (an expired session is the one failure a
+ * clock can never fix, and it just fixed itself), the machine is awake, and
+ * the data they are about to look at is the data most worth having current.
+ * It also backstops every way an alarm can be missed: a laptop that sleeps
+ * through the window, a worker that lost its schedule, a Chrome that only
+ * runs for twenty minutes a day.
+ *
+ * Bounded by the same scheduler as the alarm path, so a student who lives in
+ * Canvas does not sync on every page view: the decision still says "not due
+ * yet" until it is due, and a five-minute local debounce keeps rapid
+ * navigation from even asking.
+ */
+const VISIT_DEBOUNCE_MS = 5 * 60 * 1000;
+
+chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
+  if (changeInfo.status !== "complete") return;
+  // tab.url is only populated for origins we hold a host permission for,
+  // which is exactly the granted Canvas origin and nothing else.
+  const url = tab?.url;
+  if (!url) return;
+  const { canvasOrigin, autoSync, lastVisitCheckAt } = await chrome.storage.local.get([
+    "canvasOrigin",
+    "autoSync",
+    "lastVisitCheckAt",
+  ]);
+  if (!autoSync || !canvasOrigin || !url.startsWith(canvasOrigin)) return;
+  if (lastVisitCheckAt && Date.now() - lastVisitCheckAt < VISIT_DEBOUNCE_MS) return;
+  await chrome.storage.local.set({ lastVisitCheckAt: Date.now() });
+  // Not forced: the schedule still decides. The visit is a wake-up, not an
+  // override, so the plan's cadence floor and quiet hours keep their say.
+  await backgroundSync();
+});
+
+/*
  * Self-heal the schedule on every worker wake.
  *
  * onInstalled and onStartup are the documented places to create alarms, and

@@ -329,6 +329,69 @@ export async function loadAcquisition(): Promise<AcquisitionReport> {
   };
 }
 
+export interface FleetDevice {
+  label: string | null;
+  lastSeenAt: string | null;
+  /** The scheduler's own words for why it last did or did not sync. */
+  reason: string | null;
+  reportedAt: string | null;
+  autoSync: boolean | null;
+}
+
+export interface FleetReport {
+  devices: FleetDevice[];
+  /** Devices whose last report is a refusal a student would want fixed. */
+  needsAttention: number;
+  autoSyncOn: number;
+}
+
+/**
+ * The extension fleet, as it reports itself.
+ *
+ * Every browser records why it last did or did not sync and ships that reason
+ * here (reportSyncState in background.js), which is the only visibility that
+ * exists into code running on machines we will never see. A public launch
+ * without this page is flying blind: fifty students whose auto-sync silently
+ * stopped look identical to fifty students it is working for.
+ */
+export async function loadFleet(): Promise<FleetReport> {
+  const admin = createAdminClient();
+  const { data } = await admin
+    .from("devices")
+    .select("label, last_seen_at, sync_state")
+    .order("last_seen_at", { ascending: false, nullsFirst: false })
+    .limit(200);
+
+  const devices: FleetDevice[] = (data ?? []).map((d) => {
+    const state = (d.sync_state ?? null) as {
+      reason?: string;
+      at?: string;
+      autoSync?: boolean;
+    } | null;
+    return {
+      label: d.label as string | null,
+      lastSeenAt: d.last_seen_at as string | null,
+      reason: state?.reason ?? null,
+      reportedAt: state?.at ?? null,
+      autoSync: state?.autoSync ?? null,
+    };
+  });
+
+  // "not due yet", "due", and "quiet hours" are the schedule working. The
+  // rest — signed out, permission revoked, paused, auto-sync off — are states
+  // a student would fix if they knew about them.
+  const healthy = new Set(["not due yet", "due", "quiet hours"]);
+  const needsAttention = devices.filter(
+    (d) => d.reason != null && !healthy.has(d.reason)
+  ).length;
+
+  return {
+    devices,
+    needsAttention,
+    autoSyncOn: devices.filter((d) => d.autoSync === true).length,
+  };
+}
+
 export async function loadOps(now: number = Date.now()): Promise<OpsReport> {
   const admin = createAdminClient();
   const since = new Date(now - WINDOW_DAYS * 86_400_000).toISOString();

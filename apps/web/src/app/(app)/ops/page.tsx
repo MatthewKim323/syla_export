@@ -3,8 +3,10 @@ import { AlertTriangle, Check, CircleSlash, Clock } from "lucide-react";
 import {
   isOperator,
   loadAcquisition,
+  loadFleet,
   loadOps,
   loadSpend,
+  type FleetReport,
   needsAttention,
   type AccountState,
   type AcquisitionReport,
@@ -115,6 +117,49 @@ function Row({ account }: { account: AccountState }) {
 }
 
 const usd = (n: number) => (n < 0.01 && n > 0 ? "<$0.01" : `$${n.toFixed(2)}`);
+
+/**
+ * The extension fleet, in its own words.
+ *
+ * Each browser reports why it last did or did not background-sync. The
+ * refusals a student could fix (signed out, permission revoked, auto-sync
+ * off) surface first, because a device in one of those states belongs to a
+ * student the proactive product has silently stopped existing for.
+ */
+function Fleet({ fleet }: { fleet: FleetReport }) {
+  const healthy = new Set(["not due yet", "due", "quiet hours"]);
+  const attention = fleet.devices.filter((d) => d.reason && !healthy.has(d.reason));
+  return (
+    <>
+      <div className="label-mono mb-3 mt-9">Extension fleet</div>
+      <div className="mb-3 flex flex-wrap gap-6">
+        <div>
+          <div className="text-[22px] font-semibold">{fleet.devices.length}</div>
+          <div className="text-[12px] text-ink-faint">devices</div>
+        </div>
+        <div>
+          <div className="text-[22px] font-semibold">{fleet.autoSyncOn}</div>
+          <div className="text-[12px] text-ink-faint">auto-sync on</div>
+        </div>
+        <div>
+          <div className={`text-[22px] font-semibold ${fleet.needsAttention ? "text-amber-700" : ""}`}>
+            {fleet.needsAttention}
+          </div>
+          <div className="text-[12px] text-ink-faint">need attention</div>
+        </div>
+      </div>
+      {attention.slice(0, 10).map((d, i) => (
+        <div key={i} className="border-t border-line py-2 text-[12.5px]">
+          <span className="text-ink">{d.label ?? "Browser"}</span>
+          <span className="text-amber-800"> · {d.reason}</span>
+          <span className="text-ink-faint">
+            {" "}· reported {d.reportedAt ? new Date(d.reportedAt).toLocaleString() : "never"}
+          </span>
+        </div>
+      ))}
+    </>
+  );
+}
 
 /**
  * What the service is spending.
@@ -275,7 +320,12 @@ export default async function OpsPage() {
   // allowed here" confirms it exists, and there is no reason to tell anyone.
   if (!(await isOperator())) notFound();
 
-  const [ops, spend, acquisition] = await Promise.all([loadOps(), loadSpend(), loadAcquisition()]);
+  const [ops, spend, acquisition, fleet] = await Promise.all([
+    loadOps(),
+    loadSpend(),
+    loadAcquisition(),
+    loadFleet(),
+  ]);
   const problems = ops.accounts.filter(needsAttention);
   const healthy = ops.accounts.filter((a) => !needsAttention(a));
 
@@ -299,6 +349,7 @@ export default async function OpsPage() {
       <Acquisition data={acquisition} />
 
       <Spend spend={spend} />
+      <Fleet fleet={fleet} />
 
       {ops.failures.length > 0 && (
         <>
