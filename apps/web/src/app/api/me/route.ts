@@ -118,6 +118,27 @@ export async function DELETE(request: NextRequest) {
     if (files.length < 100) break;
   }
 
+  // Page renders live under pages/{artifactId}/, outside the user prefix the
+  // listing above covers, but the rows name every object: rendered_pages is
+  // contiguous from 1. Removed before the row cascade erases the map to them.
+  const { data: renderedArtifacts } = await admin
+    .from("artifacts")
+    .select("id, rendered_pages")
+    .eq("user_id", userId)
+    .gt("rendered_pages", 0);
+  const pageKeys = (renderedArtifacts ?? []).flatMap((a) =>
+    Array.from({ length: (a.rendered_pages as number) ?? 0 }, (_, i) => `pages/${a.id}/${i + 1}.png`)
+  );
+  for (let i = 0; i < pageKeys.length; i += 100) {
+    const { error: rmPagesError } = await admin.storage
+      .from("artifacts")
+      .remove(pageKeys.slice(i, i + 100));
+    if (rmPagesError) {
+      return fail("storage_cleanup_failed", 500, rmPagesError, { userId });
+    }
+    removedObjects += Math.min(100, pageKeys.length - i);
+  }
+
   const { error: deleteError } = await admin.from("users").delete().eq("id", userId);
   if (deleteError) {
     return fail("could_not_delete", 500, deleteError, { userId });

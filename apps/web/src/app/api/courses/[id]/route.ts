@@ -50,12 +50,19 @@ export async function DELETE(
 
   const { data: artifacts } = await admin
     .from("artifacts")
-    .select("blob_key")
+    .select("id, blob_key, rendered_pages")
     .eq("course_id", id)
-    .eq("user_id", account.id)
-    .not("blob_key", "is", null);
+    .eq("user_id", account.id);
 
-  const keys = (artifacts ?? []).map((a) => a.blob_key as string);
+  const keys = (artifacts ?? [])
+    .filter((a) => a.blob_key)
+    .map((a) => a.blob_key as string);
+  // Page renders live under deterministic keys, so the rows themselves name
+  // every object to remove: pages/{artifactId}/{1..rendered}.png.
+  for (const a of artifacts ?? []) {
+    const rendered = (a.rendered_pages as number) ?? 0;
+    for (let p = 1; p <= rendered; p++) keys.push(`pages/${a.id}/${p}.png`);
+  }
   if (keys.length) {
     // Storage first. An orphaned row is recoverable; an orphaned file is a
     // privacy problem the student cannot see or fix.

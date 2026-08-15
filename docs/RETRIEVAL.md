@@ -99,6 +99,12 @@ ranks the course file most likely to be the homework first, and `fetch`
 returns entire documents, so a model helping with Homework 1 reads hw1.Rmd
 end to end instead of retrieving fragments of it.
 
+Parsed PDFs additionally get every page stored as a rendered PNG, served on
+demand by the `view_page` tool, so a passage that says "as shown in the
+figure" can end with the model looking at the figure. Rendered in the
+student's own browser, resumable, bounded by the same 150-page cap as
+indexing: docs/PAGES.md.
+
 ---
 
 ## 2. CHUNKING

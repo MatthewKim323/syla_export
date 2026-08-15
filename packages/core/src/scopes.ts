@@ -104,6 +104,9 @@ export const TOOL_SCOPES: Record<string, Scope> = {
   search: "materials:read",
   fetch: "files:read",
 
+  // Seeing the page is reading the document.
+  view_page: "files:read",
+
   list_courses: "academic:read",
   get_course_overview: "academic:read",
   get_upcoming_assignments: "academic:read",

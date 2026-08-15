@@ -52,7 +52,7 @@ export const OPENAI_TOOLS = [
     name: "search",
     title: "Search course documents",
     description:
-      "Search the student's connected course material: lecture slides, readings, announcements, syllabi, and assignment instructions. Returns matching passages with a stable id, a title naming the file and page, and a link back to Canvas. Call fetch with an id to read the full document.",
+      "Search the student's connected course material: lecture slides, readings, announcements, syllabi, and assignment instructions. Returns matching passages with a stable id, a title naming the file and page, and a link back to Canvas. Call fetch with an id to read the full document, or view_page with an id and page number to see a page's actual rendered image when a passage references a figure, graph, or diagram.",
     inputSchema: {
       type: "object",
       properties: {
@@ -172,7 +172,7 @@ export const OPENAI_TOOLS = [
     name: "fetch",
     title: "Read a course document",
     description:
-      "Read the full text of a course document returned by search. Pass the id exactly as search provided it.",
+      "Read the full text of a course document returned by search. Pass the id exactly as search provided it. Text extraction loses figures and graphs; if the document references something visual you need to see, call view_page with the same id and the page number.",
     inputSchema: {
       type: "object",
       properties: {

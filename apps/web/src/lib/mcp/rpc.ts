@@ -399,6 +399,25 @@ export async function handleRpc(
           });
         }
 
+        /*
+         * Media bypass. A tool that returns an image cannot ride the framed
+         * JSON below: the block must reach the client verbatim as MCP
+         * content. Tools opt in by returning { mcpContent: [...] }, and the
+         * structured half still travels for programs. Text inside these
+         * blocks is Syla's own wording, never retrieved course content, so
+         * the injection framing is not being skipped for anything it guards.
+         */
+        if (result && typeof result === "object" && "mcpContent" in result) {
+          const media = result as {
+            mcpContent: unknown[];
+            structuredContent?: Record<string, unknown>;
+          };
+          return ok(id, {
+            content: media.mcpContent,
+            ...(media.structuredContent ? { structuredContent: media.structuredContent } : {}),
+          });
+        }
+
         // Retrieved course content is third-party text that reaches a model
         // verbatim, which makes it an injection vector. Framing it explicitly
         // at the point of delivery is the defence that travels with the data,

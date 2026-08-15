@@ -1018,6 +1018,87 @@ export const TOOLS: ToolDefinition[] = [
       };
     },
   },
+  {
+    name: "view_page",
+    title: "See a page as the student sees it",
+    description:
+      "The actual rendered image of one page of a course document: the graph, the diagram, the annotated figure, the equation as the professor drew it. Use this whenever a passage references something visual ('as shown in the figure', 'the graph below', a plot, a table layout) or the student asks about how something looks. Pass the document id exactly as search, fetch, or get_assignment provided it, and the page number from the citation.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        document: {
+          type: "string",
+          description: "The document id from a citation or courseMaterials entry.",
+        },
+        page: { type: "number", description: "The page number, starting at 1." },
+      },
+      required: ["document", "page"],
+    },
+    async handler(args, { userId }) {
+      const id = String(args.document ?? "");
+      const page = Math.floor(Number(args.page ?? 0));
+      if (!/^[0-9a-f-]{36}$/i.test(id)) {
+        return { error: "Pass the document id exactly as another tool provided it." };
+      }
+      if (!Number.isFinite(page) || page < 1) {
+        return { error: "Pages start at 1." };
+      }
+
+      const admin = createAdminClient();
+      // Ownership before bytes, like every tool here: the id came from a
+      // model and must not resolve into someone else's course.
+      const { data: artifact } = await admin
+        .from("artifacts")
+        .select("id, title, page_count, rendered_pages, courses(code)")
+        .eq("user_id", userId)
+        .eq("id", id)
+        .maybeSingle();
+      if (!artifact) {
+        return { error: "No such document in this student's courses. Run search again for a fresh id." };
+      }
+
+      const rendered = (artifact.rendered_pages as number) ?? 0;
+      if (page > rendered) {
+        const total = artifact.page_count ?? "?";
+        return {
+          error:
+            rendered === 0
+              ? `No pages of "${artifact.title}" are rendered yet. Page images arrive with the student's next sync; the text of this document is still fully readable through fetch.`
+              : `Only pages 1-${rendered} of ${total} are rendered so far for "${artifact.title}". Ask for one of those, or read the text through fetch.`,
+        };
+      }
+
+      const { data: blob, error: downloadError } = await admin.storage
+        .from("artifacts")
+        .download(`pages/${artifact.id}/${page}.png`);
+      if (downloadError || !blob) {
+        return { error: "The stored page image could not be read. The text is still available through fetch." };
+      }
+
+      const bytes = Buffer.from(await blob.arrayBuffer());
+      return {
+        mcpContent: [
+          {
+            type: "image",
+            data: bytes.toString("base64"),
+            mimeType: "image/png",
+          },
+          {
+            type: "text",
+            text: `Page ${page} of "${artifact.title}" (${codeOf(artifact) ?? "course"}).`,
+          },
+        ],
+        structuredContent: {
+          document: artifact.id,
+          title: artifact.title,
+          page,
+          renderedPages: rendered,
+          pageCount: artifact.page_count,
+        },
+      };
+    },
+  },
+
 ];
 
 export const TOOLS_BY_NAME = new Map(TOOLS.map((t) => [t.name, t]));

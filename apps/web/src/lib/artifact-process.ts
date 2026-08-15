@@ -67,6 +67,7 @@ export async function processArtifact(
       .update({
         blob_key: storageKey,
         content_hash: contentHash,
+        rendered_pages: 0,
         byte_size: byteSize,
         parse_status: "failed",
         parse_error: (e as Error).message,
@@ -94,6 +95,7 @@ export async function processArtifact(
       .update({
         blob_key: storageKey,
         content_hash: contentHash,
+        rendered_pages: 0,
         byte_size: byteSize,
         page_count: parsed.pageCount,
         parse_status: "skipped",
@@ -112,6 +114,7 @@ export async function processArtifact(
       .update({
         blob_key: storageKey,
         content_hash: contentHash,
+        rendered_pages: 0,
         byte_size: byteSize,
         page_count: parsed.pageCount,
         parse_status: "skipped",
@@ -178,6 +181,11 @@ export async function processArtifact(
       content_hash: contentHash,
       byte_size: byteSize,
       page_count: parsed.pageCount,
+      // The document's bytes changed, so every stored render now shows a
+      // stale page. Resetting the counter is what un-serves them: view_page
+      // refuses past rendered_pages, and the next sync re-renders from 1,
+      // overwriting old objects in place under the same keys.
+      rendered_pages: 0,
       parse_status: "parsed",
       parse_error: null,
     })
