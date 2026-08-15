@@ -494,3 +494,17 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
   if (alarm.name === CLAIM_ALARM) return claimPending();
   if (alarm.name === SYNC_ALARM) return backgroundSync();
 });
+
+/*
+ * Self-heal the schedule on every worker wake.
+ *
+ * onInstalled and onStartup are the documented places to create alarms, and
+ * they are not sufficient: an alarm can be absent after an extension update,
+ * a crashed worker, or a cleared profile, and a worker that wakes for any
+ * other reason (a message, a permission change) would otherwise run happily
+ * with no schedule at all, forever, reporting nothing. Ten days of silence
+ * taught us what that looks like. get() is free; the recreate is idempotent.
+ */
+chrome.alarms.get(SYNC_ALARM).then((alarm) => {
+  if (!alarm) scheduleAlarms();
+});

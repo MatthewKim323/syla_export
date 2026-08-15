@@ -525,6 +525,9 @@ el.run.addEventListener("click", async () => {
   }
 
   el.run.disabled = true;
+  // The ring, not just a status line: the button the student pressed is where
+  // their eyes are, and it has to visibly be doing something.
+  el.run.innerHTML = '<span class="spinner"></span>Syncing...';
   el.out.innerHTML = "";
   setStatus("Reading your courses from Canvas...");
 
@@ -599,6 +602,7 @@ el.run.addEventListener("click", async () => {
     setStatus(`Failed: ${e.message}`);
   } finally {
     el.run.disabled = !canvasSourceEnabled;
+    el.run.textContent = "Sync now";
   }
 });
 
@@ -803,8 +807,31 @@ async function renderAutoSync() {
   const granted = await chrome.permissions.contains({ origins: [`${canvasOrigin}/*`] });
   el.autosync.disabled = false;
   el.autosync.checked = Boolean(autoSync && granted);
-  el.autosyncState.textContent = "";
   el.autosyncRow.title = new URL(canvasOrigin).hostname;
+
+  /*
+   * Say what the schedule is actually doing. Ten days of failed background
+   * syncs were invisible because the toggle just sat there looking on; the
+   * word next to it now carries the last outcome or the next appointment, so
+   * a broken schedule looks broken from the popup.
+   */
+  if (autoSync && granted) {
+    const { lastRun, nextSyncAt } = await chrome.storage.local.get(["lastRun", "nextSyncAt"]);
+    if (lastRun?.background && lastRun.status === "failed") {
+      el.autosyncState.textContent = "Last attempt failed";
+    } else if (nextSyncAt) {
+      const at = new Date(nextSyncAt);
+      const sameDay = at.toDateString() === new Date().toDateString();
+      el.autosyncState.textContent =
+        "Next " +
+        (sameDay ? "" : "~") +
+        at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+    } else {
+      el.autosyncState.textContent = "Waiting for first run";
+    }
+  } else {
+    el.autosyncState.textContent = "";
+  }
 }
 
 /**

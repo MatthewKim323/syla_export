@@ -592,7 +592,10 @@
     if (wasOpen) return;
 
     el.changesList.innerHTML = "";
-    for (const c of state?.changes ?? []) {
+    // Per-item isolation: a single malformed change drops that row, never the
+    // menu. The unguarded version is how one missing helper made this button
+    // do nothing at all.
+    for (const c of state?.changes ?? []) try {
       // An anchor when Canvas has somewhere to send them, a plain div when it
       // does not. A link that goes nowhere is worse than text.
       const node = document.createElement(c.url ? "a" : "div");
@@ -607,6 +610,8 @@
         `<span class="ch-head">${escape(c.headline)}</span>` +
         `<span class="ch-sub">${where}${escape(c.detail || relative(c.at) || "")}</span>`;
       el.changesList.appendChild(node);
+    } catch {
+      /* skip the row */
     }
 
     el.changesMenu.classList.add("open");
@@ -699,6 +704,30 @@
     }
     el.workMenu.classList.add("open");
   });
+
+  /**
+   * "3h ago" for a change row.
+   *
+   * Referenced by the changes menu since the day it was built and never
+   * defined: the first change whose detail was empty threw ReferenceError
+   * mid-loop, and the menu died before its open class was added. Clicking
+   * Changed did exactly nothing, for anyone whose Canvas produced a change
+   * without a detail line, which is most changes.
+   */
+  function relative(iso) {
+    if (!iso) return "";
+    const ms = Date.now() - new Date(iso).getTime();
+    if (!Number.isFinite(ms) || ms < 0) return "";
+    const minutes = Math.round(ms / 60000);
+    if (minutes < 1) return "just now";
+    if (minutes < 60) return minutes + "m ago";
+    const hours = Math.round(minutes / 60);
+    if (hours < 24) return hours + "h ago";
+    const days = Math.round(hours / 24);
+    if (days === 1) return "yesterday";
+    if (days < 7) return days + "d ago";
+    return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  }
 
   function escape(s) {
     return String(s ?? "").replace(/[&<>"']/g, (c) =>

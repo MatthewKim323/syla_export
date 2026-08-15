@@ -319,5 +319,39 @@ if (callable) {
   console.log("note  collector entry point not callable in isolation; source contracts only");
 }
 
+// --- the service-worker sequence -------------------------------------------
+// importScripts evaluates the collector at worker BOOT, before any sync has
+// set __SYLA_ORIGIN. The origin must therefore resolve when a collection
+// runs, not when the file loads: captured as a boot-time const, every
+// scheduled sync fetched chrome-extension://self for ten days and the server
+// never saw a single background run. This replays that exact order.
+if (callable) {
+  const g = globalThis as Record<string, unknown>;
+  const seen: string[] = [];
+  // 1. Worker boot: extension origin, no sync origin set yet.
+  delete g.__SYLA_ORIGIN;
+  g.location = { origin: "chrome-extension://abcdef", protocol: "chrome-extension:" };
+  g.fetch = (async (url: string) => {
+    seen.push(String(url));
+    return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ id: 1, name: "S" }) };
+  }) as unknown;
+  new Function(source)();
+
+  // 2. Much later, an alarm fires: the sync sets the real origin and calls.
+  g.__SYLA_ORIGIN = "https://school.instructure.com";
+  g.__SYLA_SELECTED_COURSES = ["101"];
+  const collectLater = g.sylaCollect as () => Promise<unknown>;
+  await collectLater();
+
+  const extensionFetches = seen.filter((u) => u.startsWith("chrome-extension://"));
+  const canvasFetches = seen.filter((u) => u.startsWith("https://school.instructure.com"));
+  check(
+    "a worker-boot collector still fetches Canvas, not itself",
+    extensionFetches.length === 0 && canvasFetches.length > 0,
+    `${extensionFetches.length} self-fetches, ${canvasFetches.length} canvas`
+  );
+  delete g.__SYLA_ORIGIN;
+}
+
 console.log(fail ? `\n${fail} failed` : "\nall passed");
 process.exit(fail ? 1 : 0);

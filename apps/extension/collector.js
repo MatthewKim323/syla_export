@@ -20,7 +20,19 @@
    * Everything below goes through this rather than location.origin so one file
    * serves both, and background sync cannot drift from what the popup does.
    */
-  const ORIGIN = globalThis.__SYLA_ORIGIN ?? location.origin;
+  /*
+   * Resolved when a collection RUNS, not when this file loads.
+   *
+   * As a const this captured its value at evaluation time. In a tab that is
+   * correct: the file is injected fresh and location.origin is Canvas. In the
+   * service worker it is a ten-day outage: importScripts evaluates this at
+   * worker boot, before any sync has set __SYLA_ORIGIN, so the fallback froze
+   * ORIGIN as chrome-extension://<id> forever. Every scheduled collection
+   * then fetched the extension's own origin, failed instantly, produced zero
+   * payloads, and rescheduled itself twelve hours out with nothing but an
+   * amber badge to say so. The server never saw a single scheduled run.
+   */
+  let ORIGIN = globalThis.__SYLA_ORIGIN ?? location.origin;
 
   const PER_PAGE = 100;
   // ~3 to 5 requests a second. Randomised rather than fixed: a request landing
@@ -317,6 +329,8 @@
   // --- entry point ---------------------------------------------------------
 
   async function collect() {
+    // Re-resolve per run: the worker sets __SYLA_ORIGIN just before calling.
+    ORIGIN = globalThis.__SYLA_ORIGIN ?? location.origin;
     const result = { origin: ORIGIN, user: null, payloads: [], errors: [] };
 
     try {

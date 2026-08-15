@@ -40,6 +40,11 @@ check("clears its dot without waiting for the server", /acknowledged = true[\s\S
 check("links out to Canvas only when there is somewhere to go", source.includes('c.url ? "a" : "div"'));
 check("opens Canvas links safely", source.includes('rel = "noreferrer noopener"'));
 check("escapes change text from Canvas", /escape\(c\.headline\)/.test(source));
+// The changes menu called relative() for a year of commits without anyone
+// defining it: the first detail-less change threw mid-loop and the menu never
+// opened. The helper must exist, and the loop must survive one bad row.
+check("relative() is actually defined, not just called", /function relative\(/.test(source));
+check("a malformed change drops the row, not the menu", /for \(const c of state\?\.changes \?\? \[\]\) try \{/.test(source));
 
 // --- turning it off has to be reversible ------------------------------------
 // Shipped as a link reading "Turn Syla off here" that hid the panel instantly
@@ -73,6 +78,9 @@ check("turning it on syncs now rather than in half an hour", worker.includes('"s
 
 const popup2 = readFileSync(join(here, "../../extension/popup.js"), "utf8");
 check("the popup asks for that sync", popup2.includes("syla:syncNow"));
+check("pressing Sync now shows a spinner in the button", popup2.includes('class="spinner"'));
+check("and the button label is restored afterwards", /finally \{[\s\S]{0,200}Sync now/.test(popup2));
+check("the autosync row reports the schedule's last outcome", popup2.includes("Last attempt failed"));
 check("assignments can be picked", source.includes('type: "syla:updatePanel"') && source.includes("assignmentId"));
 check("picking one prefills rather than sends", source.includes("prefillComposer") && !/form\.requestSubmit|click\(\)/.test(source));
 check("prefill failure is survivable", /catch\s*{[^}]*context is set/.test(source));
