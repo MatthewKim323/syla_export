@@ -50,7 +50,18 @@ export const MEASURED = {
   chunksTypicalCourse: 750,
   /** 99th percentile stored file, in bytes. Nothing observed exceeded 7.3 MB. */
   p99FileBytes: 2_390_000,
-  measuredOn: "2026-08-12",
+  /*
+   * Page renders, measured 15 August 2026 off the live backfill: 533 stored
+   * PNGs averaged 152 KB at 1600px width, and the corpus renders 14.1 pages
+   * per parsed PDF (4,468 pages / 316 files, page counts capped at 150).
+   * Typical course 749 render pages; heaviest 3,426.
+   */
+  bytesPerRenderedPage: 152_000,
+  renderPagesPerArtifact: 14.1,
+  renderPagesTypicalCourse: 749,
+  /** Stored original bytes per artifact: 151 MB of PDFs across 320. */
+  originalBytesPerArtifact: 472_000,
+  measuredOn: "2026-08-15",
 } as const;
 
 
@@ -380,6 +391,14 @@ export interface TierCost {
  */
 const DB_USD_PER_GB_MONTH = 0.125;
 
+/**
+ * Supabase file storage. Originals and page renders live here, not in the
+ * database, and the five-times-cheaper rate is why rendering every page of
+ * every lecture is an economics non-event: the whole measured corpus's
+ * renders hold for about $0.014 a month.
+ */
+const FILE_USD_PER_GB_MONTH = 0.021;
+
 export function tierCost(tier: Tier): TierCost {
   const limits = limitsFor(tier);
 
@@ -392,7 +411,18 @@ export function tierCost(tier: Tier): TierCost {
 
   const ingestUsd = (chunks / 1000) * MEASURED.embedUsdPerThousandChunks;
   const databaseMb = (chunks * MEASURED.bytesPerChunk) / 1_048_576;
-  const holdingUsdPerMonth = (databaseMb / 1024) * DB_USD_PER_GB_MONTH;
+
+  // Files ride object storage at a fifth of the database rate: the original
+  // uploads plus every page rendered as an image, both scaling with the same
+  // artifact ceiling the chunks do.
+  const artifacts = limits.activeCourses * limits.maxArtifactsPerCourse;
+  const fileMb =
+    (artifacts *
+      (MEASURED.originalBytesPerArtifact +
+        MEASURED.renderPagesPerArtifact * MEASURED.bytesPerRenderedPage)) /
+    1_048_576;
+  const holdingUsdPerMonth =
+    (databaseMb / 1024) * DB_USD_PER_GB_MONTH + (fileMb / 1024) * FILE_USD_PER_GB_MONTH;
 
   return {
     ingestUsd: round(ingestUsd),
@@ -452,7 +482,16 @@ export function realisticCost(tier: Tier): TierCost {
 
   const ingestUsd = (chunks / 1000) * MEASURED.embedUsdPerThousandChunks;
   const databaseMb = (chunks * MEASURED.bytesPerChunk) / 1_048_576;
-  const holdingUsdPerMonth = (databaseMb / 1024) * DB_USD_PER_GB_MONTH;
+
+  // Files at what a course actually holds: measured render pages per typical
+  // course, plus originals at roughly a third of the render footprint.
+  const fileMb =
+    (courses *
+      (MEASURED.renderPagesTypicalCourse * MEASURED.bytesPerRenderedPage +
+        50_000_000)) /
+    1_048_576;
+  const holdingUsdPerMonth =
+    (databaseMb / 1024) * DB_USD_PER_GB_MONTH + (fileMb / 1024) * FILE_USD_PER_GB_MONTH;
 
   // Measured: 943 reranked queries cost $0.4518, so roughly $0.0005 each. A
   // hundred questions a month is a heavy student.

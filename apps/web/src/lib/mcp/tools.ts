@@ -1064,7 +1064,9 @@ export const TOOLS: ToolDefinition[] = [
           error:
             rendered === 0
               ? `No pages of "${artifact.title}" are rendered yet. Page images arrive with the student's next sync; the text of this document is still fully readable through fetch.`
-              : `Only pages 1-${rendered} of ${total} are rendered so far for "${artifact.title}". Ask for one of those, or read the text through fetch.`,
+              : rendered >= (artifact.page_count ?? rendered)
+                ? `"${artifact.title}" has ${rendered} pages; ask for one of those.`
+                : `Only pages 1-${rendered} of ${total} are rendered so far for "${artifact.title}". Ask for one of those, or read the text through fetch.`,
         };
       }
 
