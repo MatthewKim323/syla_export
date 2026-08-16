@@ -19,11 +19,15 @@ Connect your classes once, then talk to ChatGPT like it already understands your
 
 ## About this repository
 
-Syla has been built in private since day one. This is a public export of that
-private monorepo, with its full commit history intact, published for the
-GitHub x MLH microgrant review. Nothing here is a demo scaffold or a
-hackathon shell: this is the production codebase behind
-[usesyla.app](https://usesyla.app), exported as-is.
+Syla has been built in private since day one, and it stays that way: the
+private monorepo remains the live home of development. What you are looking
+at is a public export of that repo, with its full commit history intact,
+published specifically for the GitHub x MLH microgrant review. Credentials,
+operational configuration, and local working files never left the private
+side; everything else is here, unedited. Nothing in this tree is a demo
+scaffold or a hackathon shell: this is the production codebase behind
+[usesyla.app](https://usesyla.app), a window into a working company's repo
+rather than a repo dressed up to look like one.
 
 The work is months deep. Before this monorepo existed I spent months building
 personal context infrastructure in private: a retrieval brain over thousands
